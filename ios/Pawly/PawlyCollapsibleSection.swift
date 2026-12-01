@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Native DisclosureGroup with a per-section expansion preference.
 struct PawlyPersistentDisclosureGroup<Content: View>: View {
+    let indent:CGFloat
     let title: String
     let subtitle: String?
     let icon: String?
@@ -16,6 +17,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         title: String,
         subtitle: String? = nil,
         icon: String? = nil,
+        indent:CGFloat = 0,
         storageKey: String,
         defaultExpanded: Bool = true,
         highlighted: Bool = false,
@@ -23,6 +25,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         onAdd: (() -> Void)? = nil,
         @ViewBuilder content: () -> Content
     ) {
+        self.indent=indent
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
@@ -49,7 +52,8 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
                     }.buttonStyle(.borderless).accessibilityLabel("Añadir registro").accessibilityHint(Text(LocalizedStringKey(title)))
                 }
             }
-            if isExpanded { content }
+            .padding(.top,indent > 0 ? 5 : 0)
+            if isExpanded { if indent > 0 { content.padding(.leading,indent) } else { content } }
         }.tint(tint)
          .onChange(of: isExpanded) { UserDefaults.standard.set($0, forKey: storageKey) }
     }

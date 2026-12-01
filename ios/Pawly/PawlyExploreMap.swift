@@ -83,33 +83,41 @@ struct PawlyExploreMap: View {
             }.padding(.horizontal)
             if let message = gps.message { Text(LocalizedStringKey(message)).font(.caption) }
             Map(coordinateRegion: $region, showsUserLocation: gps.location != nil, annotationItems: visible) { pin in
-                MapAnnotation(coordinate: pin.coordinate) {
-                    Button { selected = pin } label: {
-                        Image(systemName: pin.layer.symbol).foregroundStyle(.white).padding(8)
-                            .background(pin.layer.color, in: Circle()).overlay(Circle().stroke(.white, lineWidth: selected?.id == pin.id ? 3 : 0)).scaleEffect(selected?.id == pin.id ? 1.25 : 1)
-                    }.accessibilityLabel(pin.name)
+                MapAnnotation(coordinate: pin.coordinate, anchorPoint: CGPoint(x:0.5,y:1)) {
+                    VStack(spacing:3) {
+                        if selected?.id==pin.id {
+                            HStack(spacing:6) {
+                                Button {
+                                    if pin.event != nil || pin.place != nil { details=pin }
+                                    else {
+                                        let item=MKMapItem(placemark:MKPlacemark(coordinate:pin.coordinate));item.name=pin.name;item.openInMaps()
+                                    }
+                                } label: {
+                                    HStack {
+                                        if let photo=pin.event?.photoURL,!photo.isEmpty,let url=URL(string:photo) {
+                                            AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder:{Color.clear}
+                                                .frame(width:38,height:38).clipped()
+                                        }
+                                        VStack(alignment:.leading) {
+                                            Text(verbatim:pin.name).font(.subheadline.bold()).lineLimit(2)
+                                            Text(LocalizedStringKey(pin.event?.category ?? pin.place?.category ?? pin.layer.rawValue)).font(.caption)
+                                        }
+                                        Image(systemName:"chevron.right")
+                                    }.contentShape(Rectangle())
+                                }
+                                Button {selected=nil} label:{Label("Cerrar",systemImage:"xmark").labelStyle(.iconOnly)}
+                            }.buttonStyle(.plain).padding(8).frame(maxWidth:220).background(.regularMaterial,in:RoundedRectangle(cornerRadius:12))
+                        }
+                        Button {
+                            selected=pin;region.center=pin.coordinate
+                        } label:{
+                            Image(systemName:pin.layer.symbol).foregroundStyle(.white).padding(8)
+                                .background(pin.layer.color,in:Circle()).overlay(Circle().stroke(.white,lineWidth:selected?.id==pin.id ? 3 : 0))
+                        }.accessibilityLabel(pin.name)
+                    }
                 }
             }
-            if let selected {
-                HStack {
-                    if let photo = selected.event?.photoURL, !photo.isEmpty, let url = URL(string:photo) {
-                        AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
-                            .frame(width:46,height:46).clipped()
-                    }
-                    VStack(alignment:.leading) {
-                        Text(verbatim:selected.name).font(.headline)
-                        Text(LocalizedStringKey(selected.event?.category ?? selected.place?.category ?? selected.layer.rawValue)).font(.caption)
-                        if selected.event != nil || selected.place != nil { Button("Ver detalle") { details = selected } }
-                    }
-                    Spacer()
-                    Button { self.selected = nil } label: { Label("Cerrar", systemImage:"xmark").labelStyle(.iconOnly) }
-                    Button("Cómo llegar") {
-                        let item = MKMapItem(placemark: MKPlacemark(coordinate: selected.coordinate))
-                        item.name = selected.name
-                        item.openInMaps()
-                    }
-                }.padding(.horizontal)
-            } else if visible.isEmpty && !loading { Text("No hay lugares para estos filtros.").foregroundStyle(.secondary) }
+            if visible.isEmpty && !loading { Text("No hay lugares para estos filtros.").foregroundStyle(.secondary) }
             ForEach(failed, id: \.self) { layer in
                 HStack { Text(LocalizedStringKey(layer.rawValue)); Button("Reintentar") { Task { await load() } }.disabled(loading) }
             }
@@ -158,5 +166,34 @@ struct PawlyExploreMap: View {
         }
         guard !bounds.isNull else { return }
         region = MKCoordinateRegion(bounds.insetBy(dx: -max(2000, bounds.width * 0.15), dy: -max(2000, bounds.height * 0.15)))
+    }
+}
+
+struct PawlyDirectoryPin:Identifiable {
+    let id:String
+    let name:String
+    let coordinate:CLLocationCoordinate2D
+}
+struct PawlyDirectoryMap:View {
+    let pins:[PawlyDirectoryPin]
+    let select:(String)->Void
+    @State private var region=MKCoordinateRegion(.world)
+    var body:some View {
+        Map(coordinateRegion:$region,annotationItems:pins) { pin in
+            MapAnnotation(coordinate:pin.coordinate) {
+                Button { select(pin.id) } label:{
+                    Image(systemName:"mappin.circle.fill").font(.title).foregroundStyle(PawlyColors.primary,.white)
+                }.buttonStyle(.plain).accessibilityLabel(pin.name)
+            }
+        }.frame(height:210).clipShape(RoundedRectangle(cornerRadius:12))
+        .task(id:pins.map(\.id)) {
+            guard !pins.isEmpty else {return}
+            var bounds=MKMapRect.null
+            for pin in pins {
+                let p=MKMapPoint(pin.coordinate)
+                bounds=bounds.union(MKMapRect(x:p.x,y:p.y,width:1,height:1))
+            }
+            region=MKCoordinateRegion(bounds.insetBy(dx:-max(6000,bounds.width*0.16),dy:-max(6000,bounds.height*0.16)))
+        }
     }
 }

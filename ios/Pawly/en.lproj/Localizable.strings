@@ -750,3 +750,8 @@
 "Cuidados de hoy" = "Today’s care";
 "Marcar como realizada" = "Mark as done";
 "Galería" = "Gallery";
+"Waymarked Trails · OpenStreetMap" = "Waymarked Trails · OpenStreetMap";
+"© OpenStreetMap contributors · ODbL" = "© OpenStreetMap contributors · ODbL";
+"No hay rutas señalizadas en esta zona." = "No marked trails in this area.";
+"No se pudieron cargar las rutas." = "Could not load trails.";
+"Mascotas perdidas" = "Lost pets";

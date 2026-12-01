@@ -175,6 +175,15 @@ struct PawlyCommunityPlacesView: View {
 
     var body: some View {
         List {
+            let pins=store.approved.compactMap { place -> PawlyDirectoryPin? in
+                guard let lat=place.latitude, let lon=place.longitude else {return nil}
+                let point=CLLocationCoordinate2D(latitude:lat,longitude:lon)
+                guard CLLocationCoordinate2DIsValid(point) else {return nil}
+                return PawlyDirectoryPin(id:place.id,name:place.name,coordinate:point)
+            }
+            if !pins.isEmpty {
+                PawlyDirectoryMap(pins:pins) { id in selectedPlace=store.approved.first(where:{$0.id==id}) }
+            }
             Section {
                 Button { showCreate = true } label: {
                     Label("Proponer un lugar", systemImage: "plus.circle.fill")

@@ -26,20 +26,19 @@ struct PawlyMoreHubView: View {
     Section {
      PawlyPersistentDisclosureGroup(
       title:"Tu día a día", subtitle:"Diario, agenda, eventos y recursos", icon:"pawprint.fill",
-      storageKey:sectionKey("daily"), defaultExpanded:true
+      indent:12, storageKey:sectionKey("daily"), defaultExpanded:true
      ) {
       NavigationLink { PawlyLearningHubView() } label:{Label("Aprender y descubrir",systemImage:"graduationcap.fill")}
       NavigationLink { PawlyEventsView() } label:{Label("Eventos y quedadas",systemImage:"calendar.badge.plus")}
       NavigationLink { PawlyExpensesView() } label:{Label("Gastos de mi mascota",systemImage:"receipt")}
       NavigationLink { PawlyProfessionalDirectoryView() } label:{Label("Profesionales",systemImage:"stethoscope")}
       NavigationLink { PawlyMarketView() } label:{Label("Pawly Market",systemImage:"bag.fill")}
-      NavigationLink { PawlyLostPetView() } label:{Label("He perdido mi mascota",systemImage:"pawprint")}.accessibilityIdentifier("more.lostPet")
      }.id(sectionKey("daily"))
     }
     Section {
      PawlyPersistentDisclosureGroup(
       title:"Personas y mascotas", subtitle:"Perfiles, compartición y privacidad", icon:"person.2.fill",
-      storageKey:sectionKey("people"), defaultExpanded:false
+      indent:12, storageKey:sectionKey("people"), defaultExpanded:false
      ) {
       NavigationLink { PawlyProfileEditorView() } label:{Label("Mi perfil público",systemImage:"person.crop.circle")}
       if let id = session.user?.uid {
@@ -54,12 +53,15 @@ struct PawlyMoreHubView: View {
     Section {
      PawlyPersistentDisclosureGroup(
       title:"Aplicación", subtitle:"Apariencia, información y administración", icon:"slider.horizontal.3",
-      storageKey:sectionKey("app"), defaultExpanded:false
+      indent:12, storageKey:sectionKey("app"), defaultExpanded:false
      ) {
       NavigationLink { PawlySettingsView() } label:{Label("Ajustes y apariencia",systemImage:"slider.horizontal.3")}
       NavigationLink { PawlyAboutView() } label:{Label("Acerca de Pawly",systemImage:"pawprint")}
       NavigationLink { PawlyModerationView() } label:{Label("Centro de moderación",systemImage:"shield.lefthalf.filled")}
      }.id(sectionKey("app"))
+    }
+    Section("Mascotas perdidas") {
+      NavigationLink { PawlyLostPetView() } label:{Label("He perdido mi mascota",systemImage:"pawprint")}.accessibilityIdentifier("more.lostPet")
     }
     Section {
      Button(role:.destructive){try? session.signOut()} label:{Label("Cerrar sesión",systemImage:"rectangle.portrait.and.arrow.right")}
@@ -300,6 +302,11 @@ struct PawlyExploreView:View{
  @State private var area=""
  @State private var ideaSearch: UUID?
  @State private var category="Veterinarios"
+ @Environment(\.locale) private var locale
+ @State private var trailRequest:UUID?
+ @State private var trails:[PawlyTrail]=[]
+ @State private var trailError:String?
+ @State private var trailLoading=false
  @State private var results:[PawlyPlaceResult]=[]
  @StateObject private var savedStore = PawlySavedPlacesStore()
  @State private var region=MKCoordinateRegion(center:CLLocationCoordinate2D(latitude:40.4168,longitude:-3.7038),span:MKCoordinateSpan(latitudeDelta:0.12,longitudeDelta:0.12))
@@ -315,12 +322,12 @@ struct PawlyExploreView:View{
      ForEach(Array(["Ideas","Cerca","Guardados","Colecciones"].enumerated()),id:\.offset){index,title in
       Button { page=index } label:{
        Text(LocalizedStringKey(title)).font(.caption.weight(page==index ? .semibold:.regular))
-        .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity).padding(.vertical,11)
+        .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity).padding(.vertical,6)
         .foregroundStyle(page==index ? PawlyColors.primary:PawlyColors.ink)
         .background(page==index ? PawlyColors.mint:Color.clear,in:RoundedRectangle(cornerRadius:12))
       }.buttonStyle(.plain)
      }
-    }.padding(8).background(PawlyColors.surface)
+    }.padding(4).background(PawlyColors.surface)
     switch page {
     case 0:
      PawlyExploreIdeasView(saved:$savedIdeas,collections:collections,onSearch:{category=$0;query="";page=1;ideaSearch=UUID()})
@@ -341,14 +348,27 @@ struct PawlyExploreView:View{
     if let error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red).padding(.horizontal)}
     if let message=savedStore.message { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary) }
     if let locationMessage=locationProvider.message{Text(LocalizedStringKey(locationMessage)).font(.caption).foregroundStyle(.secondary).padding(.horizontal)}
-    List(results){p in VStack(alignment:.leading,spacing:6){
+    List {
+     if category=="Rutas y senderos" {
+      Section("Waymarked Trails · OpenStreetMap") {
+       if trailLoading { ProgressView() }
+       if let trailError { Text(LocalizedStringKey(trailError)).font(.caption) }
+       ForEach(trails) { trail in
+        if let url=URL(string:"https://www.openstreetmap.org/relation/\(trail.id)") {
+         Link(destination:url) { Label(trail.name ?? trail.ref ?? "",systemImage:"figure.hiking") }
+        }
+       }
+       Link("© OpenStreetMap contributors · ODbL",destination:URL(string:"https://www.openstreetmap.org/copyright")!)
+      }
+     }
+     Section("Resultados de Apple Maps") { ForEach(results){p in VStack(alignment:.leading,spacing:6){
      HStack{VStack(alignment:.leading,spacing:3){Text(p.name).font(.headline);Text(p.subtitle).font(.caption).foregroundStyle(.secondary)}
       Spacer();Button{savedStore.toggle(PawlySavedPlace(id:p.id,name:p.name,subtitle:p.subtitle,latitude:p.coordinate.latitude,longitude:p.coordinate.longitude,phone:p.phone))}label:{Image(systemName:savedStore.places.contains(where:{$0.id==p.id}) ? "bookmark.fill":"bookmark").foregroundStyle(PawlyColors.primary)}.buttonStyle(.plain).disabled(savedStore.busy)}
      HStack{if let phone=p.phone,!phone.isEmpty,let tel=URL(string:"tel:\(phone.filter{$0.isNumber || $0=="+"})"){Link("Llamar",destination:tel)}
       Spacer();Button("Cómo llegar"){p.mapItem.openInMaps(launchOptions:[MKLaunchOptionsDirectionsModeKey:MKLaunchOptionsDirectionsModeDriving])}
      }.font(.caption.weight(.semibold))
-    }.padding(.vertical,4)}
-    if results.isEmpty && !isSearching{VStack(spacing:8){Image(systemName:"map").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Explora cerca de ti").font(.headline);Text("Elige una categoría y una zona para encontrar servicios y lugares pet-friendly.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)}.padding(25).frame(maxWidth:.infinity)}
+    }.padding(.vertical,4)} } }
+    if results.isEmpty && trails.isEmpty && !trailLoading && !isSearching{VStack(spacing:8){Image(systemName:"map").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Explora cerca de ti").font(.headline);Text("Elige una categoría y una zona para encontrar servicios y lugares pet-friendly.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)}.padding(25).frame(maxWidth:.infinity)}
     }
     }
    }.background(PawlyColors.canvas).navigationTitle("Explorar").navigationBarTitleDisplayMode(.inline)
@@ -362,7 +382,7 @@ struct PawlyExploreView:View{
      await savedStore.load();await collections.load()
     }
     .onDisappear { mapSearch.cancel(); locationProvider.cancel() }
-    .onChange(of: [category, query, area]) { _ in mapSearch.cancel(); results = []; error = nil }
+    .onChange(of: [category, query, area]) { _ in mapSearch.cancel(); results = []; trails=[]; trailRequest=nil;trailLoading=false;trailError=nil; error = nil }
     .onChange(of: page) { _ in mapSearch.cancel() }
     .task(id: ideaSearch) { if ideaSearch != nil && page == 1 { await search() } }
     .onChange(of:savedIdeas){value in UserDefaults.standard.set(Array(value),forKey:ideaKey)}
@@ -384,12 +404,38 @@ struct PawlyExploreView:View{
    guard let coordinate = locationProvider.location?.coordinate else {error="Esperando ubicación. Comprueba el permiso de iOS.";return}
    request.region = MKCoordinateRegion(center: coordinate, latitudinalMeters: 20000, longitudinalMeters: 20000)
   }
+  let token=UUID();trailRequest=token
+  let includeTrails=category=="Rutas y senderos" && term.isEmpty
+  if includeTrails {
+   request.naturalLanguageQuery=["senderismo",nearMe ? "" : place].filter{!$0.isEmpty}.joined(separator:" ")
+   trailLoading=true;trailError=nil
+  }
+  async let external:Void = loadTrails(enabled:includeTrails,place:place,token:token)
+  defer { if trailRequest==token {trailLoading=false} }
   do{let found = try await mapSearch.results(for: request)
    results=found.prefix(35).map{item in let address=[item.placemark.thoroughfare,item.placemark.locality].compactMap{$0}.joined(separator:", ")
     return PawlyPlaceResult(id:"\(item.placemark.coordinate.latitude):\(item.placemark.coordinate.longitude)",name:item.name ?? "Lugar",subtitle:address,coordinate:item.placemark.coordinate,phone:item.phoneNumber,mapItem:item)}
    if let first=results.first{region=MKCoordinateRegion(center:first.coordinate,span:MKCoordinateSpan(latitudeDelta:0.07,longitudeDelta:0.07))}
-   if results.isEmpty{error="No se han encontrado resultados. Prueba con otra zona o término."}
+   if results.isEmpty && !includeTrails{error="No se han encontrado resultados. Prueba con otra zona o término."}
   } catch is CancellationError { return } catch { self.error="No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." }
+  await external
+ }
+ @MainActor private func loadTrails(enabled:Bool,place:String,token:UUID) async {
+  guard enabled else { return }
+  do {
+   let point:CLLocationCoordinate2D
+   if nearMe,let fix=locationProvider.location { point=fix.coordinate }
+   else if !place.isEmpty {
+    guard let location=try await CLGeocoder().geocodeAddressString(place).first?.location else { throw CLError(.geocodeFoundNoResult) }
+    point=location.coordinate
+   } else { return }
+   guard trailRequest==token,!Task.isCancelled else {return}
+   let rows=try await PawlyTrailDirectory.shared.routes(near:point,language:locale.identifier)
+   guard trailRequest==token,!Task.isCancelled else {return}
+   trails=rows
+   if rows.isEmpty { trailError="No hay rutas señalizadas en esta zona." }
+  } catch { if trailRequest==token && !Task.isCancelled { trailError="No se pudieron cargar las rutas." } }
+
  }
 }
 struct PawlySavedPlacesView:View{
@@ -575,6 +621,9 @@ struct PawlyProfessionalDirectoryView: View {
   NavigationStack {
    VStack(spacing:0) {
     Form {
+     PawlyDirectoryMap(pins:results.enumerated().map { index,item in
+      PawlyDirectoryPin(id:String(index),name:item.name ?? "Profesional",coordinate:item.placemark.coordinate)
+     }) { id in if let n=Int(id), results.indices.contains(n) { results[n].openInMaps() } }
      Section("Encuentra profesionales cerca") {
       Picker("Servicio",selection:$category){ForEach(categories,id:\.self){Text(LocalizedStringKey($0))}}
       TextField("Ciudad o zona",text:$area).onChange(of:area){_ in nearMe=false}
@@ -590,7 +639,7 @@ struct PawlyProfessionalDirectoryView: View {
       else if pawlyProfessionals.isEmpty { Text("Todavía no hay perfiles profesionales públicos de esta categoría.").font(.caption).foregroundStyle(.secondary) }
       ForEach(pawlyProfessionals) { professional in
        VStack(alignment:.leading,spacing:5) {
-        Text(professional.displayName).font(.headline)
+        NavigationLink { PawlyPublicProfile(userID:professional.id) } label:{Text(professional.displayName).font(.headline)}
         Text([PawlyLanguage.text(professional.category, language: locale.identifier), professional.location].filter { !$0.isEmpty }.joined(separator:" · "))
          .font(.caption).foregroundStyle(.secondary)
         if !professional.description.isEmpty { Text(professional.description).font(.subheadline) }
@@ -609,7 +658,7 @@ struct PawlyProfessionalDirectoryView: View {
       }
      }
     }
-   }.navigationTitle("Profesionales").task { await loadPawlyProfessionals() }
+   }.navigationTitle("Profesionales").navigationBarTitleDisplayMode(.inline).task { nearMe=true;locationProvider.request();await loadPawlyProfessionals() }
     .onDisappear { mapSearch.cancel(); locationProvider.cancel() }
     .onChange(of: [category, query, area]) { _ in mapSearch.cancel(); results = []; message = nil }
     .onChange(of:category){_ in Task { await loadPawlyProfessionals() }}
@@ -622,7 +671,7 @@ struct PawlyProfessionalDirectoryView: View {
   defer { loadingPawly = false }
   do {
    let snapshot = try await Firestore.firestore().collection("users")
-    .whereField("isPublic",isEqualTo:true).limit(to:100).getDocuments()
+    .whereField("isPublic",isEqualTo:true).whereField("accountType",isEqualTo:"professional").limit(to:100).getDocuments()
    let wanted = category.lowercased()
    pawlyProfessionals = snapshot.documents.compactMap { document in
     let data = document.data()
