@@ -67,7 +67,7 @@ struct PawlyCareLogsView: View {
                 .refreshable { await load(pet) }
                 .task(id: pet.id) { await load(pet) }
                 .sheet(isPresented: $showAdd) {
-                    PawlyCareLogForm(pet: pet) {
+                    PawlyCareLogForm(pet: pet) { _, _ in
                         await load(pet)
                     }
                 }
@@ -111,7 +111,7 @@ struct PawlyCareLogForm: View {
     @StateObject private var video = PawlyAttachmentDraft(maximumDuration: 60)
     @State private var mapOpen = false
     let fixedAction: Bool
-    var onSave: () async -> Void
+    var onSave: (PawlyPet, PawlyCareLogEntry) async -> Void
 
     @State private var title: String
     @State private var action: String
@@ -119,7 +119,7 @@ struct PawlyCareLogForm: View {
     init(
         pet: PawlyPet,
         initialAction: String? = nil,
-        onSave: @escaping () async -> Void
+        onSave: @escaping (PawlyPet, PawlyCareLogEntry) async -> Void
     ) {
         _chosenID = State(initialValue: Self.choiceID(pet))
         self.fixedAction = initialAction != nil
@@ -232,9 +232,9 @@ struct PawlyCareLogForm: View {
                                     urls.append(try await PawlyCloudinaryUploader().uploadImage(bytes,folder:"pet-photos",ownerUID:uid))
                                 }
                                 guard Auth.auth().currentUser?.uid==uid else {throw PawlyStoreError.notSignedIn}
-                                try await pets.logCareAction(pet:selected,taskTitle:title,action:action,note:note,distanceKm:parsedDistance,
+                                let saved = try await pets.logCareAction(pet:selected,taskTitle:title,action:action,note:note,distanceKm:parsedDistance,
                                     description:description,walker:walker,photoURLs:urls,mapURL:cleanMap,videoURL:clip)
-                                await onSave()
+                                await onSave(selected, saved)
                                 dismiss()
                             } catch {
                                 self.error = error.localizedDescription

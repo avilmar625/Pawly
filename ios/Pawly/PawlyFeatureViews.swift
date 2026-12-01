@@ -55,7 +55,7 @@ private struct PawlyMyPetView: View {
             VStack(spacing: 9) {
                 if section != 3 { PawlyPetHeader() }
                 HStack(spacing: 4) {
-                    ForEach(Array(["Hoy", "Salud", "Diario", "Agenda"].enumerated()), id: \.offset) { index, label in
+                    ForEach(Array(["Hoy", "Salud", "Diario", "Agenda", "Galería"].enumerated()), id: \.offset) { index, label in
                         Button { section = index } label: {
                             Text(LocalizedStringKey(label))
                                 .font(.subheadline.weight(section == index ? .semibold : .regular))
@@ -82,6 +82,11 @@ private struct PawlyMyPetView: View {
                     PawlyCalendarView().id(pets.selectedPetID)
 
                 }
+            case 4:
+                NavigationStack {
+                    if let pet = pets.selectedPet { PawlyPetGallery(pet:pet).id(pet) }
+                    else { PawlyEmptyState(icon:"pawprint",title:"Selecciona una mascota",detail:"Añade una mascota") }
+                }
             default: HomeView()
             }
         }
@@ -96,7 +101,6 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let pet = pets.selectedPet {
-                        NavigationLink { PawlyPetGallery(pet:pet) } label: { Label("Galería",systemImage:"photo.on.rectangle.angled") }
                         PawlyHomeCareSection(pet: pet).id(pet)
                     } else {
                         PawlyEmptyState(

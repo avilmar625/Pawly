@@ -554,7 +554,7 @@ final class PawlyPetStore: ObservableObject {
         walker: String = "",
         photoURLs: [String] = [],
         mapURL: String = "", videoURL: String = ""
-    ) async throws {
+    ) async throws -> PawlyCareLogEntry {
         try await ensureSharedPet(pet)
         guard let user = Auth.auth().currentUser else { throw PawlyStoreError.notSignedIn }
         let allowedActions = ["Paseo", "Comida", "Medicación", "Higiene", "Otro"]
@@ -596,6 +596,9 @@ final class PawlyPetStore: ObservableObject {
         if !videoURL.isEmpty { data["videoUrl"] = videoURL; data["videoAssetId"] = PawlyCloudinaryUploader.indexID(for: videoURL) }
         if let distanceKm { data["distanceKm"] = distanceKm }
         try await reference.setData(data)
+        return PawlyCareLogEntry(id:reference.documentID,taskTitle:cleanTitle,action:action,actorUID:user.uid,
+            actorName:String(actorName.prefix(80)),occurredAt:Date(),note:cleanNote,distanceKm:distanceKm,mapURL:mapURL,
+            description:cleanDescription,walker:cleanWalker,photoURLs:photoURLs,videoURL:videoURL)
     }
 
     func deleteCareLog(_ id: String, pet: PawlyPet) async throws {

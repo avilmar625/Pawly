@@ -15,7 +15,9 @@ struct PawlyHomeCareSection: View {
     @StateObject private var reminders = PawlyReminderStore.shared
     let pet: PawlyPet
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var activeDay=Date()
+    @State private var logRetry=0
     @State private var logError:String?
     @State private var tasks: [PawlyCareTask] = []
     @State private var passport: [PawlyPassportEntry] = []
@@ -143,6 +145,11 @@ struct PawlyHomeCareSection: View {
                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
             )
 
+            HStack(spacing: 8) {
+                Button { addRoutine=true } label: { shortcut("Añadir rutina","plus.circle.fill") }
+                NavigationLink { PawlyCalendarView(careOnly:true) } label: { shortcut("Calendario de cuidados","calendar") }
+                NavigationLink { PawlyCareLogsView() } label: { shortcut("Historial de cuidados","clock.arrow.circlepath") }
+            }.buttonStyle(.plain)
             PawlyPersistentDisclosureGroup(
                 title: "Lo de hoy",
                 subtitle: dueTasks.isEmpty ? "Rutinas programadas para hoy" : "\(completedCount) de \(dueTasks.count) completadas",
@@ -171,11 +178,6 @@ struct PawlyHomeCareSection: View {
             .id("pawly.home.\(scope).today")
 
             HStack(spacing: 8) {
-                Button { addRoutine=true } label: { shortcut("Añadir rutina","plus.circle.fill") }
-                NavigationLink { PawlyCalendarView() } label: { shortcut("Calendario de cuidados","calendar") }
-                NavigationLink { PawlyCareLogsView() } label: { shortcut("Historial de cuidados","clock.arrow.circlepath") }
-            }.buttonStyle(.plain)
-            HStack(spacing: 8) {
                 quickAction("Paseo", icon: "figure.walk") {
                     quickCareAction = "Paseo"
                     showQuickCareLog = true
@@ -201,7 +203,7 @@ struct PawlyHomeCareSection: View {
             Group {
                 PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
                     storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true) {
-                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red) }
+                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red); Button("Reintentar") { logRetry += 1 } }
                     if careLogs.isEmpty {
                         Button { quickCareAction = "Paseo"; showQuickCareLog = true } label: {
                             Label("Registrar paseo", systemImage: "figure.walk")
@@ -294,8 +296,9 @@ struct PawlyHomeCareSection: View {
             }
         }
         .task(id: scope) { await load() }
+        .onChange(of:scenePhase) { phase in if phase == .active { activeDay=Date() } }
         .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in activeDay=Date() }
-        .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970)) {
+        .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970) + String(logRetry)) {
             do {
                 guard let interval=Calendar.current.dateInterval(of:.day,for:activeDay) else {return}
                 let changes=try await pets.dailyCareChanges(pet,interval:interval)
@@ -329,8 +332,11 @@ struct PawlyHomeCareSection: View {
         }
         .sheet(isPresented: $showDiary) { DiaryView(openPhotoPickerOnEnter: true).environmentObject(pets) }
         .sheet(isPresented: $showQuickCareLog) {
-            PawlyCareLogForm(pet: pet, initialAction: quickCareAction) {
-                await load()
+            PawlyCareLogForm(pet: pet, initialAction: quickCareAction) { selected, saved in
+                guard selected.id == pet.id, selected.ownerUID == pet.ownerUID else { return }
+                if !careLogs.contains(where: { $0.id == saved.id }) { careLogs.insert(saved,at:0) }
+                activeDay=Date()
+                if logError != nil { logRetry += 1 }
             }
         }
         .alert(

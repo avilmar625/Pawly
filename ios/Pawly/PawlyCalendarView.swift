@@ -42,6 +42,7 @@ private struct AgendaItem: Identifiable {
 }
 
 struct PawlyCalendarView: View {
+    var careOnly = false
     @EnvironmentObject private var pets: PawlyPetStore
     @ObservedObject private var reminders = PawlyReminderStore.shared
     @Environment(\.calendar) private var calendar
@@ -88,7 +89,7 @@ struct PawlyCalendarView: View {
                                     VStack(spacing: 3) {
                                         Text(date, format: .dateTime.day())
                                         HStack(spacing: 2) {
-                                            ForEach(AgendaKind.allCases, id: \.self) { kind in
+                                            ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
                                                 if events.contains(where: { $0.kind == kind }) { Circle().fill(kind.tint).frame(width: 4, height: 4) }
                                             }
                                         }.frame(height: 5)
@@ -103,7 +104,7 @@ struct PawlyCalendarView: View {
                             }
                         }
                         HStack(spacing: 3) {
-                            ForEach(AgendaKind.allCases, id: \.self) { kind in
+                            ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
                                 VStack(spacing:2) { Image(systemName:kind.icon).foregroundStyle(kind.tint); Text(kind.title).lineLimit(1).minimumScaleFactor(0.65) }.font(.caption2).frame(maxWidth:.infinity)
                             }
                         }
@@ -113,7 +114,7 @@ struct PawlyCalendarView: View {
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
                             HStack {
-                                Button { selected = item } label: { HStack { Label(item.title,systemImage:item.kind.icon); Spacer(); if item.routine != nil { Text(item.date,style:.time).font(.caption) } }.frame(minHeight:40).contentShape(Rectangle()) }.buttonStyle(.plain)
+                                Button { selected = item } label: { HStack { Label(item.title,systemImage:item.kind.icon); Spacer(); if item.routine != nil { Text(verbatim:item.routine?.time ?? "").font(.caption) } }.frame(minHeight:40).contentShape(Rectangle()) }.buttonStyle(.plain)
                                 if let task=item.routine {
                                     if calendar.isDateInToday(item.date) {
                                         let key=dayKey(item.date)
@@ -170,6 +171,7 @@ struct PawlyCalendarView: View {
                 }
             } else { PawlyEmptyState(icon: "calendar", title: "Añade una mascota", detail: "Su calendario de cuidados aparecerá aquí.") }
         }
+        .navigationTitle(careOnly ? "Calendario de cuidados" : "")
         .navigationBarTitleDisplayMode(.inline)
 
     }
@@ -219,11 +221,11 @@ struct PawlyCalendarView: View {
                     details: [log.action, log.actorName, log.note, log.description, log.walker, log.mapURL]))
             }
         }
-        let active = reminders.items(for: pet).filter { !$0.completed }
+        let active = careOnly ? [] : reminders.items(for: pet).filter { !$0.completed }
         for date in days {
             let weekday = (calendar.component(.weekday, from: date) + 5) % 7 + 1
             for task in tasks {
-                let isDue = task.frequency == "Diaria" || (task.frequency == "Semanal" && (task.daysOfWeek?.contains(weekday) ?? calendar.isDateInToday(date))) || (task.frequency == "Puntual" && (task.completed ? task.completedOn == dayKey(date) : calendar.isDateInToday(date)))
+                let isDue = task.frequency == "Diaria" || (task.frequency == "Semanal" && ((task.daysOfWeek ?? []).isEmpty ? calendar.isDateInToday(date) : task.daysOfWeek?.contains(weekday) == true)) || (task.frequency == "Puntual" && (task.completed ? task.completedOn == dayKey(date) : calendar.isDateInToday(date)))
                 if isDue {
                     let hm=task.time.split(separator:":").compactMap { Int($0) }
                     let time = hm.count == 2 ? calendar.date(bySettingHour:hm[0],minute:hm[1],second:0,of:date) ?? date : date
@@ -243,6 +245,12 @@ struct PawlyCalendarView: View {
 
     @MainActor private func load(_ pet: PawlyPet) async {
         do {
+            if careOnly {
+                let scheduled = try await pets.loadTasks(pet)
+                guard !Task.isCancelled, pets.selectedPet == pet else { return }
+                tasks=scheduled; error=nil
+                return
+            }
             async let p = pets.loadPassport(pet)
             async let t = pets.loadTasks(pet)
             async let d = pets.loadDiary(pet)
