@@ -15,6 +15,8 @@ struct PawlyHomeCareSection: View {
     @StateObject private var reminders = PawlyReminderStore.shared
     let pet: PawlyPet
 
+    @State private var activeDay=Date()
+    @State private var logError:String?
     @State private var tasks: [PawlyCareTask] = []
     @State private var passport: [PawlyPassportEntry] = []
     @State private var diaryEntries: [PawlyDiaryEntry] = []
@@ -197,6 +199,7 @@ struct PawlyHomeCareSection: View {
             Group {
                 PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
                     storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true) {
+                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red) }
                     if careLogs.isEmpty {
                         Button { quickCareAction = "Paseo"; showQuickCareLog = true } label: {
                             Label("Registrar paseo", systemImage: "figure.walk")
@@ -289,6 +292,17 @@ struct PawlyHomeCareSection: View {
             }
         }
         .task(id: scope) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in activeDay=Date() }
+        .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970)) {
+            do {
+                guard let interval=Calendar.current.dateInterval(of:.day,for:activeDay) else {return}
+                let changes=try await pets.dailyCareChanges(pet,interval:interval)
+                for try await rows in changes {
+                    guard !Task.isCancelled else {return}
+                    careLogs=rows;logError=nil
+                }
+            } catch { if !Task.isCancelled { logError=PawlyServiceMessage.key(for:error) } }
+        }
         .sheet(item: $selectedUpcoming) { item in
             NavigationStack {
                 Form {
@@ -313,25 +327,7 @@ struct PawlyHomeCareSection: View {
         }
         .sheet(isPresented: $showDiary) { DiaryView(openPhotoPickerOnEnter: true).environmentObject(pets) }
         .sheet(isPresented: $showQuickCareLog) {
-            PawlyCareLogForm(pet: pet, initialAction: quickCareAction) { selected, title, action, note, distance, description, walker, photos, mapURL, clip in
-                var photoURLs: [String] = []
-                if let uid = Auth.auth().currentUser?.uid {
-                    for data in photos {
-                        let url = try await PawlyCloudinaryUploader().uploadImage(data, folder: "pet-photos", ownerUID: uid)
-                        photoURLs.append(url)
-                    }
-                }
-                try await pets.logCareAction(
-                    pet: selected,
-                    taskTitle: title,
-                    action: action,
-                    note: note,
-                    distanceKm: distance,
-                    description: description,
-                    walker: walker,
-                    photoURLs: photoURLs,
-                    mapURL: mapURL, videoURL: clip
-                )
+            PawlyCareLogForm(pet: pet, initialAction: quickCareAction) {
                 await load()
             }
         }
@@ -434,11 +430,9 @@ struct PawlyHomeCareSection: View {
             async let loadedTasks = pets.loadTasks(pet)
             async let loadedPassport = pets.loadPassport(pet)
             async let loadedDiary = pets.loadDiary(pet)
-            async let loadedLogs = pets.loadCareLogs(pet, interval: Calendar.current.dateInterval(of:.day,for:Date()))
             tasks = try await loadedTasks
             passport = (try? await loadedPassport) ?? []
             diaryEntries = (try? await loadedDiary) ?? []
-            careLogs = try await loadedLogs
             error = nil
         } catch {
             self.error = PawlyServiceMessage.key(for: error)

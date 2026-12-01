@@ -614,6 +614,7 @@ struct PawlyProfessionalDirectoryView: View {
  @State private var pawlyProfessionals:[PawlyProfessionalProfile]=[]
  @StateObject private var mapSearch = PawlyPlaceSearch()
  private var busy: Bool { mapSearch.searching }
+ @State private var directoryRequest=UUID()
  @State private var loadingPawly=false
  @State private var message:String?
  private let categories=["Veterinario","Urgencias veterinarias","Adiestramiento","Peluquería canina","Guardería para mascotas","Fisioterapia","Nutrición animal","Tiendas de mascotas"]
@@ -667,13 +668,15 @@ struct PawlyProfessionalDirectoryView: View {
  }
  @MainActor private func loadPawlyProfessionals() async {
   guard Auth.auth().currentUser != nil else { return }
+  let token = UUID()
+  directoryRequest = token
+  let wanted = category.lowercased()
   loadingPawly = true
-  defer { loadingPawly = false }
+  defer { if directoryRequest == token { loadingPawly = false } }
   do {
    let snapshot = try await Firestore.firestore().collection("users")
     .whereField("isPublic",isEqualTo:true).whereField("accountType",isEqualTo:"professional").limit(to:100).getDocuments()
-   let wanted = category.lowercased()
-   pawlyProfessionals = snapshot.documents.compactMap { document in
+   var profiles: [PawlyProfessionalProfile] = snapshot.documents.compactMap { document in
     let data = document.data()
     guard data["accountType"] as? String == "professional" else { return nil }
     let category = data["professionalCategory"] as? String ?? ""
@@ -688,25 +691,28 @@ struct PawlyProfessionalDirectoryView: View {
    }
    .filter { wanted.isEmpty || $0.category.localizedCaseInsensitiveContains(wanted) || wanted.contains($0.category.lowercased()) }
    .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-   let professionalIDs = pawlyProfessionals.indices.filter { pawlyProfessionals[$0].contact.isEmpty }
+   let professionalIDs = profiles.indices.filter { profiles[$0].contact.isEmpty }
    for index in professionalIDs {
-    let profile = snapshot.documents.first(where: { $0.documentID == pawlyProfessionals[index].id })
+    let profile = snapshot.documents.first(where: { $0.documentID == profiles[index].id })
     guard profile?.get("professionalContactPublic") as? Bool == true else { continue }
-    let privateDoc = try await Firestore.firestore().collection("users").document(pawlyProfessionals[index].id)
+    let privateDoc = try await Firestore.firestore().collection("users").document(profiles[index].id)
      .collection("privateData").document("professionalContact").getDocument()
     let contact = privateDoc.get("value") as? String ?? ""
     if !contact.isEmpty {
-     pawlyProfessionals[index] = PawlyProfessionalProfile(
-      id: pawlyProfessionals[index].id,
-      displayName: pawlyProfessionals[index].displayName,
-      category: pawlyProfessionals[index].category,
-      location: pawlyProfessionals[index].location,
-      description: pawlyProfessionals[index].description,
+     profiles[index] = PawlyProfessionalProfile(
+      id: profiles[index].id,
+      displayName: profiles[index].displayName,
+      category: profiles[index].category,
+      location: profiles[index].location,
+      description: profiles[index].description,
       contact: contact
      )
     }
    }
+   guard directoryRequest == token, !Task.isCancelled else { return }
+   pawlyProfessionals = profiles
   } catch {
+   guard directoryRequest == token, !Task.isCancelled else { return }
    message = "No se pudieron cargar los perfiles de Pawly: \(PawlyServiceMessage.key(for: error))"
   }
  }

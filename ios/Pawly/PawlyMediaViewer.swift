@@ -269,7 +269,7 @@ struct PawlyPetGallery: View {
             HStack {
                 Picker("Filtrar",selection:$filter) { Text("Todos").tag(0); Text("Fotografía").tag(1); Text("Vídeo").tag(2) }.pickerStyle(.menu)
                 Spacer()
-                Button { newest.toggle() } label:{ Label(newest ? "Más recientes":"Más antiguos",systemImage:"arrow.up.arrow.down") }
+                Button { newest.toggle(); Task { await load() } } label:{ Label(newest ? "Más recientes":"Más antiguos",systemImage:"arrow.up.arrow.down") }.disabled(busy)
             }
             if adding {
                 PawlyMediaActions { PawlyDraftButtons(draft:image,video:false); PawlyDraftButtons(draft:clip,video:true) }
@@ -310,8 +310,10 @@ struct PawlyPetGallery: View {
                     for media in PawlyMediaItem.photos(entry.photoURLs) { found[media]=entry.occurredAt ?? .distantPast }
                     if !entry.videoURL.isEmpty,let url=URL(string:entry.videoURL) { found[.video(url)]=entry.occurredAt ?? .distantPast }
                 }
+                try Task.checkCancellation()
+                dates=found;cursor=nil;more=false
             }
-            var query=try pets.galleryRoot(pet).order(by:"createdAt",descending:true).limit(to:60)
+            var query=try pets.galleryRoot(pet).order(by:"createdAt",descending:newest).limit(to:60)
             if next,let cursor { query=query.start(afterDocument:cursor) }
             let page=try await query.getDocuments()
             for doc in page.documents {

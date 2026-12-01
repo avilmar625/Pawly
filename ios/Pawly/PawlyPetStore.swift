@@ -479,21 +479,18 @@ final class PawlyPetStore: ObservableObject {
         }
     }
 
-    func loadCareLogs(_ pet: PawlyPet, limit: Int = 100, interval: DateInterval? = nil) async throws -> [PawlyCareLogEntry] {
+    func loadCareLogs(_ pet: PawlyPet, limit: Int = 100) async throws -> [PawlyCareLogEntry] {
         guard (1...500).contains(limit) else { throw PawlyStoreError.invalidTask }
         try await ensureSharedPet(pet)
-        func query(_ collection:CollectionReference) -> Query {
-            if let interval {
-                return collection.whereField("occurredAt", isGreaterThanOrEqualTo: Timestamp(date:interval.start))
-                    .whereField("occurredAt", isLessThan:Timestamp(date:interval.end)).order(by:"occurredAt",descending:true)
-            }
-            return collection.order(by:"occurredAt",descending:true).limit(to:limit)
-        }
-        let snapshot = try await query(careLogsRoot(pet)).getDocuments()
+        let snapshot = try await careLogsRoot(pet).order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
         var documents = snapshot.documents
         if pet.isShared && pet.ownerUID == nil, let uid {
-            let legacy = try await query(db.collection("users").document(uid).collection("petCare")
-                .document(pet.id).collection("careLogs")).getDocuments()
+            // Historical audit rows cannot be copied to the shared collection
+            // without forging their actor/timestamp. Keep showing the owner's
+            // original private history alongside new shared log entries.
+            let legacy = try await db.collection("users").document(uid).collection("petCare")
+                .document(pet.id).collection("careLogs")
+                .order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
             let sharedIDs = Set(documents.map(\.documentID))
             documents.append(contentsOf: legacy.documents.filter { !sharedIDs.contains($0.documentID) })
             documents.sort {
@@ -501,24 +498,49 @@ final class PawlyPetStore: ObservableObject {
                 let b = ($1.get("occurredAt") as? Timestamp)?.dateValue() ?? .distantPast
                 return a > b
             }
-            if interval == nil { documents = Array(documents.prefix(limit)) }
+            documents = Array(documents.prefix(limit))
         }
-        return documents.compactMap { document in
-            guard let title = document.get("taskTitle") as? String else { return nil }
-            return PawlyCareLogEntry(
-                id: document.documentID,
-                taskTitle: title,
-                action: document.get("action") as? String ?? "Otro",
-                actorUID: document.get("actorUid") as? String ?? "",
-                actorName: document.get("actorName") as? String ?? "Cuidador",
-                occurredAt: (document.get("occurredAt") as? Timestamp)?.dateValue(),
-                note: document.get("note") as? String ?? "",
-                distanceKm: (document.get("distanceKm") as? NSNumber)?.doubleValue,
-                mapURL: document.get("mapUrl") as? String ?? "",
-                description: document.get("description") as? String ?? "",
-                walker: document.get("walker") as? String ?? "",
-                photoURLs: document.get("photoUrls") as? [String] ?? [], videoURL: document.get("videoUrl") as? String ?? ""
-            )
+        return documents.compactMap(Self.careEntry)
+    }
+
+    private static func careEntry(_ document:QueryDocumentSnapshot) -> PawlyCareLogEntry? {
+        guard let title = document.get("taskTitle") as? String else { return nil }
+        return PawlyCareLogEntry(
+            id: document.documentID,
+            taskTitle: title,
+            action: document.get("action") as? String ?? "Otro",
+            actorUID: document.get("actorUid") as? String ?? "",
+            actorName: document.get("actorName") as? String ?? "Cuidador",
+            occurredAt: (document.get("occurredAt") as? Timestamp)?.dateValue(),
+            note: document.get("note") as? String ?? "",
+            distanceKm: (document.get("distanceKm") as? NSNumber)?.doubleValue,
+            mapURL: document.get("mapUrl") as? String ?? "",
+            description: document.get("description") as? String ?? "",
+            walker: document.get("walker") as? String ?? "",
+            photoURLs: document.get("photoUrls") as? [String] ?? [], videoURL: document.get("videoUrl") as? String ?? ""
+        )
+    }
+
+    func dailyCareChanges(_ pet:PawlyPet,interval:DateInterval) async throws -> AsyncThrowingStream<[PawlyCareLogEntry],Error> {
+        try await ensureSharedPet(pet)
+        var sources=[try careLogsRoot(pet)]
+        if pet.isShared && pet.ownerUID==nil,let uid {
+            sources.append(db.collection("users").document(uid).collection("petCare").document(pet.id).collection("careLogs"))
+        }
+        return AsyncThrowingStream { stream in
+            var latest=[Int:[PawlyCareLogEntry]]()
+            let listeners=sources.enumerated().map { index,source in
+                source.whereField("occurredAt",isGreaterThanOrEqualTo:Timestamp(date:interval.start))
+                    .whereField("occurredAt",isLessThan:Timestamp(date:interval.end)).addSnapshotListener { snap,error in
+                        if let error {stream.finish(throwing:error);return}
+                        guard let snap else {return}
+                        latest[index]=snap.documents.compactMap(Self.careEntry)
+                        var seen=Set<String>()
+                        let entries=latest.keys.sorted().flatMap { latest[$0] ?? [] }.filter { seen.insert($0.id).inserted }
+                        stream.yield(entries.sorted { ($0.occurredAt ?? .distantPast) > ($1.occurredAt ?? .distantPast) })
+                    }
+            }
+            stream.onTermination={ _ in listeners.forEach { $0.remove() } }
         }
     }
 

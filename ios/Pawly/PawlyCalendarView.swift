@@ -103,7 +103,7 @@ struct PawlyCalendarView: View {
                                 Label { Text(kind.title) } icon: { Image(systemName: kind.icon).foregroundStyle(kind.tint) }.font(.caption2)
                             }
                         }
-                    } header: { Text(day, format: .dateTime.month(.wide).year()) }
+                    }
                     Section {
                         let items = groups[calendar.startOfDay(for: day)] ?? []
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
@@ -128,6 +128,7 @@ struct PawlyCalendarView: View {
                                 }
                             }
                         }
+                        Button { addRoutine=true } label: {Label("Añadir rutina",systemImage:"plus")}
                     } header: { Text(day, format: .dateTime.weekday(.wide).day().month(.wide)) }
                     if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
@@ -136,7 +137,6 @@ struct PawlyCalendarView: View {
                     do { try await pets.saveTask(task,pet:pet); await load(pet) }
                     catch { self.error=PawlyServiceMessage.key(for:error) }
                 } }
-                .toolbar { Button { addRoutine=true } label: {Label("Añadir rutina",systemImage:"plus")} }
                 .refreshable { await load(pet) }
                 .task(id: pet) { await load(pet) }
                 .sheet(item: $selected) { item in

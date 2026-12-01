@@ -82,27 +82,7 @@ struct PawlyCareLogsView: View {
                 .refreshable { await load(pet) }
                 .task(id: pet.id) { await load(pet) }
                 .sheet(isPresented: $showAdd) {
-                    PawlyCareLogForm(pet: pet) { selected, title, action, note, distance, description, walker, photos, mapURL, clip in
-                        var photoURLs: [String] = []
-                        if let uid = Auth.auth().currentUser?.uid {
-                            for data in photos {
-                                let url = try await PawlyCloudinaryUploader().uploadImage(
-                                    data, folder: "pet-photos", ownerUID: uid
-                                )
-                                photoURLs.append(url)
-                            }
-                        }
-                        try await pets.logCareAction(
-                            pet: selected,
-                            taskTitle: title,
-                            action: action,
-                            note: note,
-                            distanceKm: distance,
-                            description: description,
-                            walker: walker,
-                            photoURLs: photoURLs,
-                            mapURL: mapURL, videoURL: clip
-                        )
+                    PawlyCareLogForm(pet: pet) {
                         await load(pet)
                     }
                 }
@@ -146,7 +126,7 @@ struct PawlyCareLogForm: View {
     @StateObject private var video = PawlyAttachmentDraft(maximumDuration: 60)
     @State private var mapOpen = false
     let fixedAction: Bool
-    var onSave: (PawlyPet, String, String, String, Double?, String, String, [Data], String, String) async throws -> Void
+    var onSave: () async -> Void
 
     @State private var title: String
     @State private var action: String
@@ -154,14 +134,15 @@ struct PawlyCareLogForm: View {
     init(
         pet: PawlyPet,
         initialAction: String? = nil,
-        onSave: @escaping (PawlyPet, String, String, String, Double?, String, String, [Data], String, String) async throws -> Void
+        onSave: @escaping () async -> Void
     ) {
-        _chosenID = State(initialValue: pet.id)
+        _chosenID = State(initialValue: Self.choiceID(pet))
         self.fixedAction = initialAction != nil
         self.onSave = onSave
         _title = State(initialValue: initialAction ?? "Paseo")
         _action = State(initialValue: initialAction ?? "Paseo")
     }
+    private static func choiceID(_ pet:PawlyPet) -> String { (pet.ownerUID ?? "") + "/" + pet.id }
     @State private var note = ""
     @State private var distance = ""
     @State private var description = ""
@@ -217,7 +198,7 @@ struct PawlyCareLogForm: View {
                 }
                 Section {
                     Picker("Mascota", selection: $chosenID) {
-                        ForEach(pets.pets) { pet in Text(verbatim: pet.name).tag(pet.id) }
+                        ForEach(pets.pets,id: \.self) { pet in Text(verbatim: pet.name).tag(Self.choiceID(pet)) }
                     }
                     Text("El registro se compartirá con las personas que tengan permiso de edición en esta mascota.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -259,18 +240,16 @@ struct PawlyCareLogForm: View {
                                     guard let data=try await item.loadTransferable(type:Data.self) else {throw PawlyMediaError.invalidImage}
                                     imageData.append(data)
                                 }
-                                guard let selected = pets.pets.first(where: { $0.id == chosenID }), let uid = Auth.auth().currentUser?.uid else { throw PawlyStoreError.notSignedIn }
+                                guard let selected = pets.pets.first(where: { Self.choiceID($0) == chosenID }), let uid = Auth.auth().currentUser?.uid else { throw PawlyStoreError.notSignedIn }
                                 let clip = action == "Paseo" ? try await video.upload(owner: uid, prefix: "pet").video : ""
-                                try await onSave(selected,
-                                    title.trimmingCharacters(in: .whitespacesAndNewlines),
-                                    action,
-                                    note.trimmingCharacters(in: .whitespacesAndNewlines),
-                                    parsedDistance,
-                                    description.trimmingCharacters(in: .whitespacesAndNewlines),
-                                    walker.trimmingCharacters(in: .whitespacesAndNewlines),
-                                    Array(imageData.prefix(4)),
-                                    cleanMap, clip
-                                )
+                                var urls:[String]=[]
+                                for bytes in imageData.prefix(4) {
+                                    urls.append(try await PawlyCloudinaryUploader().uploadImage(bytes,folder:"pet-photos",ownerUID:uid))
+                                }
+                                guard Auth.auth().currentUser?.uid==uid else {throw PawlyStoreError.notSignedIn}
+                                try await pets.logCareAction(pet:selected,taskTitle:title,action:action,note:note,distanceKm:parsedDistance,
+                                    description:description,walker:walker,photoURLs:urls,mapURL:cleanMap,videoURL:clip)
+                                await onSave()
                                 dismiss()
                             } catch {
                                 self.error = error.localizedDescription

@@ -53,7 +53,7 @@ private struct PawlyMyPetView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 9) {
-                PawlyPetHeader()
+                if section != 3 { PawlyPetHeader() }
                 HStack(spacing: 4) {
                     ForEach(Array(["Hoy", "Salud", "Diario", "Agenda"].enumerated()), id: \.offset) { index, label in
                         Button { section = index } label: {
@@ -622,12 +622,11 @@ struct CareView:View {
         guard let pet=pets.selectedPet else{return}
         Task {
             var updated=task
-            updated.completed.toggle()
             let dayFormatter=DateFormatter()
             dayFormatter.locale=Locale(identifier:"en_US_POSIX")
             dayFormatter.timeZone=Calendar.current.timeZone
             dayFormatter.dateFormat="yyyy-MM-dd"
-            updated.completedOn=updated.completed ? dayFormatter.string(from:Date()) : ""
+            updated.completed = !(task.completed && (task.frequency=="Puntual" || task.completedOn==dayFormatter.string(from:Date())))
             do{try await pets.setRoutine(task,completed:updated.completed,day:dayFormatter.string(from:Date()),pet:pet);await load()}
             catch{self.error=PawlyServiceMessage.key(for: error)}
         }
