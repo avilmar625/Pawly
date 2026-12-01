@@ -479,18 +479,21 @@ final class PawlyPetStore: ObservableObject {
         }
     }
 
-    func loadCareLogs(_ pet: PawlyPet, limit: Int = 100) async throws -> [PawlyCareLogEntry] {
+    func loadCareLogs(_ pet: PawlyPet, limit: Int = 100, interval: DateInterval? = nil) async throws -> [PawlyCareLogEntry] {
         guard (1...500).contains(limit) else { throw PawlyStoreError.invalidTask }
         try await ensureSharedPet(pet)
-        let snapshot = try await careLogsRoot(pet).order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
+        func query(_ collection:CollectionReference) -> Query {
+            if let interval {
+                return collection.whereField("occurredAt", isGreaterThanOrEqualTo: Timestamp(date:interval.start))
+                    .whereField("occurredAt", isLessThan:Timestamp(date:interval.end)).order(by:"occurredAt",descending:true)
+            }
+            return collection.order(by:"occurredAt",descending:true).limit(to:limit)
+        }
+        let snapshot = try await query(careLogsRoot(pet)).getDocuments()
         var documents = snapshot.documents
         if pet.isShared && pet.ownerUID == nil, let uid {
-            // Historical audit rows cannot be copied to the shared collection
-            // without forging their actor/timestamp. Keep showing the owner's
-            // original private history alongside new shared log entries.
-            let legacy = try await db.collection("users").document(uid).collection("petCare")
-                .document(pet.id).collection("careLogs")
-                .order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
+            let legacy = try await query(db.collection("users").document(uid).collection("petCare")
+                .document(pet.id).collection("careLogs")).getDocuments()
             let sharedIDs = Set(documents.map(\.documentID))
             documents.append(contentsOf: legacy.documents.filter { !sharedIDs.contains($0.documentID) })
             documents.sort {
@@ -498,7 +501,7 @@ final class PawlyPetStore: ObservableObject {
                 let b = ($1.get("occurredAt") as? Timestamp)?.dateValue() ?? .distantPast
                 return a > b
             }
-            documents = Array(documents.prefix(limit))
+            if interval == nil { documents = Array(documents.prefix(limit)) }
         }
         return documents.compactMap { document in
             guard let title = document.get("taskTitle") as? String else { return nil }
@@ -672,6 +675,28 @@ final class PawlyPetStore: ObservableObject {
         if let days = t.daysOfWeek { data["daysOfWeek"] = days }
         try await tasksRoot(pet).document(t.id).setData(data)
     }
+    func setRoutine(_ task: PawlyCareTask, completed: Bool, day: String, pet: PawlyPet) async throws {
+        try await ensureSharedPet(pet)
+        guard let uid else { throw PawlyStoreError.notSignedIn }
+        let taskRef = try tasksRoot(pet).document(task.id)
+        let log = try careLogsRoot(pet).document("routine_" + task.id + "_" + day)
+        let profile = try await db.collection("users").document(uid).getDocument()
+        let actor = profile.get("displayName") as? String ?? "Pawly"
+        _ = try await db.runTransaction { transaction, failure in
+            do {
+                let current = try transaction.getDocument(taskRef)
+                let record = try transaction.getDocument(log)
+                guard let title = current.get("title") as? String else { throw PawlyStoreError.invalidTask }
+                if completed && !record.exists {
+                    transaction.setData(["id":log.documentID,"taskTitle":title,"action":current.get("action") as? String ?? "Otro",
+                        "actorUid":uid,"actorName":String(actor.prefix(80)),"note":"","occurredAt":FieldValue.serverTimestamp()],forDocument:log)
+                } else if !completed && record.exists { transaction.deleteDocument(log) }
+                transaction.updateData(["completed":completed,"completedOn":completed ? day : ""],forDocument:taskRef)
+            } catch { failure?.pointee = error as NSError }
+            return nil
+        }
+    }
+
     func deleteTask(_ id: String, pet: PawlyPet) async throws { try await ensureSharedPet(pet); try await tasksRoot(pet).document(id).delete() }
 
     private func sharedRoot(_ pet: PawlyPet) throws -> DocumentReference {

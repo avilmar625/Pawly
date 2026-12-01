@@ -627,7 +627,7 @@ struct CareView:View {
             dayFormatter.timeZone=Calendar.current.timeZone
             dayFormatter.dateFormat="yyyy-MM-dd"
             updated.completedOn=updated.completed ? dayFormatter.string(from:Date()) : ""
-            do{try await pets.saveTask(updated,pet:pet);await load()}
+            do{try await pets.setRoutine(task,completed:updated.completed,day:dayFormatter.string(from:Date()),pet:pet);await load()}
             catch{self.error=PawlyServiceMessage.key(for: error)}
         }
     }
@@ -862,7 +862,7 @@ struct PetSharingSheet:View {
                     Button(busy ? "Enviando…" : "Enviar invitación"){Task{await invite()}}
                         .disabled(busy || pets.selectedPet == nil || pets.selectedPet?.ownerUID != nil || username.trimmingCharacters(in:.whitespaces).count<3)
                 }
-                PawlyRecipientPicker { person in username = person.username }
+                PawlyRecipientPicker(includeChats:true, requireUsername:true) { person in username = person.username }
                 Section("Invitaciones recibidas") {
                     if pending.isEmpty {Text("No tienes invitaciones pendientes.").font(.caption).foregroundStyle(.secondary)}
                     ForEach(pending) { invitation in
@@ -969,7 +969,7 @@ struct DiaryView:View {
                                     }
                                     .pickerStyle(.menu).buttonStyle(.borderless)
                                     DatePicker("Fecha del recuerdo",selection:$date,displayedComponents:.date)
-                                    HStack(spacing: 18) {
+                                    PawlyMediaActions {
                                     PhotosPicker(selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),matching:.images) {
                                         Label("Elegir de la galería",systemImage:"photo")
                                     }.buttonStyle(.borderless).disabled(cameraPhotos.count >= 8)
@@ -983,7 +983,7 @@ struct DiaryView:View {
                                             do { recordedClips.append(try PawlyRecordedClip(data: data)) }
                                             catch { self.error = PawlyServiceMessage.key(for: error) }
                                         }.disabled(pickedClips.count + recordedClips.count >= 8)
-                                    }.labelStyle(.iconOnly).buttonStyle(.borderless).disabled(busy)
+                                    }.disabled(busy)
                                     if selectedPhotos.count+cameraPhotos.count > 0 {
                                         PawlyPhotoSelection(gallery: $selectedPhotos, camera: $cameraPhotos)
                                         LabeledContent("Fotografías seleccionadas",value:"\(selectedPhotos.count+cameraPhotos.count)/8")
@@ -1541,7 +1541,10 @@ struct PostComposerSheet:View {
             Form {
                 Picker("Tipo",selection:$category){Text("Historia").tag("STORY");Text("Adopción").tag("ADOPTION");Text("Perdido").tag("LOST");Text("Encontrado").tag("FOUND");Text("Acogida").tag("FOSTER")}
                 TextField("¿Qué queréis compartir?",text:$text,axis:.vertical).lineLimit(5...10)
-                Section("Archivo adjunto") { PawlyAttachmentPicker(draft: attachment,allowsVideo:false); PawlyAttachmentPicker(draft:clip,videoOnly:true) }
+                Section("Archivo adjunto") {
+                    PawlyMediaActions { PawlyDraftButtons(draft:attachment,video:false); PawlyDraftButtons(draft:clip,video:true) }
+                    PawlyDraftPreview(draft:attachment); PawlyDraftPreview(draft:clip)
+                }
                 Picker("Mascota",selection:$petID) {
                     Text("Sin mascota").tag("")
                     ForEach(pets.pets) { pet in Text(verbatim:pet.name).tag(pet.id) }

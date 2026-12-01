@@ -26,6 +26,7 @@ struct PawlyHomeCareSection: View {
     @State private var selectedUpcoming: PawlyHomeUpcomingItem?
     @State private var showWeightEntry = false
     @State private var showDiary = false
+    @State private var addRoutine=false
     @State private var showQuickCareLog = false
     @State private var quickCareAction = "Paseo"
     @State private var error: String?
@@ -167,6 +168,9 @@ struct PawlyHomeCareSection: View {
             }
             .id("pawly.home.\(scope).today")
 
+            Button { addRoutine=true } label: { Label("Añadir rutina",systemImage:"plus.circle") }.buttonStyle(.borderless)
+            NavigationLink { PawlyCalendarView() } label: { Label("Calendario de cuidados",systemImage:"calendar") }
+            NavigationLink { PawlyCareLogsView() } label: { Label("Historial de cuidados",systemImage:"clock.arrow.circlepath") }
             HStack(spacing: 8) {
                 quickAction("Paseo", icon: "figure.walk") {
                     quickCareAction = "Paseo"
@@ -191,16 +195,19 @@ struct PawlyHomeCareSection: View {
             }
 
             Group {
-                PawlyPersistentDisclosureGroup(title: "Actividad reciente", subtitle: pet.name, icon: "clock",
+                PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
                     storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true) {
                     if careLogs.isEmpty {
                         Button { quickCareAction = "Paseo"; showQuickCareLog = true } label: {
                             Label("Registrar paseo", systemImage: "figure.walk")
                         }.buttonStyle(.borderless)
                     }
-                    ForEach(careLogs.prefix(3)) { entry in
-                        HStack { Text(verbatim: entry.taskTitle); Spacer()
-                            if let date = entry.occurredAt { Text(date, style: .relative).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(careLogs) { entry in
+                        VStack(alignment:.leading) {
+                            HStack { Text(verbatim:entry.taskTitle); Spacer()
+                                if let date=entry.occurredAt { Text(date,style:.time).font(.caption) }
+                            }
+                            PawlyDiaryGallery(photos:entry.photoURLs,videos:[entry.videoURL].filter { !$0.isEmpty })
                         }
                     }
                 }
@@ -294,6 +301,10 @@ struct PawlyHomeCareSection: View {
                 .toolbar { Button("Cerrar") { selectedUpcoming = nil } }
             }
         }
+        .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
+            do { try await pets.saveTask(task,pet:pet); await load() }
+            catch { self.error=PawlyServiceMessage.key(for:error) }
+        } }
         .sheet(isPresented: $showWeightEntry) {
             PassportEntrySheet(initialType: "Peso", latestWeight: latestWeight) { entry in
                 try await pets.savePassport(entry, pet: pet)
@@ -423,11 +434,11 @@ struct PawlyHomeCareSection: View {
             async let loadedTasks = pets.loadTasks(pet)
             async let loadedPassport = pets.loadPassport(pet)
             async let loadedDiary = pets.loadDiary(pet)
-            async let loadedLogs = pets.loadCareLogs(pet, limit: 50)
+            async let loadedLogs = pets.loadCareLogs(pet, interval: Calendar.current.dateInterval(of:.day,for:Date()))
             tasks = try await loadedTasks
             passport = (try? await loadedPassport) ?? []
             diaryEntries = (try? await loadedDiary) ?? []
-            careLogs = (try? await loadedLogs) ?? []
+            careLogs = try await loadedLogs
             error = nil
         } catch {
             self.error = PawlyServiceMessage.key(for: error)
@@ -483,14 +494,8 @@ struct PawlyHomeCareSection: View {
         guard !pendingTaskIDs.contains(task.id) else { return }
         pendingTaskIDs.insert(task.id)
         defer { pendingTaskIDs.remove(task.id) }
-        var updated = task
-        updated.completed = checked
-        updated.completedOn = checked ? todayKey : ""
         do {
-            try await pets.saveTask(updated, pet: pet)
-            if checked {
-                try await pets.logCareAction(pet: pet, taskTitle: task.title, action: task.action)
-            }
+            try await pets.setRoutine(task,completed:checked,day:todayKey,pet:pet)
             await load()
         } catch {
             self.error = PawlyServiceMessage.key(for: error)

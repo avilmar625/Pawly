@@ -37,6 +37,7 @@ private struct AgendaItem: Identifiable {
     let date: Date
     let kind: AgendaKind
     let details: [String]
+    var routine: PawlyCareTask? = nil
     var reminder: PawlyLocalReminder? = nil
 }
 
@@ -51,6 +52,8 @@ struct PawlyCalendarView: View {
     @State private var logs: [PawlyCareLogEntry] = []
     @State private var day = Date()
     @State private var selected: AgendaItem?
+    @State private var addRoutine=false
+    @State private var changing=false
     @State private var error: String?
 
     var body: some View {
@@ -105,13 +108,35 @@ struct PawlyCalendarView: View {
                         let items = groups[calendar.startOfDay(for: day)] ?? []
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
-                            Button { selected = item } label: {
-                                Label { Text(verbatim: item.title) } icon: { Image(systemName: item.kind.icon).foregroundStyle(item.kind.tint) }
+                            HStack {
+                                Button { selected = item } label: { Label(item.title,systemImage:item.kind.icon) }.buttonStyle(.borderless)
+                                Spacer()
+                                if let task=item.routine {
+                                    Text(item.date,style:.time).font(.caption)
+                                    if calendar.isDateInToday(item.date) {
+                                        let key=dayKey(item.date)
+                                        let done=task.completed && (task.frequency=="Puntual" || task.completedOn==key)
+                                        Button {
+                                            changing=true
+                                            Task { defer {changing=false}
+                                                do { try await pets.setRoutine(task,completed:!done,day:key,pet:pet); await load(pet) }
+                                                catch { self.error=PawlyServiceMessage.key(for:error) }
+                                            }
+                                        } label: { Image(systemName:done ? "checkmark.circle.fill":"circle") }
+                                        .buttonStyle(.borderless).accessibilityLabel("Marcar como realizada").disabled(changing)
+                                    }
+                                }
                             }
                         }
                     } header: { Text(day, format: .dateTime.weekday(.wide).day().month(.wide)) }
                     if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
+                .listStyle(.plain)
+                .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
+                    do { try await pets.saveTask(task,pet:pet); await load(pet) }
+                    catch { self.error=PawlyServiceMessage.key(for:error) }
+                } }
+                .toolbar { Button { addRoutine=true } label: {Label("Añadir rutina",systemImage:"plus")} }
                 .refreshable { await load(pet) }
                 .task(id: pet) { await load(pet) }
                 .sheet(item: $selected) { item in
@@ -145,8 +170,11 @@ struct PawlyCalendarView: View {
             } else { PawlyEmptyState(icon: "calendar", title: "Añade una mascota", detail: "Su calendario de cuidados aparecerá aquí.") }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar { NavigationLink { PawlyRemindersView() } label: { Label("Recordatorios", systemImage: "bell.badge") } }
+    }
+
+    private func dayKey(_ date:Date) -> String {
+        let f=DateFormatter(); f.locale=Locale(identifier:"en_US_POSIX"); f.dateFormat="yyyy-MM-dd"; return f.string(from:date)
     }
 
     private func monthButton(_ step: Int) -> some View {
@@ -193,11 +221,13 @@ struct PawlyCalendarView: View {
         let active = reminders.items(for: pet).filter { !$0.completed }
         for date in days {
             let weekday = (calendar.component(.weekday, from: date) + 5) % 7 + 1
-            for task in tasks where !task.completed {
-                let isDue = task.frequency == "Diaria" || (task.frequency == "Semanal" && task.daysOfWeek?.contains(weekday) == true)
+            for task in tasks {
+                let isDue = task.frequency == "Diaria" || (task.frequency == "Semanal" && (task.daysOfWeek?.contains(weekday) ?? calendar.isDateInToday(date))) || (task.frequency == "Puntual" && (task.completed ? task.completedOn == dayKey(date) : calendar.isDateInToday(date)))
                 if isDue {
-                    items.append(AgendaItem(id: "task-" + task.id, title: task.title, date: date, kind: .routine,
-                        details: [task.action, task.frequency, task.time, task.responsible, task.dose]))
+                    let hm=task.time.split(separator:":").compactMap { Int($0) }
+                    let time = hm.count == 2 ? calendar.date(bySettingHour:hm[0],minute:hm[1],second:0,of:date) ?? date : date
+                    items.append(AgendaItem(id: "task-" + task.id, title: task.title, date: time, kind: .routine,
+                        details: [task.action, task.frequency, task.time, task.responsible, task.dose],routine:task))
                 }
             }
             for item in active where PawlyAgendaCache.occurs(item, on: date, calendar: calendar) {

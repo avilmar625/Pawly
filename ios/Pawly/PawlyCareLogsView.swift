@@ -200,12 +200,15 @@ struct PawlyCareLogForm: View {
                     TextField("Descripción (opcional)", text: $description, axis: .vertical).lineLimit(2...5)
                 }
                 Section("Archivo adjunto") {
-                    if action == "Paseo" { PawlyAttachmentPicker(draft: video, videoOnly: true) }
+                    PawlyMediaActions {
                     PhotosPicker(selection: $photos, maxSelectionCount: max(1,4-cameraPhotos.count), matching: .images) {
                         Label("Elegir de la galería",systemImage:"photo")
                     }.disabled(cameraPhotos.count >= 4)
                     PawlyCameraButton { data in if photos.count+cameraPhotos.count < 4 { cameraPhotos.append(data) } }
                         .disabled(photos.count+cameraPhotos.count >= 4)
+                        if action == "Paseo" { PawlyDraftButtons(draft:video,video:true) }
+                    }
+                    if action == "Paseo" { PawlyDraftPreview(draft:video) }
                     if photos.count+cameraPhotos.count > 0 {
                         PawlyPhotoSelection(gallery: $photos, camera: $cameraPhotos)
                         LabeledContent("Fotografías seleccionadas",value:"\(photos.count+cameraPhotos.count)/4")

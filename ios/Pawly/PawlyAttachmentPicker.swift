@@ -162,6 +162,37 @@ struct PawlyAttachmentPicker: View {
     }
 }
 
+struct PawlyMediaActions<Controls:View>:View {
+    @ViewBuilder var controls: () -> Controls
+    var body:some View {
+        HStack(spacing:16) { controls() }.labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
+    }
+}
+
+struct PawlyDraftButtons:View {
+    @ObservedObject var draft:PawlyAttachmentDraft
+    var video:Bool
+    @State private var item:PhotosPickerItem?
+    var body:some View {
+        PhotosPicker(selection:$item,matching:video ? .videos : .images) {
+            Label(video ? "Elegir vídeo":"Elegir de la galería",systemImage:video ? "film":"photo")
+        }.onChange(of:item) { if let value=$0 { draft.select(value); item=nil } }
+        PawlyCameraButton(kind:video ? .video:.photo,label:video ? "Grabar vídeo":"Hacer foto") { draft.capture($0,kind:video ? .video:.photo) }
+    }
+}
+
+struct PawlyDraftPreview:View {
+    @ObservedObject var draft:PawlyAttachmentDraft
+    var body:some View {
+        if draft.loading { ProgressView() }
+        if let image=draft.thumbnail { HStack {
+            Image(uiImage:image).resizable().scaledToFit().frame(height:72)
+            Button("Quitar") { draft.clear() }.buttonStyle(.borderless)
+        } }
+        if let error=draft.error { HStack { Text(LocalizedStringKey(error)); Button("Quitar") { draft.clear() } } }
+    }
+}
+
 struct PawlyPhotoSelection: View {
     @Binding var gallery: [PhotosPickerItem]
     @Binding var camera: [Data]

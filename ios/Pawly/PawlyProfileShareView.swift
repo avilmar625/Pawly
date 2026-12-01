@@ -71,6 +71,7 @@ struct PawlyProfileShareView: View {
 
 struct PawlyRecipientPicker: View {
     var includeChats = false
+    var requireUsername = false
     var selected = Set<String>()
     var sent = Set<String>()
     var choose: (PawlyIdentity) -> Void
@@ -129,6 +130,14 @@ struct PawlyRecipientPicker: View {
                         .order(by: "updatedAt", descending: true).limit(to: 25).getDocuments()
                     for chat in chats.documents {
                         guard let id = (chat.get("participants") as? [String])?.first(where: { $0 != me }), !hidden.contains(id) else { continue }
+                        if requireUsername {
+                            do {
+                                if let user=try await store.publicUser(id) {
+                                    rows.append(.init(id:id,name:user.displayName,username:user.username,photo:user.photoURL,chat:chat.documentID))
+                                }
+                            } catch let e as NSError where e.domain == FirestoreErrorDomain && e.code == FirestoreErrorCode.permissionDenied.rawValue { continue }
+                            continue
+                        }
                         rows.append(.init(id: id, name: (chat.get("participantNames") as? [String:String])?[id] ?? "Pawly",
                             username: "", chat: chat.documentID))
                     }
