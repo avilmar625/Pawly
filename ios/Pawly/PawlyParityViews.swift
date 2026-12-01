@@ -48,6 +48,10 @@ struct PawlyMoreHubView: View {
       NavigationLink { AccountView() } label:{Label("Cuenta y privacidad",systemImage:"person.badge.key.fill")}
       NavigationLink { PawlyBlockedUsersView() } label:{Label("Usuarios bloqueados",systemImage:"hand.raised")}
       NavigationLink { PawlyBackupView() } label:{Label("Copias de seguridad",systemImage:"externaldrive")}
+      Divider()
+      NavigationLink { PawlyLostPetView() } label: {
+       Label("He perdido mi mascota",systemImage:"pawprint.fill").font(.headline).foregroundStyle(.orange).padding(.vertical,6)
+      }.accessibilityIdentifier("more.lostPet")
      }.id(sectionKey("people"))
     }
     Section {
@@ -59,9 +63,6 @@ struct PawlyMoreHubView: View {
       NavigationLink { PawlyAboutView() } label:{Label("Acerca de Pawly",systemImage:"pawprint")}
       NavigationLink { PawlyModerationView() } label:{Label("Centro de moderación",systemImage:"shield.lefthalf.filled")}
      }.id(sectionKey("app"))
-    }
-    Section("Mascotas perdidas") {
-      NavigationLink { PawlyLostPetView() } label:{Label("He perdido mi mascota",systemImage:"pawprint")}.accessibilityIdentifier("more.lostPet")
     }
     Section {
      Button(role:.destructive){try? session.signOut()} label:{Label("Cerrar sesión",systemImage:"rectangle.portrait.and.arrow.right")}
@@ -327,7 +328,7 @@ struct PawlyExploreView:View{
         .background(page==index ? PawlyColors.mint:Color.clear,in:RoundedRectangle(cornerRadius:12))
       }.buttonStyle(.plain)
      }
-    }.padding(4).background(PawlyColors.surface)
+    }.padding(.horizontal,4).background(PawlyColors.surface)
     switch page {
     case 0:
      PawlyExploreIdeasView(saved:$savedIdeas,collections:collections,onSearch:{category=$0;query="";page=1;ideaSearch=UUID()})

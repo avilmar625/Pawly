@@ -70,7 +70,11 @@ struct PawlyCalendarView: View {
                                 .labelsHidden().datePickerStyle(.compact)
                             Spacer()
                             monthButton(1)
+                            NavigationLink { PawlyRemindersView() } label: { Label("Recordatorios",systemImage:"bell.badge").labelStyle(.iconOnly) }
+                            Button { addRoutine=true } label: { Label("Añadir rutina",systemImage:"plus.circle").labelStyle(.iconOnly) }
+
                         }
+                        .buttonStyle(.borderless)
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)) {
                             ForEach(0..<7, id: \.self) { offset in
                                 Text(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + offset) % 7])
@@ -98,9 +102,9 @@ struct PawlyCalendarView: View {
                                 .accessibilityAddTraits(calendar.isDate(day, inSameDayAs: date) ? .isSelected : [])
                             }
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), alignment: .leading)], alignment: .leading) {
+                        HStack(spacing: 3) {
                             ForEach(AgendaKind.allCases, id: \.self) { kind in
-                                Label { Text(kind.title) } icon: { Image(systemName: kind.icon).foregroundStyle(kind.tint) }.font(.caption2)
+                                VStack(spacing:2) { Image(systemName:kind.icon).foregroundStyle(kind.tint); Text(kind.title).lineLimit(1).minimumScaleFactor(0.65) }.font(.caption2).frame(maxWidth:.infinity)
                             }
                         }
                     }
@@ -109,10 +113,8 @@ struct PawlyCalendarView: View {
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
                             HStack {
-                                Button { selected = item } label: { Label(item.title,systemImage:item.kind.icon) }.buttonStyle(.borderless)
-                                Spacer()
+                                Button { selected = item } label: { HStack { Label(item.title,systemImage:item.kind.icon); Spacer(); if item.routine != nil { Text(item.date,style:.time).font(.caption) } }.frame(minHeight:40).contentShape(Rectangle()) }.buttonStyle(.plain)
                                 if let task=item.routine {
-                                    Text(item.date,style:.time).font(.caption)
                                     if calendar.isDateInToday(item.date) {
                                         let key=dayKey(item.date)
                                         let done=task.completed && (task.frequency=="Puntual" || task.completedOn==key)
@@ -128,7 +130,6 @@ struct PawlyCalendarView: View {
                                 }
                             }
                         }
-                        Button { addRoutine=true } label: {Label("Añadir rutina",systemImage:"plus")}
                     } header: { Text(day, format: .dateTime.weekday(.wide).day().month(.wide)) }
                     if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
@@ -170,7 +171,7 @@ struct PawlyCalendarView: View {
             } else { PawlyEmptyState(icon: "calendar", title: "Añade una mascota", detail: "Su calendario de cuidados aparecerá aquí.") }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { NavigationLink { PawlyRemindersView() } label: { Label("Recordatorios", systemImage: "bell.badge") } }
+
     }
 
     private func dayKey(_ date:Date) -> String {

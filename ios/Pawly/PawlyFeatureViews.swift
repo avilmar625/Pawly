@@ -901,7 +901,17 @@ struct PetSharingSheet:View {
     }
 }
 
+private enum DiaryDraftAttachment: Equatable {
+    case photo(PhotosPickerItem), camera(Data), video(PhotosPickerItem), recording(URL)
+}
+
 struct DiaryView:View {
+    @State private var attachmentOrder: [DiaryDraftAttachment] = []
+    private var attachments: [DiaryDraftAttachment] {
+        selectedPhotos.map(DiaryDraftAttachment.photo) + cameraPhotos.map(DiaryDraftAttachment.camera)
+        + pickedClips.map(DiaryDraftAttachment.video) + recordedClips.map { .recording($0.url) }
+    }
+
     private let openPhotoPickerOnEnter: Bool
 
     init(openPhotoPickerOnEnter: Bool = false) {
@@ -970,12 +980,12 @@ struct DiaryView:View {
                                     .pickerStyle(.menu).buttonStyle(.borderless)
                                     DatePicker("Fecha del recuerdo",selection:$date,displayedComponents:.date)
                                     PawlyMediaActions {
-                                    PhotosPicker(selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),matching:.images) {
+                                    PhotosPicker(selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),selectionBehavior:.ordered,matching:.images) {
                                         Label("Elegir de la galería",systemImage:"photo")
                                     }.buttonStyle(.borderless).disabled(cameraPhotos.count >= 8)
                                     PawlyCameraButton(requestCapture:$launchCamera) { data in if selectedPhotos.count+cameraPhotos.count < 8 { cameraPhotos.append(data) } }
                                         .disabled(selectedPhotos.count+cameraPhotos.count >= 8)
-                                        PhotosPicker(selection: $pickedClips, maxSelectionCount: max(1, 8-recordedClips.count), matching: .videos) {
+                                        PhotosPicker(selection: $pickedClips, maxSelectionCount: max(1, 8-recordedClips.count), selectionBehavior:.ordered, matching: .videos) {
                                             Label("Elegir vídeo", systemImage: "film")
                                         }.disabled(recordedClips.count >= 8)
                                         PawlyCameraButton(kind: .video, label: "Grabar vídeo") { data in
@@ -1001,11 +1011,6 @@ struct DiaryView:View {
                         }
                         Section {
                             VStack(alignment:.leading,spacing:10) {
-                                HStack {
-                                    Text("Vuestra historia").font(.headline)
-                                    Spacer()
-                                    Text("\(filteredEntries.count) recuerdos").font(.caption.weight(.semibold)).foregroundStyle(PawlyColors.primary)
-                                }
                                 HStack {
                                     Button { searchOpen.toggle(); if !searchOpen { search = "" } } label: { Image(systemName:"magnifyingglass") }.accessibilityLabel("Buscar").buttonStyle(.borderless)
                                     if searchOpen { TextField("Buscar", text: $search).textFieldStyle(.roundedBorder) }
@@ -1043,7 +1048,7 @@ struct DiaryView:View {
                                                 .padding(9).background(PawlyColors.mint,in:Circle())
                                         }
                                         if !entry.text.isEmpty { Text(entry.text).font(.subheadline).foregroundStyle(PawlyColors.ink) }
-                                        PawlyDiaryGallery(photos: entry.photos, videos: entry.videoURLs)
+                                        PawlyDiaryGallery(photos: entry.photos, videos: entry.videoURLs, order: entry.mediaOrder)
 
                                     }
                                     .padding(.vertical,5)
@@ -1065,7 +1070,7 @@ struct DiaryView:View {
                         .disabled(busy || (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos.isEmpty && pickedClips.isEmpty && recordedClips.isEmpty)) }
                 }
             }
-            .navigationTitle("Recuerdos")
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .task(id:pets.selectedPetID) {
                 editorExpanded = openPhotoPickerOnEnter || (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? true)
@@ -1078,7 +1083,11 @@ struct DiaryView:View {
                 Button("Hacer foto"){launchCamera=true}
                 Button("Cancelar",role:.cancel){}
             } message:{Text("Elige la cámara o la galería del dispositivo.")}
-            .photosPicker(isPresented:$showPhotoPicker,selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),matching:.images)
+            .onChange(of: attachments) { current in
+                attachmentOrder.removeAll { !current.contains($0) }
+                for item in current where !attachmentOrder.contains(item) { attachmentOrder.append(item) }
+            }
+            .photosPicker(isPresented:$showPhotoPicker,selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),selectionBehavior:.ordered,matching:.images)
         }
     }
 
@@ -1107,7 +1116,11 @@ struct DiaryView:View {
             for recorded in recordedClips {
                 clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(Data(contentsOf: recorded.url, options: .mappedIfSafe), owner: uid))
             }
+            let uploaded = urls + clips
+            let draft = attachments
+            let order = attachmentOrder.compactMap { draft.firstIndex(of:$0) }
             let payload:[String:Any] = [
+                "mediaOrder": order + uploaded.indices.filter { !order.contains($0) },
                 "pawlyDiaryVersion":1,
                 "title":title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? (note.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Un recuerdo especial" : note.trimmingCharacters(in:.whitespacesAndNewlines).prefix(48).description):title.trimmingCharacters(in:.whitespacesAndNewlines),
                 "text":note.trimmingCharacters(in:.whitespacesAndNewlines),
@@ -1971,10 +1984,10 @@ struct ChatView:View {
                 }
                 if !message.imageURL.isEmpty, let url=URL(string:message.imageURL) {
                     AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
-                        .frame(width:190,height:150).clipShape(RoundedRectangle(cornerRadius:10)).pawlyPhoto(url)
+                        .frame(width:140,height:100).clipShape(RoundedRectangle(cornerRadius:10)).pawlyPhoto(url)
                 }
                 if !message.videoURL.isEmpty, let url=URL(string:message.videoURL) {
-                    PawlyVideoPreview(url: url).frame(width:205,height:150)
+                    PawlyVideoPreview(url: url).frame(width:140,height:100)
                         .clipShape(RoundedRectangle(cornerRadius:10))
                 }
                 if message.senderID == store.uid && message.readBy.contains(chat.otherUserID) {
@@ -2147,16 +2160,16 @@ private struct PawlyPrivateMessageFile: View {
         VStack(alignment:.leading) {
             if let local {
                 if message.fileKind == "jpg", let image=UIImage(contentsOfFile:local.path) {
-                    Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:150).pawlyPhoto(local)
+                    Image(uiImage:image).resizable().scaledToFill().frame(width:140,height:100).clipped().pawlyPhoto(local)
                 } else if message.fileKind == "m4a" { PawlyAudioPlayback(url:local) }
-                else { PawlyVideoPreview(url:local,inline:true).frame(width:205,height:150) }
+                else { PawlyVideoPreview(url:local).frame(width:140,height:100) }
             } else {
                 Button { task=Task { await load() } } label: {
                     HStack { if busy { ProgressView() }; Label(message.fileKind == "m4a" ? "Reproducir audio" : message.fileKind == "jpg" ? "Abrir fotografía" : "Reproducir vídeo",systemImage:message.fileKind == "m4a" ? "waveform" : message.fileKind == "jpg" ? "photo" : "play.circle") }
                 }.disabled(busy).buttonStyle(.borderless)
             }
             if let issue { Text(LocalizedStringKey(issue)).font(.caption) }
-        }.task(id:message.id) { if message.fileKind == "jpg" || message.fileKind == "m4a" { await load() } }
+        }.task(id:message.id) { if local == nil { await load() } }
         .onDisappear { task?.cancel(); if let local { try? FileManager.default.removeItem(at:local) }; local=nil }
     }
     @MainActor private func load() async {

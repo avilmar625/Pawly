@@ -109,7 +109,7 @@ struct PawlyHomeCareSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Label("Hoy para \(pet.name)", systemImage: "pawprint.fill")
@@ -170,9 +170,11 @@ struct PawlyHomeCareSection: View {
             }
             .id("pawly.home.\(scope).today")
 
-            Button { addRoutine=true } label: { Label("Añadir rutina",systemImage:"plus.circle") }.buttonStyle(.borderless)
-            NavigationLink { PawlyCalendarView() } label: { Label("Calendario de cuidados",systemImage:"calendar") }
-            NavigationLink { PawlyCareLogsView() } label: { Label("Historial de cuidados",systemImage:"clock.arrow.circlepath") }
+            HStack(spacing: 8) {
+                Button { addRoutine=true } label: { shortcut("Añadir rutina","plus.circle.fill") }
+                NavigationLink { PawlyCalendarView() } label: { shortcut("Calendario de cuidados","calendar") }
+                NavigationLink { PawlyCareLogsView() } label: { shortcut("Historial de cuidados","clock.arrow.circlepath") }
+            }.buttonStyle(.plain)
             HStack(spacing: 8) {
                 quickAction("Paseo", icon: "figure.walk") {
                     quickCareAction = "Paseo"
@@ -356,6 +358,13 @@ struct PawlyHomeCareSection: View {
                 Text("Comprueba la pauta antes de duplicar el registro.")
             }
         }
+    }
+
+    private func shortcut(_ title: LocalizedStringKey, _ icon: String) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon).foregroundStyle(PawlyColors.primary)
+            Text(title).font(.caption2.weight(.semibold)).multilineTextAlignment(.center)
+        }.frame(maxWidth: .infinity, minHeight: 55).background(PawlyColors.mint, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func quickAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {

@@ -41,6 +41,7 @@ private extension PawlyMediaItem {
 struct PawlyVideoPreview: View {
     let url: URL
     var inline = false
+    @State private var privatePoster: UIImage?
     @State private var playing = false
     @State private var full = false
     var body: some View {
@@ -62,7 +63,21 @@ struct PawlyVideoPreview: View {
     var poster: some View {
         ZStack {
             Color.black
-            if let poster = PawlyVideoPoster.url(for: url) {
+            if url.isFileURL {
+                GeometryReader { geometry in
+                    if let privatePoster {
+                        Image(uiImage:privatePoster).resizable().scaledToFill()
+                            .frame(width:geometry.size.width,height:geometry.size.height).clipped()
+                    }
+                }.task(id:url) {
+                    let generator = AVAssetImageGenerator(asset:AVURLAsset(url:url))
+                    generator.appliesPreferredTrackTransform = true
+                    generator.maximumSize = CGSize(width:320,height:240)
+                    if let frame = try? await generator.image(at:.zero), !Task.isCancelled {
+                        privatePoster = UIImage(cgImage:frame.image)
+                    }
+                }
+            } else if let poster = PawlyVideoPoster.url(for: url) {
                 GeometryReader { geometry in
                     AsyncImage(url: poster) { phase in
                         switch phase {
@@ -92,7 +107,8 @@ private struct PawlyMediaViewer: View {
             Color.black.ignoresSafeArea()
             TabView(selection: $index) {
                 ForEach(items.indices, id: \.self) { i in
-                    Group {
+                    ZStack {
+                        Color.black
                         switch items[i] {
                         case .photo(let url):
                             if abs(index - i) <= 1 { PawlyFullPhoto(url: url) }
@@ -221,8 +237,11 @@ private struct ZoomPhoto: UIViewRepresentable {
 struct PawlyDiaryGallery: View {
     let photos: [String]
     let videos: [String]
+    var order: [Int] = []
     var body: some View {
-        let items = PawlyMediaItem.photos(photos) + videos.compactMap(URL.init(string:)).filter { $0.scheme == "https" }.map(PawlyMediaItem.video)
+        let stored = PawlyMediaItem.photos(photos) + videos.compactMap(URL.init(string:)).filter { $0.scheme == "https" }.map(PawlyMediaItem.video)
+        let validOrder = order.count == stored.count && Set(order) == Set(stored.indices)
+        let items = validOrder ? order.map { stored[$0] } : stored
         if !items.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
