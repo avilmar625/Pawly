@@ -1760,6 +1760,7 @@ struct MessagesView:View {
         self.initialConversationID = initialConversationID
     }
     @State private var openedInitialConversation = false
+    @State private var pendingChat:PawlyChat?
     @State private var newChat=false
     @State private var selected:PawlyChat?
     var body:some View {
@@ -1817,7 +1818,13 @@ struct MessagesView:View {
                     openInitialConversationIfAvailable()
                 }
                 .onDisappear{store.stopChats()}
-                .sheet(isPresented:$newChat){NewChatSheet{username in try await store.startConversation(username:username);store.listenChats()}}
+                .sheet(isPresented:$newChat,onDismiss:{ if let pendingChat { selected=pendingChat; self.pendingChat=nil } }) {
+                    NewChatSheet { person in
+                        let id: String
+                        if let existing=person.chat { id=existing } else { id=try await store.startConversation(userID:person.id) }
+                        pendingChat=PawlyChat(id:id,otherUserID:person.id,otherUserName:person.name,lastMessage:"")
+                    }
+                }
                 .sheet(item:$selected){chat in ChatView(store:store,chat:chat)}
         }
     }
@@ -1832,13 +1839,25 @@ struct MessagesView:View {
 }
 struct NewChatSheet:View {
     @Environment(\.dismiss) private var dismiss
-    var onStart:(String) async throws->Void
-    @State private var username=""
+    var onStart:(PawlyIdentity) async throws->Void
     @State private var busy=false
     @State private var error:String?
-    var body:some View{
-        NavigationStack{Form{PawlyRecipientPicker { person in username = person.username };TextField("Nombre de usuario de Pawly",text:$username).textInputAutocapitalization(.never).autocorrectionDisabled();if let error{Text(LocalizedStringKey(error)).foregroundStyle(.red)};Text("Puedes escribir a una cuenta pública ya registrada.").font(.caption).foregroundStyle(.secondary)}
-            .navigationTitle("Nuevo mensaje").toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancelar"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Continuar"){Task{busy=true;do{try await onStart(username);dismiss()}catch{self.error=PawlyServiceMessage.key(for: error)};busy=false}}.disabled(busy || username.trimmingCharacters(in:.whitespaces).count<3)}}}
+    var body:some View {
+        NavigationStack {
+            List {
+                PawlyRecipientPicker(includeChats:true) { person in
+                    guard !busy else { return }
+                    busy=true
+                    Task {
+                        defer { busy=false }
+                        do { try await onStart(person); dismiss() }
+                        catch { self.error=PawlyServiceMessage.key(for:error) }
+                    }
+                }.disabled(busy)
+                if busy { ProgressView() }
+                if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
+            }.navigationTitle("Nuevo mensaje").toolbar { Button("Cancelar") { dismiss() }.disabled(busy) }
+        }.interactiveDismissDisabled(busy)
     }
 }
 struct ChatView:View {
@@ -2132,11 +2151,12 @@ private struct PawlyPrivateMessageFile: View {
                 else { PawlyVideoPreview(url:local,inline:true).frame(width:205,height:150) }
             } else {
                 Button { task=Task { await load() } } label: {
-                    HStack { if busy { ProgressView() }; Label(message.fileKind == "m4a" ? message.text : "Archivo adjunto",systemImage:message.fileKind == "m4a" ? "waveform" : "paperclip") }
+                    HStack { if busy { ProgressView() }; Label(message.fileKind == "m4a" ? "Reproducir audio" : message.fileKind == "jpg" ? "Abrir fotografía" : "Reproducir vídeo",systemImage:message.fileKind == "m4a" ? "waveform" : message.fileKind == "jpg" ? "photo" : "play.circle") }
                 }.disabled(busy).buttonStyle(.borderless)
             }
             if let issue { Text(LocalizedStringKey(issue)).font(.caption) }
-        }.onDisappear { task?.cancel(); if let local { try? FileManager.default.removeItem(at:local) }; local=nil }
+        }.task(id:message.id) { if message.fileKind == "jpg" || message.fileKind == "m4a" { await load() } }
+        .onDisappear { task?.cancel(); if let local { try? FileManager.default.removeItem(at:local) }; local=nil }
     }
     @MainActor private func load() async {
         guard !busy, ["jpg","mp4","mov","webm","3gp","m4a"].contains(message.fileKind) else { return }

@@ -345,9 +345,16 @@ internal fun ChatScreen(
                     Column(horizontalAlignment = if (item.senderId == uid) Alignment.End else Alignment.Start) {
                         Surface(color = if (item.senderId == uid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (item.senderId == uid) 5.dp else 18.dp, bottomStart = if (item.senderId == uid) 18.dp else 5.dp), shadowElevation = 1.dp) {
                             Column(Modifier.widthIn(max = 300.dp).padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (item.fileKind.isNotBlank()) PrivateChatMedia(repo, conversation.id, item)
                                 if (item.imageUrl.isNotBlank()) PawlyRemoteImage(item.imageUrl, "Fotografía enviada", Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(10.dp)))
                                 if (item.videoUrl.isNotBlank()) PawlyVideoPlayer(item.videoUrl, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(10.dp)))
-                                if (item.text.isNotBlank()) Text(item.text, color = if (item.senderId == uid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                val point = Uri.parse(item.text.substringAfterLast('\n'))
+                                if (point.scheme == "https" && point.host == "maps.apple.com" && point.getQueryParameter("ll") != null) {
+                                    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+                                    TextButton(onClick = { handler.openUri(point.toString()) }) { Text(point.getQueryParameter("q").orEmpty().ifBlank { tr("Ver mapa") }) }
+                                }
+                                val caption = if (point.scheme == "https" && point.host == "maps.apple.com") item.text.substringBeforeLast('\n', "") else item.text
+                                if (caption.isNotBlank() && !(item.fileKind.isNotBlank() && caption == "📎")) Text(caption, color = if (item.senderId == uid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -443,4 +450,28 @@ internal fun ChatScreen(
         }
         Spacer(Modifier.height(8.dp))
     }
+}
+
+@Composable
+private fun PrivateChatMedia(repo: FirebaseCommunityRepository, chat: String, item: PawlyMessage) {
+    val context = LocalContext.current
+    var requested by remember(item.id) { mutableStateOf(item.fileKind == "jpg" || item.fileKind == "m4a") }
+    var file by remember(item.id) { mutableStateOf<java.io.File?>(null) }
+    var failed by remember(item.id) { mutableStateOf(false) }
+    LaunchedEffect(chat, item.id, requested) {
+        if (requested) {
+            try {
+                val loaded = repo.fetchPrivateMedia(chat, item, context.cacheDir)
+                try { file = loaded; kotlinx.coroutines.awaitCancellation() }
+                finally { file = null; loaded.delete() }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { requested = false; failed = true }
+        }
+    }
+    val local = file
+    if (local != null) {
+        if (item.fileKind == "jpg") AsyncImage(model=local, contentDescription=tr("Fotografía"), modifier=Modifier.fillMaxWidth().heightIn(max=220.dp))
+        else PawlyVideoPlayer(Uri.fromFile(local).toString(), Modifier.fillMaxWidth().height(if (item.fileKind == "m4a") 90.dp else 190.dp))
+    } else if (requested) CircularProgressIndicator()
+    else TextButton(onClick={ failed=false; requested=true }) { Text(tr(if (failed) "Reintentar" else "Reproducir vídeo")) }
 }

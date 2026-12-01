@@ -73,6 +73,8 @@ data class PawlyMessage(
     val createdAt: Long = 0,
     val imageUrl: String = "",
     val videoUrl: String = "",
+    val fileKind: String = "",
+    val partCount: Int = 0,
     val readBy: List<String> = emptyList()
 )
 

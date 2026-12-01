@@ -98,8 +98,8 @@ struct PawlyRecipientPicker: View {
                         } else { PawlyIdentityRow(person: person) }
                         Spacer()
                         if selected.contains(person.id) || sent.contains(person.id) { Image(systemName: "checkmark.circle.fill") }
-                    }
-                }.buttonStyle(.borderless).disabled(sent.contains(person.id))
+                    }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(sent.contains(person.id))
             }
             if loading { ProgressView() }
             if !cursor.isEmpty && !loading { Button("Cargar más") { Task { await load(next: true) } } }

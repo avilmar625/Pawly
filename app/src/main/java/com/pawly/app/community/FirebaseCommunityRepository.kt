@@ -1395,11 +1395,34 @@ class FirebaseCommunityRepository private constructor(
                         createdAt = d.getTimestamp("createdAt")?.toDate()?.time ?: 0,
                         imageUrl = d.getString("imageUrl") ?: "",
                         videoUrl = d.getString("videoUrl") ?: "",
+                        fileKind = d.getString("fileKind").orEmpty(),
+                        partCount = d.getLong("partCount")?.toInt() ?: 0,
                         readBy = (d.get("readBy") as? List<*>)?.filterIsInstance<String>().orEmpty()
                     )
                 })
             }
     }
+
+    suspend fun fetchPrivateMedia(conversationId: String, message: PawlyMessage, directory: java.io.File): java.io.File =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            require(message.partCount in 1..80 && message.fileKind in setOf("jpg","mp4","mov","3gp","webm","m4a"))
+            val parts = db.collection("conversations").document(conversationId).collection("messages").document(message.id).collection("privateParts")
+            val target = java.io.File.createTempFile("pawly-chat-", "." + message.fileKind, directory)
+            try {
+                target.outputStream().use { output ->
+                    repeat(message.partCount) { index ->
+                        val part = parts.document(index.toString()).get(com.google.firebase.firestore.Source.SERVER).await()
+                        val bytes = requireNotNull(part.get("bytes") as? com.google.firebase.firestore.Blob).toBytes()
+                        require(bytes.size in 1..524288)
+                        output.write(bytes)
+                    }
+                }
+                target
+            } catch (failure: Throwable) {
+                target.delete()
+                throw failure
+            }
+        }
 
     suspend fun sendMessage(conversationId: String, text: String, imageUrl: String = "", videoUrl: String = "") {
         val uid = requireVerifiedUid()
