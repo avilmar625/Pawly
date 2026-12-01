@@ -96,6 +96,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let pet = pets.selectedPet {
+                        NavigationLink { PawlyPetGallery(pet:pet) } label: { Label("Galería",systemImage:"photo.on.rectangle.angled") }
                         PawlyHomeCareSection(pet: pet).id(pet)
                     } else {
                         PawlyEmptyState(
@@ -1503,13 +1504,11 @@ struct FeedPostCard:View {
                     }
                 }
                 VStack(alignment:.leading,spacing:2){post.categoryCaption.font(.caption).foregroundStyle(PawlyColors.muted)};Spacer();if let d=post.createdAt{Text(d.formatted(date:.abbreviated,time:.omitted)).font(.caption2).foregroundStyle(.secondary)}}
-            if !post.text.isEmpty { Text(post.text).frame(maxWidth:.infinity,alignment:.leading) }
+            PawlyPostBody(post:post)
             if !post.imageURL.isEmpty, let url=URL(string:post.imageURL) {
                 AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
                     .frame(maxWidth:.infinity).frame(height:220).clipShape(RoundedRectangle(cornerRadius:14)).pawlyPhoto(url)
             }
-            if let id=post.mentionID { PawlyMentionLink(id:id) }
-            if let url=PawlyMapPoint.sharedURL(in:post.text) { Link(destination:url) { Label("Ubicación",systemImage:"map") } }
             if !post.videoURL.isEmpty, let url=URL(string:post.videoURL) {
                 PawlyVideoPreview(url: url, inline: true).frame(height:220).clipShape(RoundedRectangle(cornerRadius:14))
             }
@@ -1624,7 +1623,7 @@ struct CommentsView:View {
                                 post.categoryCaption
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                            if !post.text.isEmpty { Text(post.text).font(.body) }
+                            PawlyPostBody(post:post)
                             if !post.imageURL.isEmpty,let url=URL(string:post.imageURL) {
                                 AsyncImage(url:url){image in image.resizable().scaledToFill()}placeholder:{ProgressView()}
                                     .frame(maxWidth:.infinity).frame(height:190).clipShape(RoundedRectangle(cornerRadius:12)).pawlyPhoto(url)
@@ -2172,13 +2171,30 @@ private struct PawlyPrivateMessageFile: View {
     }
 }
 
-private struct PawlyMentionLink: View {
-    let id:String
-    @State private var user:PawlyPublicUser?
+private struct PawlyPostBody:View {
+    let post:PawlyFeedPost
+    @State private var mentioned:PawlyPublicUser?
     var body:some View {
-        Group {
-            if let user { NavigationLink { PawlyPublicProfile(userID:id) } label: { Text(verbatim:"@" + user.username) } }
-        }.task(id:id) { user=try? await PawlyCommunityStore().publicUser(id) }
+        let link=PawlyMapPoint.sharedURL(in:post.text)
+        let caption=link == nil ? post.text : post.text.components(separatedBy:.newlines).dropLast().joined(separator:"\n")
+        VStack(alignment:.leading,spacing:4) {
+            if !caption.isEmpty { Text(verbatim:caption) }
+            if let url=link {
+                let name=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="q"})?.value
+                Link(destination:url) {
+                    if let name,!name.isEmpty { Label { Text(verbatim:name) } icon:{Image(systemName:"mappin.circle.fill")} }
+                    else { Label("Ubicación",systemImage:"mappin.circle.fill") }
+                }
+            }
+            if let mentioned { NavigationLink { PawlyPublicProfile(userID:mentioned.id) } label: { Text(verbatim:"@" + mentioned.username) } }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+         .task(id:post.mentionID) {
+            mentioned=nil
+            guard let id=post.mentionID else {return}
+            let document=try? await Firestore.firestore().collection("users").document(id).getDocument(source:.server)
+            guard !Task.isCancelled,let data=document?.data(),data["isPublic"] as? Bool == true,let username=data["username"] as? String else { return }
+            mentioned=PawlyPublicUser(id:id,username:username,displayName:data["displayName"] as? String ?? username,bio:"",photoURL:"",followersCount:0,following:false)
+         }
     }
 }
 

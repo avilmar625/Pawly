@@ -512,6 +512,16 @@ service cloud.firestore {
         allow delete: if isMember()
           && get(/databases/$(database)/documents/sharedPets/$(sharedPetId)/members/$(request.auth.uid)).data.role in ['owner', 'editor'];
       }
+      match /gallery/{assetId} {
+        allow read: if isMember();
+        allow create: if verified() && isMember()
+          && get(/databases/$(database)/documents/sharedPets/$(sharedPetId)/members/$(request.auth.uid)).data.role in ['owner','editor']
+          && request.resource.data.keys().hasOnly(['kind','url','owner','createdAt'])
+          && request.resource.data.owner == request.auth.uid && request.resource.data.createdAt == request.time
+          && assetId.matches('^[a-f0-9]{64}$')
+          && ((request.resource.data.kind == 'image' && ownedPostAsset(assetId,request.resource.data.url,'image','pet-photos'))
+            || (request.resource.data.kind == 'video' && ownedPostAsset(assetId,request.resource.data.url,'video','pet-videos')));
+      }
       match /careLogs/{logId} {
         allow read: if isMember();
         allow create: if isMember()

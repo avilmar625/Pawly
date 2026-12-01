@@ -809,6 +809,24 @@ final class PawlyPetStore: ObservableObject {
         let ref = collection.document("entry_\(UUID().uuidString)")
         try await ref.setData(["id":ref.documentID,"text":clean,"position":next,"updatedAt":FieldValue.serverTimestamp()])
     }
+    func galleryRoot(_ pet:PawlyPet) throws -> CollectionReference {
+        try sharedRoot(pet).collection("gallery")
+    }
+
+    func addGalleryMedia(_ pet:PawlyPet, image:String, video:String) async throws {
+        try await ensureSharedPet(pet)
+        guard let uid else { throw PawlyStoreError.notSignedIn }
+        let root=try galleryRoot(pet)
+        let batch=db.batch()
+        for (kind,url) in [("image",image),("video",video)] where !url.isEmpty {
+            let id=PawlyCloudinaryUploader.indexID(for:url)
+            let ref=root.document(id)
+            if try await ref.getDocument().exists { continue }
+            batch.setData(["kind":kind,"url":url,"owner":uid,"createdAt":FieldValue.serverTimestamp()],forDocument:ref)
+        }
+        try await batch.commit()
+    }
+
     func deleteDiaryEntry(_ id:String, pet:PawlyPet) async throws {
         try await ensureSharedPet(pet)
         try await sharedRoot(pet).collection("diary").document(id).delete()
