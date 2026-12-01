@@ -1817,9 +1817,11 @@ struct MessagesView:View {
                                 }
                             }
                         }
+                        .frame(maxWidth:.infinity, minHeight:48)
                         .padding(.vertical,4)
                         .padding(.horizontal,unread > 0 ? 5 : 0)
                         .background(unread > 0 ? PawlyColors.mint.opacity(0.45) : Color.clear,in:RoundedRectangle(cornerRadius:12))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -2148,11 +2150,17 @@ struct PawlyEmptyState:View {
     }
 }
 
+private final class PawlyMessageTemporaryFile: ObservableObject {
+    @Published var url: URL?
+    deinit { if let url { try? FileManager.default.removeItem(at:url) } }
+}
+
 private struct PawlyPrivateMessageFile: View {
     let store:PawlyCommunityStore
     let chat:String
     let message:PawlyChatMessage
-    @State private var local:URL?
+    @StateObject private var file = PawlyMessageTemporaryFile()
+    private var local: URL? { file.url }
     @State private var busy=false
     @State private var issue:String?
     @State private var task:Task<Void,Never>?
@@ -2170,7 +2178,7 @@ private struct PawlyPrivateMessageFile: View {
             }
             if let issue { Text(LocalizedStringKey(issue)).font(.caption) }
         }.task(id:message.id) { if local == nil { await load() } }
-        .onDisappear { task?.cancel(); if let local { try? FileManager.default.removeItem(at:local) }; local=nil }
+        .onDisappear { task?.cancel() }
     }
     @MainActor private func load() async {
         guard !busy, ["jpg","mp4","mov","webm","3gp","m4a"].contains(message.fileKind) else { return }
@@ -2178,7 +2186,7 @@ private struct PawlyPrivateMessageFile: View {
         do {
             let bytes=try await store.privateFile(chat:chat,message:message); try Task.checkCancellation()
             let url=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(message.fileKind)
-            try bytes.write(to:url, options:[.atomic,.completeFileProtection]); local=url; issue=nil
+            try bytes.write(to:url, options:[.atomic,.completeFileProtection]); file.url=url; issue=nil
         } catch { if !Task.isCancelled { issue=PawlyServiceMessage.key(for:error) } }
     }
 }

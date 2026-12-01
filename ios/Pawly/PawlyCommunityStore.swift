@@ -841,7 +841,12 @@ final class PawlyCommunityStore: ObservableObject {
             } catch { await discardParts(staged); throw error }
         }
         batch.setData(fields, forDocument: msg)
-        let preview = clean.isEmpty ? (videoURL.isEmpty ? "📷 Fotografía" : "🎥 Vídeo") : String(clean.prefix(120))
+        let preview: String
+        if let file, clean == "📎" {
+            preview = file.kind == "jpg" ? "📷" : "🎥"
+        } else {
+            preview = clean.isEmpty ? (videoURL.isEmpty ? "📷" : "🎥") : String(clean.prefix(120))
+        }
         batch.updateData(["lastMessage":preview,"updatedAt":FieldValue.serverTimestamp()],forDocument:ref)
         do { try await batch.commit() } catch { await discardParts(staged); throw error }
         Task {

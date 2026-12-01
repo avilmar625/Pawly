@@ -50,22 +50,7 @@ struct PawlyCareLogsView: View {
                             if !entry.mapURL.isEmpty, let url=URL(string:entry.mapURL) {
                                 Link(destination:url){Label("Ver mapa",systemImage:"map").font(.caption)}
                             }
-                            if !entry.videoURL.isEmpty, let clip = URL(string: entry.videoURL) { PawlyVideoPreview(url: clip).frame(height: 170) }
-                                if !entry.photoURLs.isEmpty {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 8) {
-                                        ForEach(entry.photoURLs, id: \.self) { url in
-                                            AsyncImage(url: URL(string: url)) { image in
-                                                image.resizable().scaledToFill()
-                                            } placeholder: {
-                                                RoundedRectangle(cornerRadius: 10).fill(PawlyColors.mint)
-                                            }
-                                            .frame(width: 130, height: 100)
-                                            .clipShape(RoundedRectangle(cornerRadius: 10)).pawlyPhoto(URL(string: url), gallery: entry.photoURLs)
-                                        }
-                                    }
-                                }
-                            }
+                            PawlyDiaryGallery(photos: entry.photoURLs, videos: entry.videoURL.isEmpty ? [] : [entry.videoURL])
                         }
                         .padding(.vertical, 5)
                     }
