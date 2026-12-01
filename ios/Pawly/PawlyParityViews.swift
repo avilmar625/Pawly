@@ -33,7 +33,7 @@ struct PawlyMoreHubView: View {
       NavigationLink { PawlyExpensesView() } label:{Label("Gastos de mi mascota",systemImage:"receipt")}
       NavigationLink { PawlyProfessionalDirectoryView() } label:{Label("Profesionales",systemImage:"stethoscope")}
       NavigationLink { PawlyMarketView() } label:{Label("Pawly Market",systemImage:"bag.fill")}
-     }.id(sectionKey("daily"))
+     }.padding(.vertical,3).id(sectionKey("daily"))
     }
     Section {
      PawlyPersistentDisclosureGroup(
@@ -48,11 +48,10 @@ struct PawlyMoreHubView: View {
       NavigationLink { AccountView() } label:{Label("Cuenta y privacidad",systemImage:"person.badge.key.fill")}
       NavigationLink { PawlyBlockedUsersView() } label:{Label("Usuarios bloqueados",systemImage:"hand.raised")}
       NavigationLink { PawlyBackupView() } label:{Label("Copias de seguridad",systemImage:"externaldrive")}
-      Divider()
       NavigationLink { PawlyLostPetView() } label: {
-       Label("He perdido mi mascota",systemImage:"pawprint.fill").font(.headline).foregroundStyle(.orange).padding(.vertical,6)
+       Label("He perdido mi mascota",systemImage:"pawprint.fill").font(.headline).foregroundStyle(.orange)
       }.accessibilityIdentifier("more.lostPet")
-     }.id(sectionKey("people"))
+     }.padding(.vertical,3).id(sectionKey("people"))
     }
     Section {
      PawlyPersistentDisclosureGroup(
@@ -62,7 +61,7 @@ struct PawlyMoreHubView: View {
       NavigationLink { PawlySettingsView() } label:{Label("Ajustes y apariencia",systemImage:"slider.horizontal.3")}
       NavigationLink { PawlyAboutView() } label:{Label("Acerca de Pawly",systemImage:"pawprint")}
       NavigationLink { PawlyModerationView() } label:{Label("Centro de moderación",systemImage:"shield.lefthalf.filled")}
-     }.id(sectionKey("app"))
+     }.padding(.vertical,3).id(sectionKey("app"))
     }
     Section {
      Button(role:.destructive){try? session.signOut()} label:{Label("Cerrar sesión",systemImage:"rectangle.portrait.and.arrow.right")}
@@ -372,7 +371,7 @@ struct PawlyExploreView:View{
     if results.isEmpty && trails.isEmpty && !trailLoading && !isSearching{VStack(spacing:8){Image(systemName:"map").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Explora cerca de ti").font(.headline);Text("Elige una categoría y una zona para encontrar servicios y lugares pet-friendly.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)}.padding(25).frame(maxWidth:.infinity)}
     }
     }
-   }.background(PawlyColors.canvas).navigationTitle("Explorar").navigationBarTitleDisplayMode(.inline)
+   }.background(PawlyColors.canvas).navigationTitle("Explorar").toolbar(.hidden,for:.navigationBar)
     .toolbar {
      ToolbarItem(placement: .navigationBarTrailing) {
       NavigationLink { PawlyExploreMap(saved: savedStore.places, nearby: results, region: region) } label: { Label("Mapa de Pawly", systemImage: "map") }

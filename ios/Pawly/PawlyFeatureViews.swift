@@ -926,7 +926,7 @@ struct DiaryView:View {
     @State private var date=Date()
     @State private var selectedPhotos:[PhotosPickerItem]=[]
     @State private var cameraPhotos:[Data]=[]
-    @State private var editorExpanded = true
+    @State private var editorExpanded = false
     @State private var showPhotoSources=false
     @State private var launchCamera=false
     @State private var showPhotoPicker=false
@@ -1070,10 +1070,10 @@ struct DiaryView:View {
                         .disabled(busy || (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos.isEmpty && pickedClips.isEmpty && recordedClips.isEmpty)) }
                 }
             }
-            .navigationTitle("")
+            .toolbar(editorExpanded ? .visible : .hidden, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .task(id:pets.selectedPetID) {
-                editorExpanded = openPhotoPickerOnEnter || (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? true)
+                editorExpanded = openPhotoPickerOnEnter || (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? false)
                 diaryFilter="Todos"
                 await load()
                 if openPhotoPickerOnEnter { showPhotoSources = true }
