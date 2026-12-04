@@ -2209,7 +2209,16 @@ private struct PawlyPrivateMessageFile: View {
                 }.disabled(busy).buttonStyle(.borderless)
             }
             if let issue { Text(LocalizedStringKey(issue)).font(.caption) }
-        }.task(id:message.id) { if local == nil { await load() } }
+        }
+        .padding(message.fileKind == "m4a" ? 8 : 0)
+        .background {
+            if message.fileKind == "m4a" {
+                RoundedRectangle(cornerRadius:10).fill(Color(uiColor:.secondarySystemBackground))
+            }
+        }
+        .foregroundStyle(message.fileKind == "m4a" ? Color(uiColor:.label) : Color.primary)
+        .tint(message.fileKind == "m4a" ? Color(uiColor:.label) : PawlyColors.primary)
+        .task(id:message.id) { if local == nil { await load() } }
         .onDisappear { task?.cancel() }
     }
     @MainActor private func load() async {
@@ -2349,6 +2358,8 @@ private extension Notification.Name {
 }
 
 private struct PawlyAudioPlayback: View {
+    @ScaledMetric(relativeTo:.body) private var symbolSize:CGFloat = 18
+    @Environment(\.dynamicTypeSize) private var typeSize
     let url: URL
     @State private var player: AVAudioPlayer?
     @State private var position = 0.0
@@ -2361,7 +2372,8 @@ private struct PawlyAudioPlayback: View {
     }
 
     var body: some View {
-        HStack {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout(spacing:8))
+        layout {
             Button {
                 do {
                     if player == nil { player = try AVAudioPlayer(contentsOf:url) }
@@ -2375,13 +2387,19 @@ private struct PawlyAudioPlayback: View {
                     playing=player.play(); failed = !playing
                 } catch { failed=true }
             } label: {
-                Image(systemName:playing ? "pause.circle.fill" : "play.circle.fill").font(.title)
-            }.buttonStyle(.borderless).accessibilityLabel(playing ? "Pausar" : "Reproducir audio")
+                Image(systemName:playing ? "pause.fill" : "play.fill")
+                    .font(.system(size:symbolSize,weight:.bold))
+                    .foregroundStyle(Color(uiColor:.systemBackground))
+                    .frame(width:max(44,symbolSize+18),height:max(44,symbolSize+18))
+                    .background(Color(uiColor:.label),in:Circle())
+            }.buttonStyle(.plain).accessibilityLabel(playing ? "Pausar" : "Reproducir audio")
             VStack(alignment:.leading,spacing:0) {
                 Slider(value:Binding(get:{position},set:{ value in
                     position=value;player?.currentTime=value
                 }),in:0...max(0.01,player?.duration ?? 0))
+                .tint(Color(uiColor:.label))
                 .disabled(player == nil).accessibilityLabel("Posición de reproducción")
+                .accessibilityValue(Text(verbatim:time(position) + " / " + time(player?.duration ?? 0)))
                 Text(verbatim:time(position) + " / " + time(player?.duration ?? 0)).font(.caption.monospacedDigit())
             }.frame(maxWidth:170)
         }
