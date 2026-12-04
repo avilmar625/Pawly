@@ -591,8 +591,7 @@ internal fun PublicUserScreen(repo: FirebaseCommunityRepository, uid: String, on
                                 Text(tr("En la comunidad Pawly"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        if (post.text.isNotBlank()) Text(post.text, color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 15.dp))
+                        if (post.text.isNotBlank()) PawlyPostCaption(post.text, Modifier.padding(horizontal = 15.dp))
                         if (post.imageUrl.isNotBlank()) PawlyRemoteImage(
                             post.imageUrl,
                             "Fotografía de la publicación",

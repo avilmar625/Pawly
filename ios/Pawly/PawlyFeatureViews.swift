@@ -3,6 +3,7 @@ import FirebaseFirestore
 import PhotosUI
 import UIKit
 import AVKit
+import WebKit
 import MapKit
 import FirebaseAuth
 import Combine
@@ -1559,6 +1560,11 @@ struct PostComposerSheet:View {
     @State private var tagPicker = false
     @StateObject private var clip = PawlyAttachmentDraft(maximumDuration:60)
     var initialCategory:String = "STORY"
+    @State private var song:PawlySong?
+    @State private var choosingSong=false
+    private var publicationText:String {
+        [text,song?.lines ?? "",link?.absoluteString ?? ""].filter { !$0.isEmpty }.joined(separator:"\n")
+    }
     var onPublish:(String,String,String,String,String,String?) async throws->Void
     @State private var text=""
     @State private var category="STORY"
@@ -1574,6 +1580,13 @@ struct PostComposerSheet:View {
                     PawlyMediaActions { PawlyDraftButtons(draft:attachment,video:false); PawlyDraftButtons(draft:clip,video:true) }
                     PawlyDraftPreview(draft:attachment); PawlyDraftPreview(draft:clip)
                 }
+                Section {
+                    Button { choosingSong=true } label:{ Label("Música",systemImage:"music.note") }
+                    if let song {
+                        PawlySongCard(song:song)
+                        Button("Quitar",role:.destructive) { self.song=nil }
+                    }
+                }.sheet(isPresented:$choosingSong) { PawlySongSearch { song=$0;choosingSong=false } }
                 Picker("Mascota",selection:$petID) {
                     Text("Sin mascota").tag("")
                     ForEach(pets.pets) { pet in Text(verbatim:pet.name).tag(pet.id) }
@@ -1605,13 +1618,13 @@ struct PostComposerSheet:View {
                             guard let uid=Auth.auth().currentUser?.uid else { throw PawlyCommunityError.notSignedIn }
                             let media = try await attachment.upload(owner: uid, forPost: true)
                             let video = try await clip.upload(owner:uid,forPost:true)
-                            let body = [text,link?.absoluteString ?? ""].filter { !$0.isEmpty }.joined(separator:"\n")
+                            let body = publicationText
                             try await onPublish(body, pets.pets.first(where:{$0.id == petID})?.name ?? "", category, media.image, video.video, tagged?.id)
                             dismiss()
                         } catch { self.error=PawlyServiceMessage.key(for: error) }
                         busy=false
                     }
-                }.disabled(busy || clip.loading || attachment.loading || text.count > 2000 || (text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && !attachment.hasAttachment && !clip.hasAttachment && link == nil))}
+                }.disabled(busy || clip.loading || attachment.loading || publicationText.count > 2000 || (text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && !attachment.hasAttachment && !clip.hasAttachment && link == nil && song == nil))}
             }
         }
     }
@@ -2210,13 +2223,107 @@ private struct PawlyPrivateMessageFile: View {
     }
 }
 
+private struct PawlySong:Identifiable {
+    let title:String
+    let url:URL
+    var id:URL { url }
+    var lines:String { "🎵 " + title + "\n" + url.absoluteString }
+    init?(title:String,raw:String) {
+        guard let u=URLComponents(string:raw),u.scheme=="https",u.host=="music.apple.com",
+              u.user==nil,u.password==nil,u.port==nil,u.fragment==nil,
+              u.path.contains("/album/") || u.path.contains("/song/"),
+              let url=u.url,!title.isEmpty else {return nil}
+        self.title=title.components(separatedBy:.newlines).joined(separator:" ");self.url=url
+    }
+    static func split(_ text:String) -> (String,PawlySong?) {
+        var lines=text.components(separatedBy:"\n")
+        guard lines.count>=2, let last=lines.popLast(), let name=lines.popLast(),name.hasPrefix("🎵 "),
+              let song=Self(title:String(name.dropFirst(2)),raw:last) else {return (text,nil)}
+        return (lines.joined(separator:"\n"),song)
+    }
+}
+
+private struct PawlySongSearch:View {
+    var select:(PawlySong)->Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query=""
+    @State private var search=""
+    @State private var request=0
+    @State private var rows:[PawlySong]=[]
+    @State private var loading=false
+    @State private var issue:String?
+    var body:some View {
+        NavigationStack {
+            List {
+                TextField("Canción o artista",text:$query).submitLabel(.search).onSubmit { search=query;request += 1 }
+                Button("Buscar") { search=query;request += 1 }.disabled(query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                if loading {ProgressView()}
+                if let issue {Text(LocalizedStringKey(issue))}
+                ForEach(rows) { song in Button {select(song)} label:{Label(song.title,systemImage:"music.note")} }
+            }.navigationTitle("Música").toolbar {Button("Cerrar") {dismiss()} }
+            .task(id:request) {
+                guard !search.isEmpty else {return}
+                rows=[];issue=nil;loading=true
+                do {
+                    var c=URLComponents(string:"https://itunes.apple.com/search")!
+                    c.queryItems=["term":search,"entity":"song","limit":"20","country":Locale.current.region?.identifier ?? "ES"].map {URLQueryItem(name:$0.key,value:$0.value)}
+                    let (data,response)=try await URLSession.shared.data(from:c.url!)
+                    guard (response as? HTTPURLResponse)?.statusCode==200 else {throw URLError(.badServerResponse)}
+                    struct Hit:Decodable {let trackName:String;let artistName:String;let trackViewUrl:String?}
+                    struct Result:Decodable {let results:[Hit]}
+                    var seen=Set<URL>()
+                    let songs=try JSONDecoder().decode(Result.self,from:data).results.compactMap { PawlySong(title:$0.trackName + " — " + $0.artistName,raw:$0.trackViewUrl ?? "") }.filter { seen.insert($0.url).inserted }
+                    try Task.checkCancellation()
+                    rows=songs; if songs.isEmpty {issue="Sin resultados"}
+                } catch { if Task.isCancelled {return};issue="No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." }
+                loading=false
+            }
+        }
+    }
+}
+
+private struct PawlySongCard:View {
+    let song:PawlySong
+    @State private var preview=false
+    var body:some View {
+        VStack(alignment:.leading,spacing:4) {
+            Link(destination:song.url) { Label { Text(verbatim:song.title) } icon:{Image(systemName:"music.note")} }
+            Button {preview.toggle()} label:{Label("Apple Music",systemImage:preview ? "chevron.up":"play.circle")}.buttonStyle(.borderless)
+            if preview { PawlySongEmbed(url:song.url).frame(height:175) }
+        }.padding(8).background(PawlyColors.mint,in:RoundedRectangle(cornerRadius:10))
+    }
+}
+
+private struct PawlySongEmbed:UIViewRepresentable {
+    let url:URL
+    func makeUIView(context:Context)->WKWebView {
+        let config=WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        let view=WKWebView(frame:.zero,configuration:config)
+        view.scrollView.isScrollEnabled=false
+        return view
+    }
+    func updateUIView(_ view:WKWebView,context:Context) {
+        guard var parts=URLComponents(url:url,resolvingAgainstBaseURL:false) else {return}
+        parts.host="embed.music.apple.com"
+        if let page=parts.url, context.coordinator.loaded != page {
+            context.coordinator.loaded=page;view.load(URLRequest(url:page))
+        }
+    }
+    final class Coordinator {var loaded:URL?}
+    func makeCoordinator()->Coordinator {Coordinator()}
+}
+
 private struct PawlyPostBody:View {
     let post:PawlyFeedPost
     @State private var mentioned:PawlyPublicUser?
     var body:some View {
         let link=PawlyMapPoint.sharedURL(in:post.text)
-        let caption=link == nil ? post.text : post.text.components(separatedBy:.newlines).dropLast().joined(separator:"\n")
+        let body=link == nil ? post.text : post.text.components(separatedBy:.newlines).dropLast().joined(separator:"\n")
+        let (caption,song)=PawlySong.split(body)
         VStack(alignment:.leading,spacing:4) {
+            if let song {PawlySongCard(song:song)}
             if !caption.isEmpty { Text(verbatim:caption) }
             if let url=link {
                 let name=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="q"})?.value

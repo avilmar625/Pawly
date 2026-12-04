@@ -37,6 +37,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
+internal fun PawlyPostCaption(text: String, modifier: Modifier = Modifier) {
+    val lines = remember(text) { text.lines() }
+    val linkIndex = lines.indexOfLast { it.startsWith("https://music.apple.com/") }
+    val title = lines.getOrNull(linkIndex - 1)
+    val uri = lines.getOrNull(linkIndex)?.let(Uri::parse)
+    val hasSong = title?.startsWith("🎵 ") == true && uri?.host == "music.apple.com" &&
+        (uri.path?.contains("/album/") == true || uri.path?.contains("/song/") == true)
+    val opener = androidx.compose.ui.platform.LocalUriHandler.current
+    Column(modifier) {
+        val caption = if (hasSong) lines.filterIndexed { index, _ -> index != linkIndex && index != linkIndex - 1 }.joinToString("\n") else text
+        if (caption.isNotBlank()) Text(caption, color = MaterialTheme.colorScheme.onSurface)
+        if (hasSong) TextButton(onClick = { opener.openUri(lines[linkIndex]) }) { Text(title.orEmpty()) }
+    }
+}
+
+@Composable
 internal fun FeedScreen(posts: List<PawlyPost>, followingIds: Set<String>, error: String?, onCreate: () -> Unit, onComments: (PawlyPost) -> Unit, onOpenUser: (String) -> Unit, onLike: (PawlyPost) -> Unit, onReport: (Pair<String, String>) -> Unit, onBlock: (String) -> Unit) {
     var activeFilter by remember { mutableStateOf("ALL") }
     var keyword by remember { mutableStateOf("") }
@@ -201,7 +217,7 @@ internal fun PostCard(post: PawlyPost, onComments: (PawlyPost) -> Unit, onOpenUs
                     }
                 }
             }
-            if (post.text.isNotBlank()) Text(post.text, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 15.dp, vertical = 4.dp))
+            if (post.text.isNotBlank()) PawlyPostCaption(post.text, Modifier.padding(horizontal = 15.dp, vertical = 4.dp))
             if (post.imageUrl.isNotBlank()) PawlyRemoteImage(post.imageUrl, "Fotografía de la publicación", Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 340.dp))
             if (post.videoUrl.isNotBlank()) PawlyVideoPlayer(post.videoUrl, Modifier.fillMaxWidth().height(240.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
