@@ -11,7 +11,7 @@ Esta lista separa los ajustes cerrados en el código de las comprobaciones que n
 
 ## Preparación obligatoria de Apple y Firebase
 
-- [ ] Registrar el identificador com.pawly.ios en el proyecto Firebase correcto.
+- [ ] Registrar el identificador com.alexvilarrubla.pawly en el proyecto Firebase correcto.
 - [ ] Añadir el GoogleService-Info.plist correspondiente a iOS en ios/Pawly/; no usar el archivo JSON de Android.
 - [ ] Configurar GOOGLE_CLIENT_ID y GOOGLE_REVERSED_CLIENT_ID en los ajustes del target.
 - [ ] Configurar los proveedores Email/Password y Google en Firebase Authentication y revisar los URI OAuth.

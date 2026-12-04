@@ -29,3 +29,6 @@ local.properties
 /ios/DerivedData/
 /ios/Pawly/GoogleService-Info.plist
 /ios/Config.local.xcconfig
+
+# Installed JavaScript dependencies
+node_modules/

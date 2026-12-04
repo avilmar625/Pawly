@@ -3,7 +3,8 @@ import Combine
 import OSLog
 @preconcurrency import CoreLocation
 
-@MainActor final class PawlyLocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
+// Core Location delivers callbacks on the run loop where this main-actor owner creates its manager.
+@MainActor final class PawlyLocationProvider: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published private(set) var location: CLLocation?
     @Published private(set) var message: String?
     private let manager = CLLocationManager()
