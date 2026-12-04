@@ -16,6 +16,7 @@ struct PawlyHomeCareSection: View {
     let pet: PawlyPet
 
     @Environment(\.scenePhase) private var scenePhase
+    @State private var now=Date()
     @State private var activeDay=Date()
     @State private var logRetry=0
     @State private var logError:String?
@@ -159,7 +160,7 @@ struct PawlyHomeCareSection: View {
             ) {
                 if dueTasks.isEmpty {
                     Text(tasks.isEmpty
-                         ? "Todavía no hay rutinas configuradas. Añádelas en Salud para ver aquí los cuidados reales."
+                         ? "Usa Añadir rutina para programar el primer cuidado."
                          : "No hay cuidados programados para hoy.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -304,6 +305,7 @@ struct PawlyHomeCareSection: View {
                     } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
                 }
                 .task(id: scope) { await load() }
+        .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()) { now=$0 }
         .onChange(of:scenePhase) { phase in if phase == .active { activeDay=Date() } }
         .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in activeDay=Date() }
         .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970) + String(logRetry)) {
@@ -413,18 +415,22 @@ struct PawlyHomeCareSection: View {
 
     @ViewBuilder private func taskRow(_ task: PawlyCareTask) -> some View {
         let complete = isCompleteToday(task)
+        let clock=Calendar.current.dateComponents([.hour,.minute],from:now)
+        let currentTime=String(format:"%02d:%02d",clock.hour ?? 0,clock.minute ?? 0)
+        let overdue = !complete && !task.time.isEmpty && task.time < currentTime
         Button {
             requestToggle(task, checked: !complete)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: complete ? "checkmark.circle.fill" : "circle")
+                Image(systemName: complete ? "checkmark.circle.fill" : overdue ? "clock.badge.exclamationmark" : "circle")
                     .font(.title3)
-                    .foregroundStyle(PawlyColors.primary)
+                    .foregroundStyle(complete ? Color.green : overdue ? Color.orange : PawlyColors.primary)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(PawlyColors.ink)
                         .strikethrough(complete)
+                    Text(complete ? "Completada" : overdue ? "Atrasada" : "Pendiente").font(.caption2)
                     let detail = [
                         task.responsible.isEmpty ? nil : "Responsable: \(task.responsible)",
                         task.time.isEmpty ? nil : task.time,

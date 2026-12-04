@@ -1,5 +1,6 @@
 package com.pawly.app.care.data
 
+import com.google.firebase.firestore.SetOptions
 import android.content.Context
 import android.net.Uri
 import com.google.firebase.auth.FirebaseAuth
@@ -276,7 +277,7 @@ class FirebasePetCareRepository(
         require(task.completedOn.length <= 10 && task.action in setOf("Paseo", "Comida", "Medicación", "Higiene", "Otro"))
         require(task.daysOfWeek.isEmpty() || task.frequency == "Semanal")
         require(task.daysOfWeek == com.pawly.app.care.domain.CareTaskSchedule.normalizeDays(task.daysOfWeek))
-        tasks(petId).document(task.id).set(taskData(task)).await()
+        tasks(petId).document(task.id).set(taskData(task), SetOptions.merge()).await()
     }
 
     override suspend fun saveCareTasks(petId: String, careTasks: List<CareTask>) {
@@ -289,7 +290,7 @@ class FirebasePetCareRepository(
             require(task.completedOn.length <= 10 && task.action in setOf("Paseo", "Comida", "Medicación", "Higiene", "Otro"))
             require(task.daysOfWeek.isEmpty() || task.frequency == "Semanal")
             require(task.daysOfWeek == com.pawly.app.care.domain.CareTaskSchedule.normalizeDays(task.daysOfWeek))
-            batch.set(tasks(petId).document(task.id), taskData(task))
+            batch.set(tasks(petId).document(task.id), taskData(task), SetOptions.merge())
         }
         if (careTasks.isNotEmpty()) batch.commit().await()
     }

@@ -51,6 +51,7 @@ struct PawlyCalendarView: View {
     @State private var tasks: [PawlyCareTask] = []
     @State private var diary: [PawlyDiaryEntry] = []
     @State private var logs: [PawlyCareLogEntry] = []
+    @State private var now = Date()
     @State private var day = Date()
     @State private var selected: AgendaItem?
     @State private var addRoutine=false
@@ -123,7 +124,7 @@ struct PawlyCalendarView: View {
                                 if let task=item.routine {
                                     let past = calendar.startOfDay(for:item.date) < calendar.startOfDay(for:Date())
                                     let done = checked.contains("routine_" + task.id + "_" + key) || (task.completed && task.completedOn == key)
-                                    let overdue = past || (!task.time.isEmpty && item.date < Date())
+                                    let overdue = past || (!task.time.isEmpty && item.date < now)
                                     let status:LocalizedStringKey = done ? "Completada" : overdue ? "Atrasada" : "Pendiente"
                                     Button {
                                         changing=true
@@ -158,6 +159,7 @@ struct PawlyCalendarView: View {
                     if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
                 .listStyle(.plain)
+                .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()) { now=$0 }
                 .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
                     try await pets.saveTasks(task,pet:pet); await load(pet)
                 } }
