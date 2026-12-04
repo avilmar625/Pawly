@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "Ez dago ibilbide seinaleztaturik eremu honetan.";
 "No se pudieron cargar las rutas." = "Ezin izan dira ibilbideak kargatu.";
 "Mascotas perdidas" = "Galdutako maskotak";
+"Fecha de inicio" = "Hasiera-data";
+"Añadir hora" = "Gehitu ordua";
+"Atrasada" = "Atzeratuta";
+"Completada" = "Osatuta";
+"Hora" = "Ordua";

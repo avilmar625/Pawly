@@ -41,6 +41,32 @@ struct PawlyCareTask: Identifiable {
     var completedOn: String = ""
     var action: String = "Otro"
     var daysOfWeek: [Int]? = nil
+    var startDay: String = ""
+
+    func isDue(on date: Date, calendar: Calendar) -> Bool {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        let anchor = formatter.date(from:startDay)
+        let day = calendar.startOfDay(for:date)
+        if let anchor, day < anchor { return false }
+        switch frequency {
+        case "Diaria": return true
+        case "Semanal":
+            guard let daysOfWeek, !daysOfWeek.isEmpty else { return calendar.isDateInToday(day) }
+            return daysOfWeek.contains((calendar.component(.weekday,from:day)+5)%7+1)
+        case "Puntual": return formatter.string(from:day) == (completed ? completedOn : startDay.isEmpty ? formatter.string(from:Date()) : startDay)
+        case "Mensual","Cada 3 meses","Cada 6 meses","Anual":
+            guard let base = anchor ?? formatter.date(from:completedOn) else { return calendar.isDateInToday(day) }
+            let interval = frequency == "Anual" ? 12 : frequency == "Cada 6 meses" ? 6 : frequency == "Cada 3 meses" ? 3 : 1
+            guard let first = calendar.dateInterval(of:.month,for:base)?.start, let last = calendar.dateInterval(of:.month,for:day)?.start,
+                  let months = calendar.dateComponents([.month],from:first,to:last).month, months >= 0, months % interval == 0,
+                  let occurrence = calendar.date(byAdding:.month,value:months,to:base) else { return false }
+            return calendar.isDate(occurrence,inSameDayAs:day)
+        default: return calendar.isDateInToday(day)
+        }
+    }
 }
 struct PawlyDiaryEntry: Identifiable {
     var id: String; var text: String; var title: String; var category: String; var photos: [String]; var date: Date?; var position: Int; var updatedAt: Date?; var mediaOrder: [Int] = []; var videoURLs: [String] = []
@@ -656,7 +682,23 @@ final class PawlyPetStore: ObservableObject {
     func loadTasks(_ pet: PawlyPet) async throws -> [PawlyCareTask] {
         try await ensureSharedPet(pet)
         let snapshot = try await tasksRoot(pet).getDocuments()
-        return snapshot.documents.compactMap { d in
+        return Self.decodeTasks(snapshot.documents)
+    }
+
+    func taskChanges(_ pet:PawlyPet) async throws -> AsyncThrowingStream<[PawlyCareTask],Error> {
+        try await ensureSharedPet(pet)
+        let root = try tasksRoot(pet)
+        return AsyncThrowingStream { stream in
+            let listener=root.addSnapshotListener { snap,error in
+                if let error { stream.finish(throwing:error) }
+                else if let snap { stream.yield(Self.decodeTasks(snap.documents)) }
+            }
+            stream.onTermination = { _ in listener.remove() }
+        }
+    }
+
+    private static func decodeTasks(_ documents:[QueryDocumentSnapshot]) -> [PawlyCareTask] {
+        return documents.compactMap { d in
             guard let title = d.get("title") as? String else { return nil }
             return PawlyCareTask(
                 id: d.documentID,
@@ -668,38 +710,63 @@ final class PawlyPetStore: ObservableObject {
                 time: d.get("time") as? String ?? "",
                 completedOn: d.get("completedOn") as? String ?? "",
                 action: d.get("action") as? String ?? "Otro",
-                daysOfWeek: d.get("daysOfWeek") as? [Int]
+                daysOfWeek: d.get("daysOfWeek") as? [Int], startDay:d.get("startDay") as? String ?? ""
             )
         }
     }
-    func saveTask(_ t: PawlyCareTask, pet: PawlyPet) async throws {
+    func saveTasks(_ tasks: [PawlyCareTask], pet: PawlyPet) async throws {
         try await ensureSharedPet(pet)
-        let allowedActions = ["Paseo", "Comida", "Medicación", "Higiene", "Otro"]
-        guard !t.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              t.title.count <= 120,
-              t.responsible.count <= 80,
-              t.frequency.count <= 80,
-              t.dose.count <= 80,
-              t.time.count <= 5,
-              t.completedOn.count <= 10,
-              allowedActions.contains(t.action),
-              (t.daysOfWeek == nil || (t.frequency == "Semanal" && (t.daysOfWeek?.count ?? 0) <= 7 && Set(t.daysOfWeek ?? []).isSubset(of: Set(1...7))))
-        else { throw PawlyStoreError.invalidTask }
+        let batch = db.batch()
+        let root = try tasksRoot(pet)
+        for t in tasks {
+            let allowedActions = ["Paseo", "Comida", "Medicación", "Higiene", "Otro"]
+            guard !t.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  t.title.count <= 120,
+                  t.responsible.count <= 80,
+                  t.frequency.count <= 80,
+                  t.dose.count <= 80,
+                  t.time.count <= 5,
+                  t.completedOn.count <= 10,
+                  allowedActions.contains(t.action),
+                  (t.daysOfWeek == nil || (t.frequency == "Semanal" && (t.daysOfWeek?.count ?? 0) <= 7 && Set(t.daysOfWeek ?? []).isSubset(of: Set(1...7))))
+            else { throw PawlyStoreError.invalidTask }
 
-        var data: [String: Any] = [
-            "id": t.id,
-            "title": t.title,
-            "responsible": t.responsible,
-            "frequency": t.frequency,
-            "completed": t.completed,
-            "dose": t.dose,
-            "time": t.time,
-            "completedOn": t.completedOn,
-            "action": t.action
-        ]
-        if let days = t.daysOfWeek { data["daysOfWeek"] = days }
-        try await tasksRoot(pet).document(t.id).setData(data)
+            var data: [String: Any] = [
+                "id": t.id,
+                "title": t.title,
+                "responsible": t.responsible,
+                "frequency": t.frequency,
+                "completed": t.completed,
+                "dose": t.dose,
+                "time": t.time,
+                "completedOn": t.completedOn,
+                "action": t.action
+            ]
+            if let days = t.daysOfWeek { data["daysOfWeek"] = days }
+            data["startDay"] = t.startDay
+            batch.setData(data, forDocument:root.document(t.id))
+        }
+        try await batch.commit()
     }
+    func routineChecks(pet:PawlyPet, taskIDs:[String], day:String) throws -> AsyncThrowingStream<Set<String>,Error> {
+        let root = try careLogsRoot(pet)
+        let ids = taskIDs.map { "routine_" + $0 + "_" + day }
+        return AsyncThrowingStream { stream in
+            var groups = [Int:Set<String>]()
+            let starts = Array(stride(from:0,to:ids.count,by:10))
+            if starts.isEmpty { stream.yield([]); stream.finish(); return }
+            let subscriptions = starts.map { start in
+                root.whereField(FieldPath.documentID(),in:Array(ids[start..<min(start+10,ids.count)])).addSnapshotListener { snap,error in
+                    if let error { stream.finish(throwing:error); return }
+                    guard let snap else { return }
+                    groups[start] = Set(snap.documents.map(\.documentID))
+                    if groups.count == starts.count { stream.yield(Set(groups.values.flatMap { $0 })) }
+                }
+            }
+            stream.onTermination = { _ in subscriptions.forEach { $0.remove() } }
+        }
+    }
+
     func setRoutine(_ task: PawlyCareTask, completed: Bool, day: String, pet: PawlyPet) async throws {
         try await ensureSharedPet(pet)
         guard let uid else { throw PawlyStoreError.notSignedIn }
@@ -716,7 +783,10 @@ final class PawlyPetStore: ObservableObject {
                     transaction.setData(["id":log.documentID,"taskTitle":title,"action":current.get("action") as? String ?? "Otro",
                         "actorUid":uid,"actorName":String(actor.prefix(80)),"note":"","occurredAt":FieldValue.serverTimestamp()],forDocument:log)
                 } else if !completed && record.exists { transaction.deleteDocument(log) }
-                transaction.updateData(["completed":completed,"completedOn":completed ? day : ""],forDocument:taskRef)
+                let latest = current.get("completedOn") as? String ?? ""
+                if latest <= day || current.get("completed") as? Bool != true {
+                    transaction.updateData(["completed":completed,"completedOn":completed ? day : ""],forDocument:taskRef)
+                }
             } catch { failure?.pointee = error as NSError }
             return nil
         }

@@ -295,7 +295,15 @@ struct PawlyHomeCareSection: View {
                 Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
             }
         }
-        .task(id: scope) { await load() }
+        .task(id:pet) {
+                    do {
+                        for try await updated in try await pets.taskChanges(pet) {
+                            if Task.isCancelled {return}
+                            tasks=updated
+                        }
+                    } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
+                }
+                .task(id: scope) { await load() }
         .onChange(of:scenePhase) { phase in if phase == .active { activeDay=Date() } }
         .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in activeDay=Date() }
         .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970) + String(logRetry)) {
@@ -321,8 +329,7 @@ struct PawlyHomeCareSection: View {
             }
         }
         .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
-            do { try await pets.saveTask(task,pet:pet); await load() }
-            catch { self.error=PawlyServiceMessage.key(for:error) }
+            try await pets.saveTasks(task,pet:pet); await load()
         } }
         .sheet(isPresented: $showWeightEntry) {
             PassportEntrySheet(initialType: "Peso", latestWeight: latestWeight) { entry in
@@ -455,14 +462,11 @@ struct PawlyHomeCareSection: View {
     }
 
     private func isDueToday(_ task: PawlyCareTask) -> Bool {
-        guard task.frequency == "Semanal",
-              let days = task.daysOfWeek, !days.isEmpty else { return true }
-        let weekday = Calendar.current.component(.weekday, from: Date())
-        let isoWeekday = weekday == 1 ? 7 : weekday - 1
-        return days.contains(isoWeekday)
+        task.isDue(on:Date(),calendar:.current)
     }
 
     private func isCompleteToday(_ task: PawlyCareTask) -> Bool {
+        if careLogs.contains(where: { $0.id == "routine_" + task.id + "_" + todayKey }) { return true }
         guard task.completed else { return false }
         if task.frequency == "Puntual" { return true }
         let formatter = DateFormatter()

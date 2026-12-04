@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "Keine markierten Wege in diesem Gebiet.";
 "No se pudieron cargar las rutas." = "Die Routen konnten nicht geladen werden.";
 "Mascotas perdidas" = "Vermisste Haustiere";
+"Fecha de inicio" = "Startdatum";
+"Añadir hora" = "Uhrzeit hinzufügen";
+"Atrasada" = "Überfällig";
+"Completada" = "Erledigt";
+"Hora" = "Uhrzeit";

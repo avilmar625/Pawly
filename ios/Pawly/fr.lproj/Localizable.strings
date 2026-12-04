@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "Aucun itinéraire balisé dans cette zone.";
 "No se pudieron cargar las rutas." = "Impossible de charger les itinéraires.";
 "Mascotas perdidas" = "Animaux perdus";
+"Fecha de inicio" = "Date de début";
+"Añadir hora" = "Ajouter une heure";
+"Atrasada" = "En retard";
+"Completada" = "Terminée";
+"Hora" = "Heure";

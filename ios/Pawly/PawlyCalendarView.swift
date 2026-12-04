@@ -54,12 +54,17 @@ struct PawlyCalendarView: View {
     @State private var day = Date()
     @State private var selected: AgendaItem?
     @State private var addRoutine=false
+    @State private var checked=Set<String>()
+    @State private var checkScope=""
     @State private var changing=false
     @State private var error: String?
 
     var body: some View {
         Group {
             if let pet = pets.selectedPet {
+                let key=dayKey(day)
+                let ids=tasks.filter { $0.isDue(on:day,calendar:calendar) }.map(\.id).sorted()
+                let scope=[pet.ownerUID ?? "",pet.id,key] + ids
                 let cells = monthDays
                 let groups = monthItems(days: cells, pet: pet)
                 List {
@@ -116,30 +121,64 @@ struct PawlyCalendarView: View {
                             HStack {
                                 Button { selected = item } label: { HStack { Label(item.title,systemImage:item.kind.icon); Spacer(); if item.routine != nil { Text(verbatim:item.routine?.time ?? "").font(.caption) } }.frame(minHeight:40).contentShape(Rectangle()) }.buttonStyle(.plain)
                                 if let task=item.routine {
-                                    if calendar.isDateInToday(item.date) {
-                                        let key=dayKey(item.date)
-                                        let done=task.completed && (task.frequency=="Puntual" || task.completedOn==key)
-                                        Button {
-                                            changing=true
-                                            Task { defer {changing=false}
-                                                do { try await pets.setRoutine(task,completed:!done,day:key,pet:pet); await load(pet) }
-                                                catch { self.error=PawlyServiceMessage.key(for:error) }
-                                            }
-                                        } label: { Image(systemName:done ? "checkmark.circle.fill":"circle") }
-                                        .buttonStyle(.borderless).accessibilityLabel("Marcar como realizada").disabled(changing)
-                                    }
+                                    let past = calendar.startOfDay(for:item.date) < calendar.startOfDay(for:Date())
+                                    let done = checked.contains("routine_" + task.id + "_" + key) || (task.completed && task.completedOn == key)
+                                    let overdue = past || (!task.time.isEmpty && item.date < Date())
+                                    let status:LocalizedStringKey = done ? "Completada" : overdue ? "Atrasada" : "Pendiente"
+                                    Button {
+                                        changing=true
+                                        Task { defer {changing=false}
+                                            do { try await pets.setRoutine(task,completed:!done,day:key,pet:pet); await load(pet) }
+                                            catch { self.error=PawlyServiceMessage.key(for:error) }
+                                        }
+                                    } label: { VStack {
+                                        Image(systemName:done ? "checkmark.circle.fill" : overdue ? "clock.badge.exclamationmark" : "circle")
+                                        Text(status).font(.caption2)
+                                    }.foregroundStyle(done ? Color.green : overdue ? Color.orange : Color.secondary) }
+                                    .buttonStyle(.borderless).disabled(changing || checkScope != scope.joined(separator:"/") || (!past && !calendar.isDateInToday(item.date)))
                                 }
                             }
                         }
                     } header: { Text(day, format: .dateTime.weekday(.wide).day().month(.wide)) }
+                    if careOnly {
+                        Section("Próximas actuaciones") {
+                            ForEach((1...7).compactMap { calendar.date(byAdding:.day,value:$0,to:day) },id:\.self) { next in
+                                let scheduled=tasks.filter { $0.isDue(on:next,calendar:calendar) }.sorted { $0.time < $1.time }
+                                if !scheduled.isEmpty {
+                                    Button { day=next } label: {
+                                        VStack(alignment:.leading) {
+                                            Text(next,format:.dateTime.weekday(.wide).day().month())
+                                            Text(verbatim:scheduled.map { [$0.time,$0.title].filter { !$0.isEmpty }.joined(separator:" ") }.joined(separator:" · ")).font(.caption)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
                 .listStyle(.plain)
                 .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
-                    do { try await pets.saveTask(task,pet:pet); await load(pet) }
-                    catch { self.error=PawlyServiceMessage.key(for:error) }
+                    try await pets.saveTasks(task,pet:pet); await load(pet)
                 } }
                 .refreshable { await load(pet) }
+                .task(id:scope) {
+                    checkScope=""; checked=[]
+                    do {
+                        for try await values in try pets.routineChecks(pet:pet,taskIDs:ids,day:key) {
+                            guard !Task.isCancelled else {return}
+                            checked=values;checkScope=scope.joined(separator:"/")
+                        }
+                    } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
+                }
+                .task(id:pet) {
+                    do {
+                        for try await updated in try await pets.taskChanges(pet) {
+                            if Task.isCancelled {return}
+                            tasks=updated
+                        }
+                    } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
+                }
                 .task(id: pet) { await load(pet) }
                 .sheet(item: $selected) { item in
                     NavigationStack {
@@ -223,10 +262,8 @@ struct PawlyCalendarView: View {
         }
         let active = careOnly ? [] : reminders.items(for: pet).filter { !$0.completed }
         for date in days {
-            let weekday = (calendar.component(.weekday, from: date) + 5) % 7 + 1
             for task in tasks {
-                let isDue = task.frequency == "Diaria" || (task.frequency == "Semanal" && ((task.daysOfWeek ?? []).isEmpty ? calendar.isDateInToday(date) : task.daysOfWeek?.contains(weekday) == true)) || (task.frequency == "Puntual" && (task.completed ? task.completedOn == dayKey(date) : calendar.isDateInToday(date)))
-                if isDue {
+                if task.isDue(on:date,calendar:calendar) {
                     let hm=task.time.split(separator:":").compactMap { Int($0) }
                     let time = hm.count == 2 ? calendar.date(bySettingHour:hm[0],minute:hm[1],second:0,of:date) ?? date : date
                     items.append(AgendaItem(id: "task-" + task.id, title: task.title, date: time, kind: .routine,
@@ -246,9 +283,7 @@ struct PawlyCalendarView: View {
     @MainActor private func load(_ pet: PawlyPet) async {
         do {
             if careOnly {
-                let scheduled = try await pets.loadTasks(pet)
-                guard !Task.isCancelled, pets.selectedPet == pet else { return }
-                tasks=scheduled; error=nil
+                error=nil
                 return
             }
             async let p = pets.loadPassport(pet)

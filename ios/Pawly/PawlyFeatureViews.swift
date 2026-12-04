@@ -535,7 +535,7 @@ struct CareView:View {
                     }
                 }.navigationTitle("Próxima actuación").toolbar { Button("Cerrar") { dueDetail=nil } } }
             }
-            .sheet(isPresented:$showTask){CareTaskSheet{task in await save(task)}}
+            .sheet(isPresented:$showTask){CareTaskSheet{task in try await save(task)}}
             .sheet(isPresented:$showShare){PetSharingSheet()}
         }
     }
@@ -603,10 +603,9 @@ struct CareView:View {
         guard parts.count==2,(0...23).contains(parts[0]),(0...59).contains(parts[1]) else{return nil}
         return Calendar.current.date(bySettingHour:parts[0],minute:parts[1],second:0,of:day)
     }
-    private func save(_ task:PawlyCareTask) async {
+    private func save(_ task:[PawlyCareTask]) async throws {
         guard let pet=pets.selectedPet else{return}
-        do{try await pets.saveTask(task,pet:pet);await load()}
-        catch{self.error=PawlyServiceMessage.key(for: error)}
+        try await pets.saveTasks(task,pet:pet);await load()
     }
     private func removeEntry(_ entry:PawlyPassportEntry) {
         guard let pet=pets.selectedPet else{return}
@@ -766,13 +765,15 @@ struct PassportEntrySheet:View {
 
 struct CareTaskSheet:View {
     @Environment(\.dismiss) private var dismiss
-    var onSave:(PawlyCareTask) async->Void
+    var onSave:([PawlyCareTask]) async throws -> Void
     @State private var title=""
     @State private var responsible=""
     @State private var frequency="Diaria"
     @State private var dose=""
-    @State private var time="09:00"
-    @State private var completedOn=""
+    @State private var times=[Date()]
+    @State private var start=Date()
+    @State private var saving=false
+    @State private var saveError:String?
     @State private var action="Otro"
     @State private var selectedDays:Set<Int> = [1,2,3,4,5,6,7]
     private let actions=["Paseo","Comida","Medicación","Higiene","Otro"]
@@ -814,10 +815,15 @@ struct CareTaskSheet:View {
                 }
                 Section("Detalles") {
                     TextField("Dosis o indicaciones (opcional)",text:$dose)
-                    TextField("Hora (HH:mm)",text:$time)
-                        .keyboardType(.numbersAndPunctuation)
-                    TextField("Realizada el (AAAA-MM-DD, opcional)",text:$completedOn)
-                        .keyboardType(.numbersAndPunctuation)
+                    DatePicker("Fecha de inicio",selection:$start,displayedComponents:.date)
+                    ForEach(times.indices,id:\.self) { i in
+                        HStack {
+                            DatePicker("Hora",selection:$times[i],displayedComponents:.hourAndMinute)
+                            if times.count > 1 { Button(role:.destructive) { times.remove(at:i) } label:{Image(systemName:"minus.circle")} }
+                        }
+                    }
+                    Button("Añadir hora") { times.append(calendar.date(byAdding:.hour,value:1,to:times.last ?? Date()) ?? Date()) }.disabled(times.count >= 24)
+                    if let saveError { Text(LocalizedStringKey(saveError)).foregroundStyle(.red) }
                 }
             }
             .navigationTitle("Nueva rutina")
@@ -826,22 +832,30 @@ struct CareTaskSheet:View {
                 ToolbarItem(placement:.confirmationAction) {
                     Button("Guardar") {
                         Task {
-                            await onSave(PawlyCareTask(
+                            guard !saving else { return }
+                            saving=true; defer {saving=false}
+                            let formatter=DateFormatter()
+                            formatter.locale=Locale(identifier:"en_US_POSIX")
+                            formatter.dateFormat="yyyy-MM-dd"
+                            let first=formatter.string(from:start)
+                            formatter.dateFormat="HH:mm"
+                            let hours=Set(times.map { formatter.string(from:$0) }).sorted()
+                            do { try await onSave(hours.map { hour in PawlyCareTask(
                                 id:UUID().uuidString,
                                 title:title.trimmingCharacters(in:.whitespacesAndNewlines),
                                 responsible:responsible.trimmingCharacters(in:.whitespacesAndNewlines),
                                 frequency:frequency,
                                 completed:false,
                                 dose:dose.trimmingCharacters(in:.whitespacesAndNewlines),
-                                time:time,
-                                completedOn:completedOn.trimmingCharacters(in:.whitespacesAndNewlines),
+                                time:hour,
+                                completedOn:"",
                                 action:action,
-                                daysOfWeek: frequency == "Semanal" ? selectedDays.sorted() : nil
-                            ))
+                                daysOfWeek: frequency == "Semanal" ? selectedDays.sorted() : nil, startDay:first
+                            ) }) } catch { saveError=PawlyServiceMessage.key(for:error); return }
                             dismiss()
                         }
                     }
-                    .disabled(title.trimmingCharacters(in:.whitespaces).isEmpty || dose.count > 80 || completedOn.count > 10 || time.count > 5 || (frequency == "Semanal" && selectedDays.isEmpty))
+                    .disabled(title.trimmingCharacters(in:.whitespaces).isEmpty || dose.count > 80 || saving || (frequency == "Semanal" && selectedDays.isEmpty))
                 }
             }
         }

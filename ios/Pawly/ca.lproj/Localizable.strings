@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "No hi ha rutes senyalitzades en aquesta zona.";
 "No se pudieron cargar las rutas." = "No s’han pogut carregar les rutes.";
 "Mascotas perdidas" = "Mascotes perdudes";
+"Fecha de inicio" = "Data d'inici";
+"Añadir hora" = "Afegeix una hora";
+"Atrasada" = "Endarrerida";
+"Completada" = "Completada";
+"Hora" = "Hora";

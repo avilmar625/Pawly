@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "Não há percursos sinalizados nesta zona.";
 "No se pudieron cargar las rutas." = "Não foi possível carregar os percursos.";
 "Mascotas perdidas" = "Animais perdidos";
+"Fecha de inicio" = "Data de início";
+"Añadir hora" = "Adicionar horário";
+"Atrasada" = "Em atraso";
+"Completada" = "Concluída";
+"Hora" = "Hora";

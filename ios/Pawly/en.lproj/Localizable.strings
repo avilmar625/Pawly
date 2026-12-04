@@ -755,3 +755,8 @@
 "No hay rutas señalizadas en esta zona." = "No marked trails in this area.";
 "No se pudieron cargar las rutas." = "Could not load trails.";
 "Mascotas perdidas" = "Lost pets";
+"Fecha de inicio" = "Start date";
+"Añadir hora" = "Add time";
+"Atrasada" = "Overdue";
+"Completada" = "Completed";
+"Hora" = "Time";
