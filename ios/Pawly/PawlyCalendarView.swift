@@ -212,7 +212,7 @@ struct PawlyCalendarView: View {
                 }
             } else { PawlyEmptyState(icon: "calendar", title: "Añade una mascota", detail: "Su calendario de cuidados aparecerá aquí.") }
         }
-        .navigationTitle(careOnly ? "Calendario de cuidados" : "")
+        .navigationTitle(careOnly ? Text("Calendario de cuidados") : Text(verbatim: ""))
         .navigationBarTitleDisplayMode(.inline)
 
     }
