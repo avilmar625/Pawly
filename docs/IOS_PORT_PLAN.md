@@ -33,7 +33,7 @@ La aplicación iOS es nativa en SwiftUI y comparte Firebase/Firestore y Cloudina
 
 ## Pendiente o condicionado a servicios externos
 
-- **Activación Firebase:** registrar `com.pawly.ios` en el proyecto `pawly-83dca`, añadir el `GoogleService-Info.plist` local y configurar OAuth. No se debe crear otro proyecto Firebase.
+- **Activación Firebase:** registrar `com.alexvilarrubla.pawly` en el proyecto `pawly-83dca`, añadir el `GoogleService-Info.plist` local y configurar OAuth. No se debe crear otro proyecto Firebase.
 - **Cloudinary:** configurar el cloud name y presets unsigned para imágenes/vídeos. Las claves privadas no se incluyen en la app. Las subidas anteriores a la creación del índice `cloudinaryAssets` pueden requerir limpieza manual.
 - **Push real:** requiere subir una clave APNs a Firebase Cloud Messaging, habilitar Push Notifications en el App ID y desplegar el Worker. Sin ello, los avisos quedan disponibles en Firestore pero no se entregan como notificación push.
 - **Eliminación integral de cuenta:** la app registra una solicitud, pero el Worker aún no ejecuta la cascada de borrado de Firebase Authentication, subcolecciones Firestore, contenido compartido y recursos Cloudinary. No afirmar que la solicitud haya borrado la cuenta.

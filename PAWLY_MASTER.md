@@ -88,7 +88,7 @@ Hay dos líneas de trabajo iOS identificadas:
 ### `ios-funciones` — port funcional SwiftUI
 
 La documentación y el código inspeccionados incluyen:
-- SwiftUI, iOS mínimo 16, XcodeGen (`ios/project.yml`), bundle ID `com.pawly.ios`.
+- SwiftUI, iOS mínimo 16, XcodeGen (`ios/project.yml`), bundle ID `com.alexvilarrubla.pawly`.
 - Firebase Apple SDK 12.x y GoogleSignIn 8.x.
 - Vistas y stores separados: `PawlyApp`, `AuthenticationView`, `PawlySession`, `PawlyTabView`, `PawlyCommunityStore`, `PawlyPetStore`, `PawlyReminderStore`, vistas de funciones/paridad, Cloudinary uploader y PDF exporter.
 - La documentación declara login/registro/verificación/recuperación, Google, perfiles multi-mascota, compartir mascotas, pasaporte, rutinas, diario, PDF, comunidad, mensajería, Explorar, Aprender, recordatorios y ajustes.

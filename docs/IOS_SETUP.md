@@ -1,13 +1,13 @@
 # Puesta en marcha de Pawly para iOS
 
-Esta guía contiene detalles de configuración de iOS para el bundle ID `com.pawly.ios`. **La rama actual y el procedimiento completo para macOS** están en [Pawly en Mac: desarrollo iOS, Firebase y Cloudflare](IOS_MAC_FIREBASE_CLOUDFLARE.md): utiliza `codex/firebase-permission-preflight-2026-11` y no la rama histórica citada en versiones anteriores de esta página.
+Esta guía contiene detalles de configuración de iOS para el bundle ID `com.alexvilarrubla.pawly`. **La rama actual y el procedimiento completo para macOS** están en [Pawly en Mac: desarrollo iOS, Firebase y Cloudflare](IOS_MAC_FIREBASE_CLOUDFLARE.md): utiliza `codex/ios-publicable-2026-12` y no la rama histórica citada en versiones anteriores de esta página.
 
 ## 1. Firebase: una app iOS dentro del proyecto existente
 
 No crees un proyecto Firebase nuevo. Registra una aplicación iOS adicional dentro del mismo proyecto que utiliza Android: `pawly-83dca`.
 
 1. Firebase Console → proyecto `pawly-83dca` → Configuración del proyecto → General → Tus aplicaciones → Añadir app → iOS.
-2. Bundle ID: `com.pawly.ios` (debe coincidir exactamente).
+2. Bundle ID: `com.alexvilarrubla.pawly` (debe coincidir exactamente).
 3. Descarga `GoogleService-Info.plist`.
 4. Coloca el archivo en `ios/Pawly/GoogleService-Info.plist`. Está excluido de Git y no debe subirse al repositorio.
 5. En Authentication → Sign-in method, comprueba que están habilitados Correo electrónico/contraseña y Google. Los proveedores son del proyecto Firebase, no necesitas activarlos por separado para cada plataforma.
@@ -65,7 +65,7 @@ Para notificaciones push reales, sí hay que configurar Apple además de Firebas
 1. En Apple Developer → Certificates, Identifiers & Profiles → Keys, crea una clave con **Apple Push Notifications service (APNs)**.
 2. Conserva el archivo `.p8`, el Key ID y el Team ID en un lugar seguro.
 3. Firebase Console → Configuración del proyecto → Cloud Messaging → configuración de la app iOS → sube la clave APNs e introduce Key ID y Team ID.
-4. En Apple Developer, confirma que el App ID `com.pawly.ios` tiene habilitada la capacidad Push Notifications.
+4. En Apple Developer, confirma que el App ID `com.alexvilarrubla.pawly` tiene habilitada la capacidad Push Notifications.
 5. En Xcode, la firma y el provisioning profile deben incluir Push Notifications.
 
 El proyecto ya tiene el entitlement configurado para desarrollo en Debug y producción en Release. No necesitas subir el archivo `.p8` a GitHub ni a esta conversación.
@@ -127,7 +127,7 @@ La versión Android utiliza Firebase Phone Number Verification (PNV) para verifi
 
 ## 6. Lista corta de comprobación
 
-- [ ] Registrar `com.pawly.ios` dentro de Firebase `pawly-83dca`.
+- [ ] Registrar `com.alexvilarrubla.pawly` dentro de Firebase `pawly-83dca`.
 - [ ] Añadir localmente `ios/Pawly/GoogleService-Info.plist`.
 - [ ] Configurar los dos valores OAuth de Google en `ios/project.yml`.
 - [ ] Confirmar email/contraseña y Google en Firebase Authentication.

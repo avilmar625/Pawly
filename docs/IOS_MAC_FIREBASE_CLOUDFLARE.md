@@ -1,6 +1,6 @@
 # Pawly en Mac: desarrollo iOS, Firebase y Cloudflare
 
-Guía para la rama **`codex/firebase-permission-preflight-2026-11`**. Esta es la rama de trabajo más reciente de iOS; parte de `codex/ios-responsive-darkmode-accessibility-2026-11` y conserva separadas las ramas de Android. No trabajes sobre `main` ni sobre la rama Android.
+Guía para la rama **`codex/ios-publicable-2026-12`**. Parte del commit `95fed797` de la rama de iOS.
 
 ## 1. Descargar y abrir la última rama
 
@@ -9,7 +9,7 @@ Si todavía no has clonado el repositorio:
 ```bash
 git clone https://github.com/avilmar625/Pawly.git
 cd Pawly
-git switch codex/firebase-permission-preflight-2026-11
+git switch codex/ios-publicable-2026-12
 git pull --ff-only
 ```
 
@@ -19,7 +19,7 @@ Si ya lo tienes clonado:
 cd /ruta/a/Pawly
 git status
 git fetch origin
-git switch codex/firebase-permission-preflight-2026-11
+git switch codex/ios-publicable-2026-12
 git pull --ff-only
 ```
 
@@ -62,7 +62,7 @@ open Pawly.xcodeproj
 En Xcode:
 
 1. Selecciona el proyecto **Pawly** y el target **Pawly**.
-2. En **Signing & Capabilities**, selecciona tu equipo de Apple Developer y deja el Bundle Identifier como `com.pawly.ios`.
+2. En **Signing & Capabilities**, selecciona tu equipo de Apple Developer y deja el Bundle Identifier como `com.alexvilarrubla.pawly`.
 3. Selecciona un simulador de iPhone y ejecuta la app.
 
 Para compilar sin firmar, desde `ios/`:
@@ -81,7 +81,7 @@ En Firebase Console:
 
 1. Abre el proyecto `pawly-83dca`.
 2. Ve a **Configuración del proyecto → General → Tus aplicaciones → Añadir app → iOS**.
-3. Registra exactamente el Bundle ID `com.pawly.ios`.
+3. Registra exactamente el Bundle ID `com.alexvilarrubla.pawly`.
 4. Descarga el archivo `GoogleService-Info.plist`.
 5. Colócalo en:
 
