@@ -57,8 +57,12 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let (app, _) = try await launchSignedIn()
         app.tabBars.buttons.element(boundBy: 3).tap()
         let lost = app.buttons["more.lostPet"]
-        XCTAssertTrue(lost.waitForExistence(timeout: 6))
-        if !lost.isHittable { app.swipeUp() }
+        let people = app.buttons["more.people"]
+        for _ in 0..<4 where !people.isHittable { app.swipeUp() }
+        XCTAssertTrue(people.isHittable)
+        people.tap()
+        for _ in 0..<4 where !lost.isHittable { app.swipeUp() }
+        XCTAssertTrue(lost.isHittable)
         lost.tap()
         let area = app.buttons["lost.selectArea"]
         XCTAssertTrue(area.waitForExistence(timeout: 6))

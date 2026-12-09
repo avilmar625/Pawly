@@ -6,6 +6,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
     let title: String
     let subtitle: String?
     let icon: String?
+    let headerIdentifier: String
     let storageKey: String
     let highlighted: Bool
     let onAdd: (() -> Void)?
@@ -19,6 +20,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         icon: String? = nil,
         indent:CGFloat = 0,
         storageKey: String,
+        headerIdentifier: String? = nil,
         defaultExpanded: Bool = true,
         highlighted: Bool = false,
         tint: Color = PawlyColors.primary,
@@ -29,6 +31,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
+        self.headerIdentifier = headerIdentifier ?? storageKey
         self.storageKey = storageKey
         self.highlighted = highlighted
         self.onAdd = onAdd
@@ -45,6 +48,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
                 Button { isExpanded.toggle() } label: {
                     header
                 }.buttonStyle(.borderless)
+                .accessibilityIdentifier(headerIdentifier)
                 .accessibilityValue(Text(isExpanded ? "Contraer" : "Expandir"))
                 if let onAdd {
                     Button(action: onAdd) {

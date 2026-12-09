@@ -38,7 +38,7 @@ struct PawlyMoreHubView: View {
     Section {
      PawlyPersistentDisclosureGroup(
       title:"Personas y mascotas", subtitle:"Perfiles, compartición y privacidad", icon:"person.2.fill",
-      indent:12, storageKey:sectionKey("people"), defaultExpanded:false
+      indent:12, storageKey:sectionKey("people"), headerIdentifier:"more.people", defaultExpanded:false
      ) {
       NavigationLink { PawlyProfileEditorView() } label:{Label("Mi perfil público",systemImage:"person.crop.circle")}
       if let id = session.user?.uid {
