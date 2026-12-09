@@ -1,0 +1,5 @@
+only_rules:
+  - duplicate_enum_cases
+  - duplicate_imports
+  - identical_operands
+  - unused_closure_parameter

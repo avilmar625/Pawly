@@ -136,3 +136,9 @@ La pantalla Android descartaba fileKind y partCount, por lo que un archivo iOS s
 **Notas de voz · contraste.** En el chat se aplicaba el tinte de la app a los controles sobre la propia burbuja de acento. El audio tiene ahora superficie y tinta adaptativas, Play/Pausa con contraste explícito y un objetivo mínimo de 44 puntos. La barra anuncia los tiempos a VoiceOver y pasa debajo del botón con letra de accesibilidad. Comprobar envío, recepción, carga y pausa en iPhone con ambos modos de apariencia.
 
 **Observaciones de revisión.** Se sacaron del índice 8.068 archivos de dependencias de las pruebas de Firestore. Se conserva el lockfile y se verificó npm ci en modo dry-run sin red. La checklist usa el identificador real. El delegado de Core Location explicita el contrato de ejecución del gestor creado en el actor principal. Pasó el chequeo de tipos con el SDK local, incluido el reproductor, y no reapareció el aviso del delegado.
+
+## 9 de diciembre · Fase 0 de publicación
+
+Rama codex/ios-publicable-2026-12 desde 95fed797. Se reprodujo el fallo de Agenda con la extracción de cadenas de Swift y el comprobador de catálogos: la rama vacía del título condicional generaba la clave vacía. La reproducción corregida solo emite la clave del título visible. Se alinearon las guías con com.alexvilarrubla.pawly. El delegado de localización de la base pasa el chequeo de tipos para iOS tratando avisos como errores.
+
+Los mensajes de búsqueda usan claves de catálogo en siete idiomas. CI ejecuta SwiftLint en el código de la app y SwiftFormat en las vistas recientes de calendario, cuidados, música y voz y en el proveedor de ubicación. Localmente pasaron los contratos Swift, 768 claves en siete idiomas, las 51 pruebas del Worker y los 34 casos de reglas en el emulador de Firestore. Para reproducir el control de estilo, con SwiftFormat 0.64.7 y SwiftLint 0.65.1 ejecutar bash ios/Tests/check-swift-style.sh desde la raíz.

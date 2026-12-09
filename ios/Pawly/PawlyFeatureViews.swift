@@ -2232,129 +2232,178 @@ private struct PawlyPrivateMessageFile: View {
     }
 }
 
-private struct PawlySong:Identifiable {
-    let title:String
-    let url:URL
-    var id:URL { url }
-    var lines:String { "🎵 " + title + "\n" + url.absoluteString }
-    init?(title:String,raw:String) {
-        guard let u=URLComponents(string:raw),u.scheme=="https",u.host=="music.apple.com",
-              u.user==nil,u.password==nil,u.port==nil,u.fragment==nil,
+private struct PawlySong: Identifiable {
+    let title: String
+    let url: URL
+    var id: URL { url }
+    var lines: String { "🎵 " + title + "\n" + url.absoluteString }
+    init?(title: String, raw: String) {
+        guard let u = URLComponents(string: raw), u.scheme == "https", u.host == "music.apple.com",
+              u.user == nil, u.password == nil, u.port == nil, u.fragment == nil,
               u.path.contains("/album/") || u.path.contains("/song/"),
-              let url=u.url,!title.isEmpty else {return nil}
-        self.title=title.components(separatedBy:.newlines).joined(separator:" ");self.url=url
+              let url = u.url,!title.isEmpty else { return nil }
+        self.title = title.components(separatedBy: .newlines).joined(separator: " ")
+        self.url = url
     }
-    static func split(_ text:String) -> (String,PawlySong?) {
-        var lines=text.components(separatedBy:"\n")
-        guard lines.count>=2, let last=lines.popLast(), let name=lines.popLast(),name.hasPrefix("🎵 "),
-              let song=Self(title:String(name.dropFirst(2)),raw:last) else {return (text,nil)}
-        return (lines.joined(separator:"\n"),song)
+    static func split(_ text: String) -> (String, PawlySong?) {
+        var lines = text.components(separatedBy: "\n")
+        guard lines.count >= 2, let last = lines.popLast(), let name = lines.popLast(), name.hasPrefix("🎵 "),
+              let song = Self(title: String(name.dropFirst(2)), raw: last) else { return (text, nil) }
+        return (lines.joined(separator: "\n"), song)
     }
 }
 
-private struct PawlySongSearch:View {
-    var select:(PawlySong)->Void
+private struct PawlySongSearch: View {
+    var select: (PawlySong) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var query=""
-    @State private var search=""
-    @State private var request=0
-    @State private var rows:[PawlySong]=[]
-    @State private var loading=false
+    @State private var query = ""
+    @State private var search = ""
+    @State private var request = 0
+    @State private var rows: [PawlySong] = []
+    @State private var loading = false
     private enum SearchIssue { case empty, unavailable }
-    @State private var issue:SearchIssue?
-    var body:some View {
+    @State private var issue: SearchIssue?
+    var body: some View {
         NavigationStack {
             List {
-                TextField("Canción o artista",text:$query).submitLabel(.search).onSubmit { search=query;request += 1 }
-                Button("Buscar") { search=query;request += 1 }.disabled(query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                if loading {ProgressView()}
+                TextField("Canción o artista", text: $query).submitLabel(.search).onSubmit { search = query
+                    request += 1
+                }
+                Button("Buscar") { search = query
+                    request += 1
+                }.disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if loading { ProgressView() }
                 switch issue {
                 case .empty: Text("music.search.empty")
                 case .unavailable: Text("search.error.unavailable")
                 case nil: EmptyView()
                 }
-                ForEach(rows) { song in Button {select(song)} label:{Label(song.title,systemImage:"music.note")} }
-            }.navigationTitle("Música").toolbar {Button("Cerrar") {dismiss()} }
-            .task(id:request) {
-                guard !search.isEmpty else {return}
-                rows=[];issue=nil;loading=true
-                do {
-                    var c=URLComponents(string:"https://itunes.apple.com/search")!
-                    c.queryItems=["term":search,"entity":"song","limit":"20","country":Locale.current.region?.identifier ?? "ES"].map {URLQueryItem(name:$0.key,value:$0.value)}
-                    let (data,response)=try await URLSession.shared.data(from:c.url!)
-                    guard (response as? HTTPURLResponse)?.statusCode==200 else {throw URLError(.badServerResponse)}
-                    struct Hit:Decodable {let trackName:String;let artistName:String;let trackViewUrl:String?}
-                    struct Result:Decodable {let results:[Hit]}
-                    var seen=Set<URL>()
-                    let songs=try JSONDecoder().decode(Result.self,from:data).results.compactMap { PawlySong(title:$0.trackName + " — " + $0.artistName,raw:$0.trackViewUrl ?? "") }.filter { seen.insert($0.url).inserted }
-                    try Task.checkCancellation()
-                    rows=songs; if songs.isEmpty {issue = .empty}
-                } catch { if Task.isCancelled {return};issue = .unavailable }
-                loading=false
-            }
+                ForEach(rows) { song in
+                    Button { select(song) } label: { Label(song.title, systemImage: "music.note") }
+                }
+            }.navigationTitle("Música").toolbar { Button("Cerrar") { dismiss() } }
+                .task(id: request) {
+                    guard !search.isEmpty else { return }
+                    rows = []
+                    issue = nil
+                    loading = true
+                    do {
+                        var c = URLComponents(string: "https://itunes.apple.com/search")!
+                        c.queryItems = [
+                            "term": search,
+                            "entity": "song",
+                            "limit": "20",
+                            "country": Locale.current.region?.identifier ?? "ES"
+                        ].map { URLQueryItem(name: $0.key, value: $0.value) }
+                        let (data, response) = try await URLSession.shared.data(from: c.url!)
+                        guard (response as? HTTPURLResponse)?.statusCode == 200
+                        else { throw URLError(.badServerResponse) }
+                        struct Hit: Decodable { let trackName: String
+                            let artistName: String
+                            let trackViewUrl: String?
+                        }
+                        struct Result: Decodable { let results: [Hit] }
+                        var seen = Set<URL>()
+                        let songs = try JSONDecoder().decode(Result.self, from: data).results.compactMap { PawlySong(
+                            title: $0.trackName + " — " + $0.artistName,
+                            raw: $0.trackViewUrl ?? ""
+                        ) }.filter { seen.insert($0.url).inserted }
+                        try Task.checkCancellation()
+                        rows = songs
+                        if songs.isEmpty { issue = .empty }
+                    } catch {
+                        if Task.isCancelled { return }
+                        issue = .unavailable
+                    }
+                    loading = false
+                }
         }
     }
 }
 
-private struct PawlySongCard:View {
-    let song:PawlySong
-    @State private var preview=false
-    var body:some View {
-        VStack(alignment:.leading,spacing:4) {
-            Link(destination:song.url) { Label { Text(verbatim:song.title) } icon:{Image(systemName:"music.note")} }
-            Button {preview.toggle()} label:{Label("Apple Music",systemImage:preview ? "chevron.up":"play.circle")}.buttonStyle(.borderless)
-            if preview { PawlySongEmbed(url:song.url).frame(height:175) }
-        }.padding(8).background(PawlyColors.mint,in:RoundedRectangle(cornerRadius:10))
+private struct PawlySongCard: View {
+    let song: PawlySong
+    @State private var preview = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Link(destination: song.url) {
+                Label { Text(verbatim: song.title) } icon: { Image(systemName: "music.note") }
+            }
+            Button { preview.toggle() } label: { Label(
+                "Apple Music",
+                systemImage: preview ? "chevron.up" : "play.circle"
+            ) }.buttonStyle(.borderless)
+            if preview { PawlySongEmbed(url: song.url).frame(height: 175) }
+        }.padding(8).background(PawlyColors.mint, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
-private struct PawlySongEmbed:UIViewRepresentable {
-    let url:URL
-    func makeUIView(context:Context)->WKWebView {
-        let config=WKWebViewConfiguration()
+private struct PawlySongEmbed: UIViewRepresentable {
+    let url: URL
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.mediaTypesRequiringUserActionForPlayback = .all
-        let view=WKWebView(frame:.zero,configuration:config)
-        view.scrollView.isScrollEnabled=false
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.scrollView.isScrollEnabled = false
         return view
     }
-    func updateUIView(_ view:WKWebView,context:Context) {
-        guard var parts=URLComponents(url:url,resolvingAgainstBaseURL:false) else {return}
-        parts.host="embed.music.apple.com"
-        if let page=parts.url, context.coordinator.loaded != page {
-            context.coordinator.loaded=page;view.load(URLRequest(url:page))
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        parts.host = "embed.music.apple.com"
+        if let page = parts.url, context.coordinator.loaded != page {
+            context.coordinator.loaded = page
+            view.load(URLRequest(url: page))
         }
     }
-    final class Coordinator {var loaded:URL?}
-    func makeCoordinator()->Coordinator {Coordinator()}
+    final class Coordinator { var loaded: URL? }
+    func makeCoordinator() -> Coordinator { Coordinator() }
 }
 
-private struct PawlyPostBody:View {
-    let post:PawlyFeedPost
-    @State private var mentioned:PawlyPublicUser?
-    var body:some View {
-        let link=PawlyMapPoint.sharedURL(in:post.text)
-        let body=link == nil ? post.text : post.text.components(separatedBy:.newlines).dropLast().joined(separator:"\n")
-        let (caption,song)=PawlySong.split(body)
-        VStack(alignment:.leading,spacing:4) {
-            if let song {PawlySongCard(song:song)}
-            if !caption.isEmpty { Text(verbatim:caption) }
-            if let url=link {
-                let name=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="q"})?.value
-                Link(destination:url) {
-                    if let name,!name.isEmpty { Label { Text(verbatim:name) } icon:{Image(systemName:"mappin.circle.fill")} }
-                    else { Label("Ubicación",systemImage:"mappin.circle.fill") }
+private struct PawlyPostBody: View {
+    let post: PawlyFeedPost
+    @State private var mentioned: PawlyPublicUser?
+    var body: some View {
+        let link = PawlyMapPoint.sharedURL(in: post.text)
+        let body = link == nil ? post.text : post.text.components(separatedBy: .newlines).dropLast()
+            .joined(separator: "\n")
+        let (caption, song) = PawlySong.split(body)
+        VStack(alignment: .leading, spacing: 4) {
+            if let song { PawlySongCard(song: song) }
+            if !caption.isEmpty { Text(verbatim: caption) }
+            if let url = link {
+                let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                    .first(where: { $0.name == "q" })?.value
+                Link(destination: url) {
+                    if let name,
+                       !name
+                           .isEmpty { Label { Text(verbatim: name) } icon: { Image(systemName: "mappin.circle.fill") } }
+                    else { Label("Ubicación", systemImage: "mappin.circle.fill") }
                 }
             }
-            if let mentioned { NavigationLink { PawlyPublicProfile(userID:mentioned.id) } label: { Text(verbatim:"@" + mentioned.username) } }
-        }.frame(maxWidth:.infinity,alignment:.leading)
-         .task(id:post.mentionID) {
-            mentioned=nil
-            guard let id=post.mentionID else {return}
-            let document=try? await Firestore.firestore().collection("users").document(id).getDocument(source:.server)
-            guard !Task.isCancelled,let data=document?.data(),data["isPublic"] as? Bool == true,let username=data["username"] as? String else { return }
-            mentioned=PawlyPublicUser(id:id,username:username,displayName:data["displayName"] as? String ?? username,bio:"",photoURL:"",followersCount:0,following:false)
-         }
+            if let mentioned {
+                NavigationLink { PawlyPublicProfile(userID: mentioned.id) } label: {
+                    Text(verbatim: "@" + mentioned.username)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .task(id: post.mentionID) {
+                mentioned = nil
+                guard let id = post.mentionID else { return }
+                let document = try? await Firestore.firestore().collection("users").document(id)
+                    .getDocument(source: .server)
+                guard !Task.isCancelled, let data = document?.data(), data["isPublic"] as? Bool == true,
+                      let username = data["username"] as? String else { return }
+                mentioned = PawlyPublicUser(
+                    id: id,
+                    username: username,
+                    displayName: data["displayName"] as? String ?? username,
+                    bio: "",
+                    photoURL: "",
+                    followersCount: 0,
+                    following: false
+                )
+            }
     }
 }
 
@@ -2363,7 +2412,7 @@ private extension Notification.Name {
 }
 
 private struct PawlyAudioPlayback: View {
-    @ScaledMetric(relativeTo:.body) private var symbolSize:CGFloat = 18
+    @ScaledMetric(relativeTo: .body) private var symbolSize: CGFloat = 18
     @Environment(\.dynamicTypeSize) private var typeSize
     let url: URL
     @State private var player: AVAudioPlayer?
@@ -2371,61 +2420,77 @@ private struct PawlyAudioPlayback: View {
     @State private var playing = false
     @State private var failed = false
 
-    private func time(_ seconds:TimeInterval) -> String {
-        let total=Int(max(0,seconds))
-        return String(format:"%d:%02d",total/60,total%60)
+    private func time(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout(spacing:8))
+        let layout = typeSize
+            .isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
             Button {
                 do {
-                    if player == nil { player = try AVAudioPlayer(contentsOf:url) }
-                    guard let player else {return}
-                    if playing { player.pause(); playing=false; return }
-                    NotificationCenter.default.post(name:.pawlyVoiceWillPlay,object:url)
-                    let session=AVAudioSession.sharedInstance()
-                    try session.setCategory(.playback,mode:.spokenAudio)
+                    if player == nil { player = try AVAudioPlayer(contentsOf: url) }
+                    guard let player else { return }
+                    if playing { player.pause()
+                        playing = false
+                        return
+                    }
+                    NotificationCenter.default.post(name: .pawlyVoiceWillPlay, object: url)
+                    let session = AVAudioSession.sharedInstance()
+                    try session.setCategory(.playback, mode: .spokenAudio)
                     try session.setActive(true)
-                    player.currentTime=position >= player.duration ? 0 : position
-                    playing=player.play(); failed = !playing
-                } catch { failed=true }
+                    player.currentTime = position >= player.duration ? 0 : position
+                    playing = player.play()
+                    failed = !playing
+                } catch {
+                    failed = true
+                }
             } label: {
-                Image(systemName:playing ? "pause.fill" : "play.fill")
-                    .font(.system(size:symbolSize,weight:.bold))
-                    .foregroundStyle(Color(uiColor:.systemBackground))
-                    .frame(width:max(44,symbolSize+18),height:max(44,symbolSize+18))
-                    .background(Color(uiColor:.label),in:Circle())
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: symbolSize, weight: .bold))
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .frame(width: max(44, symbolSize + 18), height: max(44, symbolSize + 18))
+                    .background(Color(uiColor: .label), in: Circle())
             }.buttonStyle(.plain).accessibilityLabel(playing ? "Pausar" : "Reproducir audio")
-            VStack(alignment:.leading,spacing:0) {
-                Slider(value:Binding(get:{position},set:{ value in
-                    position=value;player?.currentTime=value
-                }),in:0...max(0.01,player?.duration ?? 0))
-                .tint(Color(uiColor:.label))
-                .disabled(player == nil).accessibilityLabel("Posición de reproducción")
-                .accessibilityValue(Text(verbatim:time(position) + " / " + time(player?.duration ?? 0)))
-                Text(verbatim:time(position) + " / " + time(player?.duration ?? 0)).font(.caption.monospacedDigit())
-            }.frame(maxWidth:170)
+            VStack(alignment: .leading, spacing: 0) {
+                Slider(value: Binding(get: { position }, set: { value in
+                    position = value
+                    player?.currentTime = value
+                }), in: 0 ... max(0.01, player?.duration ?? 0))
+                    .tint(Color(uiColor: .label))
+                    .disabled(player == nil).accessibilityLabel("Posición de reproducción")
+                    .accessibilityValue(Text(verbatim: time(position) + " / " + time(player?.duration ?? 0)))
+                Text(verbatim: time(position) + " / " + time(player?.duration ?? 0)).font(.caption.monospacedDigit())
+            }.frame(maxWidth: 170)
         }
-        .onAppear { player=try? AVAudioPlayer(contentsOf:url); failed=player == nil }
-        .onReceive(NotificationCenter.default.publisher(for:.pawlyVoiceWillPlay)) { notification in
+        .onAppear { player = try? AVAudioPlayer(contentsOf: url)
+            failed = player == nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pawlyVoiceWillPlay)) { notification in
             if notification.object as? URL != url { pause() }
         }
-        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { _ in pause() }
-        .task(id:playing) {
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in pause() }
+        .task(id: playing) {
             guard playing, let player else { return }
             while !Task.isCancelled && player.isPlaying {
-                position=player.currentTime
-                try? await Task.sleep(nanoseconds:150_000_000)
+                position = player.currentTime
+                try? await Task.sleep(nanoseconds: 150_000_000)
             }
-            if !Task.isCancelled && playing { position=player.duration; playing=false }
+            if !Task.isCancelled && playing { position = player.duration
+                playing = false
+            }
         }
-        .onDisappear { pause(); player=nil }
+        .onDisappear { pause()
+            player = nil
+        }
         if failed { Text("No se pudo reproducir el audio.").font(.caption) }
     }
     private func pause() {
-        guard playing, let player else {return}
-        position=player.currentTime; player.pause(); playing=false
+        guard playing, let player else { return }
+        position = player.currentTime
+        player.pause()
+        playing = false
     }
 }

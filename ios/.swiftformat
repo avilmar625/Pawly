@@ -1,0 +1,4 @@
+--swiftversion 5.0
+--rules consecutiveBlankLines,consecutiveSpaces,indent,linebreaks,spaceAroundBraces,spaceAroundBrackets,spaceAroundOperators,spaceAroundParens,spaceInsideBraces,spaceInsideBrackets,spaceInsideParens,trailingSpace,semicolons,wrap,wrapArguments,wrapClosureBodies,wrapMultilineStatementBraces,wrapDoBodies,braces
+--semicolons never
+--maxwidth 120

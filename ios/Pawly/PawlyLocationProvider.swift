@@ -65,7 +65,9 @@ import OSLog
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard pending else { return }
-        guard let fix = locations.last(where: { $0.horizontalAccuracy >= 0 && abs($0.timestamp.timeIntervalSinceNow) < 120 }) else {
+        guard let fix = locations
+            .last(where: { $0.horizontalAccuracy >= 0 && abs($0.timestamp.timeIntervalSinceNow) < 120 }) else
+        {
             retryLocation()
             return
         }
@@ -88,7 +90,9 @@ import OSLog
     }
 
     private func retryLocation() {
-        guard attempts < 2 else { unavailable(); return }
+        guard attempts < 2 else { unavailable()
+            return
+        }
         attempts += 1
         retry?.cancel()
         retry = Task { [weak self] in

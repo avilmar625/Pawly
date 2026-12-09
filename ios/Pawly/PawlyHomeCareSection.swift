@@ -16,10 +16,10 @@ struct PawlyHomeCareSection: View {
     let pet: PawlyPet
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var now=Date()
-    @State private var activeDay=Date()
-    @State private var logRetry=0
-    @State private var logError:String?
+    @State private var now = Date()
+    @State private var activeDay = Date()
+    @State private var logRetry = 0
+    @State private var logError: String?
     @State private var tasks: [PawlyCareTask] = []
     @State private var passport: [PawlyPassportEntry] = []
     @State private var diaryEntries: [PawlyDiaryEntry] = []
@@ -31,7 +31,7 @@ struct PawlyHomeCareSection: View {
     @State private var selectedUpcoming: PawlyHomeUpcomingItem?
     @State private var showWeightEntry = false
     @State private var showDiary = false
-    @State private var addRoutine=false
+    @State private var addRoutine = false
     @State private var showQuickCareLog = false
     @State private var quickCareAction = "Paseo"
     @State private var error: String?
@@ -62,7 +62,8 @@ struct PawlyHomeCareSection: View {
         }.sorted {
             let firstTime = $0.time.isEmpty ? "99:99" : $0.time
             let secondTime = $1.time.isEmpty ? "99:99" : $1.time
-            return firstTime == secondTime ? $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending : firstTime < secondTime
+            return firstTime == secondTime ? $0.title
+                .localizedCaseInsensitiveCompare($1.title) == .orderedAscending : firstTime < secondTime
         }
     }
     private var completedCount: Int { dueTasks.filter(isCompleteToday).count }
@@ -80,14 +81,17 @@ struct PawlyHomeCareSection: View {
             guard let date = formatter.date(from: entry.nextDoseDate.isEmpty ? entry.date : entry.nextDoseDate),
                   Calendar.current.startOfDay(for: date) >= today else { continue }
             candidates.append(PawlyHomeUpcomingItem(
-                id: "passport-" + entry.id, detail: [entry.detail, entry.product, entry.dose, entry.clinic].filter { !$0.isEmpty }.joined(separator: "\n"),
+                id: "passport-" + entry.id,
+                detail: [entry.detail, entry.product, entry.dose, entry.clinic].filter { !$0.isEmpty }
+                    .joined(separator: "\n"),
                 title: entry.title.isEmpty ? entry.type : entry.title,
                 category: entry.type,
                 date: date
             ))
         }
         for reminder in reminders.items(for: pet) {
-            guard let next = PawlyNotificationSchedule.next(reminder, after: Date(), calendar: .current) else { continue }
+            guard let next = PawlyNotificationSchedule.next(reminder, after: Date(), calendar: .current)
+            else { continue }
             candidates.append(PawlyHomeUpcomingItem(
                 id: "reminder-" + reminder.id, detail: reminder.notes,
                 title: reminder.title,
@@ -147,21 +151,28 @@ struct PawlyHomeCareSection: View {
             )
 
             HStack(spacing: 8) {
-                Button { addRoutine=true } label: { shortcut("Añadir rutina","plus.circle.fill") }
-                NavigationLink { PawlyCalendarView(careOnly:true) } label: { shortcut("Calendario de cuidados","calendar") }
-                NavigationLink { PawlyCareLogsView() } label: { shortcut("Historial de cuidados","clock.arrow.circlepath") }
+                Button { addRoutine = true } label: { shortcut("Añadir rutina", "plus.circle.fill") }
+                NavigationLink { PawlyCalendarView(careOnly: true) } label: { shortcut(
+                    "Calendario de cuidados",
+                    "calendar"
+                ) }
+                NavigationLink { PawlyCareLogsView() } label: { shortcut(
+                    "Historial de cuidados",
+                    "clock.arrow.circlepath"
+                ) }
             }.buttonStyle(.plain)
             PawlyPersistentDisclosureGroup(
                 title: "Lo de hoy",
-                subtitle: dueTasks.isEmpty ? "Rutinas programadas para hoy" : "\(completedCount) de \(dueTasks.count) completadas",
+                subtitle: dueTasks
+                    .isEmpty ? "Rutinas programadas para hoy" : "\(completedCount) de \(dueTasks.count) completadas",
                 icon: "checklist",
                 storageKey: "pawly.home.\(scope).today",
                 defaultExpanded: true
             ) {
                 if dueTasks.isEmpty {
                     Text(tasks.isEmpty
-                         ? "Usa Añadir rutina para programar el primer cuidado."
-                         : "No hay cuidados programados para hoy.")
+                        ? "Usa Añadir rutina para programar el primer cuidado."
+                        : "No hay cuidados programados para hoy.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,19 +214,25 @@ struct PawlyHomeCareSection: View {
 
             Group {
                 PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
-                    storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true) {
-                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red); Button("Reintentar") { logRetry += 1 } }
+                                               storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true)
+                {
+                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red)
+                        Button("Reintentar") { logRetry += 1 }
+                    }
                     if careLogs.isEmpty {
-                        Button { quickCareAction = "Paseo"; showQuickCareLog = true } label: {
+                        Button { quickCareAction = "Paseo"
+                            showQuickCareLog = true
+                        } label: {
                             Label("Registrar paseo", systemImage: "figure.walk")
                         }.buttonStyle(.borderless)
                     }
                     ForEach(careLogs) { entry in
-                        VStack(alignment:.leading) {
-                            HStack { Text(verbatim:entry.taskTitle); Spacer()
-                                if let date=entry.occurredAt { Text(date,style:.time).font(.caption) }
+                        VStack(alignment: .leading) {
+                            HStack { Text(verbatim: entry.taskTitle)
+                                Spacer()
+                                if let date = entry.occurredAt { Text(date, style: .time).font(.caption) }
                             }
-                            PawlyDiaryGallery(photos:entry.photoURLs,videos:[entry.videoURL].filter { !$0.isEmpty })
+                            PawlyDiaryGallery(photos: entry.photoURLs, videos: [entry.videoURL].filter { !$0.isEmpty })
                         }
                     }
                 }
@@ -237,9 +254,11 @@ struct PawlyHomeCareSection: View {
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(PawlyColors.ink)
                                 .lineLimit(1)
-                            Text("\(upcoming.category) · \(upcoming.date.formatted(date: .abbreviated, time: upcoming.date == today ? .shortened : .omitted))")
-                                .font(.caption)
-                                .foregroundStyle(PawlyColors.muted)
+                            Text(
+                                "\(upcoming.category) · \(upcoming.date.formatted(date: .abbreviated, time: upcoming.date == today ? .shortened : .omitted))"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(PawlyColors.muted)
                         }
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
@@ -276,7 +295,10 @@ struct PawlyHomeCareSection: View {
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(PawlyColors.ink)
                                 .lineLimit(2)
-                            Text((memory.date ?? memory.updatedAt ?? Date()).formatted(date: .abbreviated, time: .omitted) + " · Diario")
+                            Text((memory.date ?? memory.updatedAt ?? Date()).formatted(
+                                date: .abbreviated,
+                                time: .omitted
+                            ) + " · Diario")
                                 .font(.caption)
                                 .foregroundStyle(PawlyColors.muted)
                         }
@@ -296,27 +318,34 @@ struct PawlyHomeCareSection: View {
                 Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
             }
         }
-        .task(id:pet) {
-                    do {
-                        for try await updated in try await pets.taskChanges(pet) {
-                            if Task.isCancelled {return}
-                            tasks=updated
-                        }
-                    } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
-                }
-                .task(id: scope) { await load() }
-        .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()) { now=$0 }
-        .onChange(of:scenePhase) { phase in if phase == .active { activeDay=Date() } }
-        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in activeDay=Date() }
-        .task(id:scope + String(Calendar.current.startOfDay(for:activeDay).timeIntervalSince1970) + String(logRetry)) {
+        .task(id: pet) {
             do {
-                guard let interval=Calendar.current.dateInterval(of:.day,for:activeDay) else {return}
-                let changes=try await pets.dailyCareChanges(pet,interval:interval)
-                for try await rows in changes {
-                    guard !Task.isCancelled else {return}
-                    careLogs=rows;logError=nil
+                for try await updated in try await pets.taskChanges(pet) {
+                    if Task.isCancelled { return }
+                    tasks = updated
                 }
-            } catch { if !Task.isCancelled { logError=PawlyServiceMessage.key(for:error) } }
+            } catch {
+                if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
+            }
+        }
+        .task(id: scope) { await load() }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
+        .onChange(of: scenePhase) { phase in if phase == .active { activeDay = Date() } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in activeDay = Date() }
+        .task(id: scope + String(Calendar.current.startOfDay(for: activeDay).timeIntervalSince1970) +
+            String(logRetry))
+        {
+            do {
+                guard let interval = Calendar.current.dateInterval(of: .day, for: activeDay) else { return }
+                let changes = try await pets.dailyCareChanges(pet, interval: interval)
+                for try await rows in changes {
+                    guard !Task.isCancelled else { return }
+                    careLogs = rows
+                    logError = nil
+                }
+            } catch {
+                if !Task.isCancelled { logError = PawlyServiceMessage.key(for: error) }
+            }
         }
         .sheet(item: $selectedUpcoming) { item in
             NavigationStack {
@@ -330,8 +359,9 @@ struct PawlyHomeCareSection: View {
                 .toolbar { Button("Cerrar") { selectedUpcoming = nil } }
             }
         }
-        .sheet(isPresented:$addRoutine) { CareTaskSheet { task in
-            try await pets.saveTasks(task,pet:pet); await load()
+        .sheet(isPresented: $addRoutine) { CareTaskSheet { task in
+            try await pets.saveTasks(task, pet: pet)
+            await load()
         } }
         .sheet(isPresented: $showWeightEntry) {
             PassportEntrySheet(initialType: "Peso", latestWeight: latestWeight) { entry in
@@ -343,8 +373,8 @@ struct PawlyHomeCareSection: View {
         .sheet(isPresented: $showQuickCareLog) {
             PawlyCareLogForm(pet: pet, initialAction: quickCareAction) { selected, saved in
                 guard selected.id == pet.id, selected.ownerUID == pet.ownerUID else { return }
-                if !careLogs.contains(where: { $0.id == saved.id }) { careLogs.insert(saved,at:0) }
-                activeDay=Date()
+                if !careLogs.contains(where: { $0.id == saved.id }) { careLogs.insert(saved, at: 0) }
+                activeDay = Date()
                 if logError != nil { logRetry += 1 }
             }
         }
@@ -352,12 +382,16 @@ struct PawlyHomeCareSection: View {
             "Puede que esta medicación ya se haya administrado",
             isPresented: Binding(
                 get: { confirmationTask != nil },
-                set: { if !$0 { confirmationTask = nil; duplicateMedicationLog = nil } }
+                set: { if !$0 { confirmationTask = nil
+                    duplicateMedicationLog = nil
+                } }
             )
         ) {
             Button("Registrar igualmente", role: .destructive) {
                 if let task = confirmationTask {
-                    Task { await update(task, checked: true) }
+                    Task {
+                        await update(task, checked: true)
+                    }
                 }
                 confirmationTask = nil
                 duplicateMedicationLog = nil
@@ -368,7 +402,9 @@ struct PawlyHomeCareSection: View {
             }
         } message: {
             if let duplicateMedicationLog {
-                Text("\(duplicateMedicationLog.actorName) ya registró esta medicación hoy. Comprueba la pauta antes de duplicar el registro.")
+                Text(
+                    "\(duplicateMedicationLog.actorName) ya registró esta medicación hoy. Comprueba la pauta antes de duplicar el registro."
+                )
             } else {
                 Text("Comprueba la pauta antes de duplicar el registro.")
             }
@@ -415,14 +451,15 @@ struct PawlyHomeCareSection: View {
 
     @ViewBuilder private func taskRow(_ task: PawlyCareTask) -> some View {
         let complete = isCompleteToday(task)
-        let clock=Calendar.current.dateComponents([.hour,.minute],from:now)
-        let currentTime=String(format:"%02d:%02d",clock.hour ?? 0,clock.minute ?? 0)
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let currentTime = String(format: "%02d:%02d", clock.hour ?? 0, clock.minute ?? 0)
         let overdue = !complete && !task.time.isEmpty && task.time < currentTime
         Button {
             requestToggle(task, checked: !complete)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: complete ? "checkmark.circle.fill" : overdue ? "clock.badge.exclamationmark" : "circle")
+                Image(systemName: complete ? "checkmark.circle.fill" : overdue ? "clock.badge.exclamationmark" :
+                    "circle")
                     .font(.title3)
                     .foregroundStyle(complete ? Color.green : overdue ? Color.orange : PawlyColors.primary)
                 VStack(alignment: .leading, spacing: 3) {
@@ -468,7 +505,7 @@ struct PawlyHomeCareSection: View {
     }
 
     private func isDueToday(_ task: PawlyCareTask) -> Bool {
-        task.isDue(on:Date(),calendar:.current)
+        task.isDue(on: Date(), calendar: .current)
     }
 
     private func isCompleteToday(_ task: PawlyCareTask) -> Bool {
@@ -482,8 +519,14 @@ struct PawlyHomeCareSection: View {
         if task.frequency == "Semanal", task.daysOfWeek?.isEmpty ?? true {
             var isoCalendar = Calendar(identifier: .iso8601)
             isoCalendar.timeZone = Calendar.current.timeZone
-            return isoCalendar.component(.weekOfYear, from: completedDate) == isoCalendar.component(.weekOfYear, from: today) &&
-                isoCalendar.component(.yearForWeekOfYear, from: completedDate) == isoCalendar.component(.yearForWeekOfYear, from: today)
+            return isoCalendar.component(.weekOfYear, from: completedDate) == isoCalendar.component(
+                .weekOfYear,
+                from: today
+            ) &&
+                isoCalendar.component(.yearForWeekOfYear, from: completedDate) == isoCalendar.component(
+                    .yearForWeekOfYear,
+                    from: today
+                )
         }
         return Calendar.current.isDate(completedDate, inSameDayAs: today)
     }
@@ -492,21 +535,26 @@ struct PawlyHomeCareSection: View {
         if checked && task.action.localizedCaseInsensitiveCompare("Medicación") == .orderedSame,
            let currentUID = Auth.auth().currentUser?.uid,
            let duplicate = careLogs
-            .filter({
-                !$0.actorUID.isEmpty && $0.actorUID != "local" && $0.actorUID != currentUID &&
-                $0.action.localizedCaseInsensitiveCompare("Medicación") == .orderedSame &&
-                $0.taskTitle.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(task.title.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame
-            })
-            .filter({ log in
-                guard let date = log.occurredAt else { return false }
-                return Calendar.current.isDate(date, inSameDayAs: Date())
-            })
-            .max(by: { ($0.occurredAt ?? .distantPast) < ($1.occurredAt ?? .distantPast) }) {
+               .filter({
+                   !$0.actorUID.isEmpty && $0.actorUID != "local" && $0.actorUID != currentUID &&
+                       $0.action.localizedCaseInsensitiveCompare("Medicación") == .orderedSame &&
+                       $0.taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                       .localizedCaseInsensitiveCompare(task.title.trimmingCharacters(in: .whitespacesAndNewlines)) ==
+                       .orderedSame
+               })
+               .filter({ log in
+                   guard let date = log.occurredAt else { return false }
+                   return Calendar.current.isDate(date, inSameDayAs: Date())
+               })
+               .max(by: { ($0.occurredAt ?? .distantPast) < ($1.occurredAt ?? .distantPast) })
+        {
             duplicateMedicationLog = duplicate
             confirmationTask = task
             return
         }
-        Task { await update(task, checked: checked) }
+        Task {
+            await update(task, checked: checked)
+        }
     }
 
     @MainActor private func update(_ task: PawlyCareTask, checked: Bool) async {
@@ -514,7 +562,7 @@ struct PawlyHomeCareSection: View {
         pendingTaskIDs.insert(task.id)
         defer { pendingTaskIDs.remove(task.id) }
         do {
-            try await pets.setRoutine(task,completed:checked,day:todayKey,pet:pet)
+            try await pets.setRoutine(task, completed: checked, day: todayKey, pet: pet)
             await load()
         } catch {
             self.error = PawlyServiceMessage.key(for: error)
