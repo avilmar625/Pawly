@@ -80,8 +80,11 @@ private struct PawlyMyPetView: View {
             case 2: DiaryView().id(pets.selectedPetID)
             case 3:
                 NavigationStack {
-                    PawlyCalendarView().id(pets.selectedPetID)
-
+                    PawlyCalendarView()
+                        .id(pets.selectedPetID)
+                        .toolbar {
+                            ToolbarItem(placement: .principal) { PawlyPetHeader() }
+                        }
                 }
             case 4:
                 NavigationStack {
