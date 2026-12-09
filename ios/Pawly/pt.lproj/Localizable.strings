@@ -531,7 +531,7 @@
 "Cada mes" = "Todos os meses";
 "Cada año" = "Todos os anos";
 "La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación." = "O pedido fica registado para revisão. A eliminação da conta e dos ficheiros aguarda confirmação.";
-"No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." = "A pesquisa não está disponível. Verifica a ligação e tenta novamente.";
+"search.error.unavailable" = "A pesquisa não está disponível. Verifica a ligação e tenta novamente.";
 "No hay noticias disponibles ahora." = "De momento não há notícias disponíveis.";
 "No se han podido cargar las noticias. Comprueba la conexión." = "Não foi possível carregar as notícias. Verifica a ligação.";
 "Noticias en español" = "Notícias em espanhol";
@@ -763,6 +763,6 @@
 "Posición de reproducción" = "Posição de reprodução";
 "Canción o artista" = "Música ou artista";
 "Música" = "Música";
-"Sin resultados" = "Sem resultados";
+"music.search.empty" = "Sem resultados";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Use Adicionar rotina para agendar o primeiro cuidado.";

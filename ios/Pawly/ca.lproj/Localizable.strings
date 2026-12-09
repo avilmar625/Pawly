@@ -531,7 +531,7 @@
 "Cada mes" = "Cada mes";
 "Cada año" = "Cada any";
 "La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación." = "La sol·licitud queda registrada per revisar-la. L’eliminació del compte i els fitxers està pendent de confirmació.";
-"No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." = "Ara no es pot cercar. Comprova la connexió i torna-ho a provar.";
+"search.error.unavailable" = "Ara no es pot cercar. Comprova la connexió i torna-ho a provar.";
 "No hay noticias disponibles ahora." = "Ara no hi ha notícies disponibles.";
 "No se han podido cargar las noticias. Comprueba la conexión." = "No s’han pogut carregar les notícies. Comprova la connexió.";
 "Noticias en español" = "Notícies en castellà";
@@ -763,6 +763,6 @@
 "Posición de reproducción" = "Posició de reproducció";
 "Canción o artista" = "Cançó o artista";
 "Música" = "Música";
-"Sin resultados" = "Sense resultats";
+"music.search.empty" = "Sense resultats";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Fes servir Afegeix una rutina per programar la primera cura.";

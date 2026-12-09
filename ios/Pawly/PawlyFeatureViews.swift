@@ -2260,14 +2260,19 @@ private struct PawlySongSearch:View {
     @State private var request=0
     @State private var rows:[PawlySong]=[]
     @State private var loading=false
-    @State private var issue:String?
+    private enum SearchIssue { case empty, unavailable }
+    @State private var issue:SearchIssue?
     var body:some View {
         NavigationStack {
             List {
                 TextField("Canción o artista",text:$query).submitLabel(.search).onSubmit { search=query;request += 1 }
                 Button("Buscar") { search=query;request += 1 }.disabled(query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 if loading {ProgressView()}
-                if let issue {Text(LocalizedStringKey(issue))}
+                switch issue {
+                case .empty: Text("music.search.empty")
+                case .unavailable: Text("search.error.unavailable")
+                case nil: EmptyView()
+                }
                 ForEach(rows) { song in Button {select(song)} label:{Label(song.title,systemImage:"music.note")} }
             }.navigationTitle("Música").toolbar {Button("Cerrar") {dismiss()} }
             .task(id:request) {
@@ -2283,8 +2288,8 @@ private struct PawlySongSearch:View {
                     var seen=Set<URL>()
                     let songs=try JSONDecoder().decode(Result.self,from:data).results.compactMap { PawlySong(title:$0.trackName + " — " + $0.artistName,raw:$0.trackViewUrl ?? "") }.filter { seen.insert($0.url).inserted }
                     try Task.checkCancellation()
-                    rows=songs; if songs.isEmpty {issue="Sin resultados"}
-                } catch { if Task.isCancelled {return};issue="No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." }
+                    rows=songs; if songs.isEmpty {issue = .empty}
+                } catch { if Task.isCancelled {return};issue = .unavailable }
                 loading=false
             }
         }

@@ -531,7 +531,7 @@
 "Cada mes" = "Every month";
 "Cada año" = "Every year";
 "La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación." = "Your request is recorded for review. Deletion of the account and its files is pending confirmation.";
-"No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." = "Search is unavailable. Check your connection and try again.";
+"search.error.unavailable" = "Search is unavailable. Check your connection and try again.";
 "No hay noticias disponibles ahora." = "No news is available right now.";
 "No se han podido cargar las noticias. Comprueba la conexión." = "News could not be loaded. Check your connection.";
 "Noticias en español" = "News in Spanish";
@@ -763,6 +763,6 @@
 "Posición de reproducción" = "Playback position";
 "Canción o artista" = "Song or artist";
 "Música" = "Music";
-"Sin resultados" = "No results";
+"music.search.empty" = "No results";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Use Add routine to schedule the first care task.";

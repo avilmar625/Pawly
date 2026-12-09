@@ -417,7 +417,7 @@ struct PawlyExploreView:View{
     return PawlyPlaceResult(id:"\(item.placemark.coordinate.latitude):\(item.placemark.coordinate.longitude)",name:item.name ?? "Lugar",subtitle:address,coordinate:item.placemark.coordinate,phone:item.phoneNumber,mapItem:item)}
    if let first=results.first{region=MKCoordinateRegion(center:first.coordinate,span:MKCoordinateSpan(latitudeDelta:0.07,longitudeDelta:0.07))}
    if results.isEmpty && !includeTrails{error="No se han encontrado resultados. Prueba con otra zona o término."}
-  } catch is CancellationError { return } catch { self.error="No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." }
+  } catch is CancellationError { return } catch { self.error="search.error.unavailable" }
   await external
  }
  @MainActor private func loadTrails(enabled:Bool,place:String,token:UUID) async {
@@ -728,7 +728,7 @@ struct PawlyProfessionalDirectoryView: View {
   }
   do { results=try await mapSearch.results(for: request); if results.isEmpty{message="No se encontraron resultados. Prueba otra zona o servicio."} }
   catch is CancellationError { return }
-  catch { message="No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." }
+  catch { message="search.error.unavailable" }
  }
 }
 

@@ -531,7 +531,7 @@
 "Cada mes" = "Hilero";
 "Cada año" = "Urtero";
 "La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación." = "Eskaera berrikusteko erregistratu da. Kontua eta fitxategiak ezabatu direla baieztatu behar da oraindik.";
-"No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." = "Une honetan ezin da bilatu. Egiaztatu konexioa eta saiatu berriro.";
+"search.error.unavailable" = "Une honetan ezin da bilatu. Egiaztatu konexioa eta saiatu berriro.";
 "No hay noticias disponibles ahora." = "Une honetan ez dago albisterik.";
 "No se han podido cargar las noticias. Comprueba la conexión." = "Ezin izan dira albisteak kargatu. Egiaztatu konexioa.";
 "Noticias en español" = "Albisteak gaztelaniaz";
@@ -763,6 +763,6 @@
 "Posición de reproducción" = "Erreprodukzio-posizioa";
 "Canción o artista" = "Abestia edo artista";
 "Música" = "Musika";
-"Sin resultados" = "Emaitzarik gabe";
+"music.search.empty" = "Emaitzarik gabe";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Erabili Gehitu errutina lehen zaintza antolatzeko.";

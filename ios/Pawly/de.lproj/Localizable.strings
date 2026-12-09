@@ -531,7 +531,7 @@
 "Cada mes" = "Monatlich";
 "Cada año" = "Jährlich";
 "La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación." = "Deine Anfrage wurde zur Prüfung erfasst. Die Löschung des Kontos und der Dateien muss noch bestätigt werden.";
-"No se pudo buscar ahora. Comprueba la conexión y vuelve a intentarlo." = "Suche nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.";
+"search.error.unavailable" = "Suche nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.";
 "No hay noticias disponibles ahora." = "Derzeit sind keine Nachrichten verfügbar.";
 "No se han podido cargar las noticias. Comprueba la conexión." = "Die Nachrichten konnten nicht geladen werden. Prüfe die Verbindung.";
 "Noticias en español" = "Nachrichten auf Spanisch";
@@ -763,6 +763,6 @@
 "Posición de reproducción" = "Wiedergabeposition";
 "Canción o artista" = "Titel oder Interpret";
 "Música" = "Musik";
-"Sin resultados" = "Keine Ergebnisse";
+"music.search.empty" = "Keine Ergebnisse";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Plane mit Routine hinzufügen die erste Pflegeaufgabe.";
