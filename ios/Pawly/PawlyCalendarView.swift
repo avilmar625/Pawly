@@ -396,13 +396,15 @@ struct PawlyCalendarView: View {
                 error = nil
                 return
             }
-            async let p = pets.loadPassport(pet)
-            async let t = pets.loadTasks(pet)
-            async let d = pets.loadDiary(pet)
-            async let c = pets.loadCareLogs(pet, limit: 100)
-            let result = try await(p, t, d, c)
+            let loadedPassport = try await pets.loadPassport(pet)
+            try Task.checkCancellation()
+            let loadedDiary = try await pets.loadDiary(pet)
+            try Task.checkCancellation()
+            let loadedLogs = try await pets.loadCareLogs(pet, limit: 100)
             guard !Task.isCancelled, pets.selectedPet == pet else { return }
-            (passport, tasks, diary, logs) = result
+            passport = loadedPassport
+            diary = loadedDiary
+            logs = loadedLogs
             error = nil
         } catch {
             if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
