@@ -149,7 +149,11 @@ final class PawlySession: ObservableObject {
         guard let user = Auth.auth().currentUser else { throw PawlySessionError.notSignedIn }
         let ref = Firestore.firestore().collection("accountDeletionJobs").document(user.uid)
         if try await ref.getDocument(source: .server).exists { return }
-        guard let lastSignIn = user.metadata.lastSignInDate, Date().timeIntervalSince(lastSignIn) < 295 else {
+        if user.providerData.contains(where: { $0.providerID == "apple.com" }) {
+            try await PawlyAppleSignIn.shared.authenticate(deleting: user)
+        }
+        let token = try await user.getIDTokenResult(forcingRefresh: true)
+        guard Date().timeIntervalSince(token.authDate) < 295 else {
             throw PawlySessionError.recentSignIn
         }
         try await ref.setData(["status": "queued", "nextAt": FieldValue.serverTimestamp()])

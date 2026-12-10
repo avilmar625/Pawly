@@ -26,6 +26,7 @@ targets:
         excludes:
           - Info.plist
           - Pawly.entitlements
+          - PawlyDistribution.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexvilarrubla.pawly
@@ -49,6 +50,10 @@ targets:
         INFOPLIST_KEY_CLOUDINARY_IMAGE_UPLOAD_PRESET: "$(CLOUDINARY_IMAGE_UPLOAD_PRESET)"
         INFOPLIST_KEY_CLOUDINARY_VIDEO_UPLOAD_PRESET: "$(CLOUDINARY_VIDEO_UPLOAD_PRESET)"
         CODE_SIGN_STYLE: Automatic
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Pawly/PawlyDistribution.entitlements
+          PAWLY_APPLE_LOGIN: "YES"
     dependencies:
       - package: Firebase
         product: FirebaseCore

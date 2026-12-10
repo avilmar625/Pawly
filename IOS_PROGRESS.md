@@ -152,3 +152,5 @@ Los mensajes de búsqueda usan claves de catálogo en siete idiomas. CI ejecuta 
 ## Fase 1 · Borrado confirmado de cuenta
 
 El cliente iOS solicita un trabajo con identidad reciente. El cron del Worker inhabilita Auth, espera la caducidad de tokens y elimina por páginas medios (también sin índice), documentos, subcolecciones y la identidad. Los fallos conservan el paso para reintento. Los mensajes de los demás participantes se conservan. Las solicitudes históricas de revisión, incluidas las de Android, siguen su circuito original. Pruebas locales de alcance, paginación, permisos y recuperación superadas. Pendiente el despliegue y el ensayo con una cuenta descartable en staging.
+
+**Acceso con Apple.** Release usa el botón oficial, un nonce aleatorio y la credencial de Firebase. El nombre de usuario automático no revela el correo privado. Para borrar una cuenta vinculada se vuelve a autenticar a su titular y se revoca el código de Apple. Debug mantiene la firma Personal Team. El chequeo de tipos del SDK pasó para acceso, alta de perfil y revocación. Credenciales del proveedor y prueba real pendientes de Alex.

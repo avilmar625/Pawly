@@ -39,7 +39,11 @@ enum PawlyGoogleSignIn {
             accessToken: result.user.accessToken.tokenString
         )
         let authResult = try await Auth.auth().signIn(with: credential)
-        let user = authResult.user
+        try await ensureProfile(for: authResult.user)
+    }
+
+    @MainActor
+    static func ensureProfile(for user: User, privateUsername: Bool = false) async throws {
         let db = Firestore.firestore()
         let userRef = db.collection("users").document(user.uid)
         let existingProfile = try await userRef.getDocument()
@@ -48,7 +52,7 @@ enum PawlyGoogleSignIn {
         let rawSeed = (user.email?.components(separatedBy: "@").first ?? "pawly")
             .lowercased()
             .replacingOccurrences(of: "[^a-z0-9_.]", with: "", options: .regularExpression)
-        let seed = rawSeed.isEmpty ? "pawly" : rawSeed
+        let seed = privateUsername || rawSeed.isEmpty ? "pawly" : rawSeed
         let suffix = String(user.uid.lowercased().filter { $0.isLetter || $0.isNumber }.suffix(8))
         let username = String(seed.prefix(15)) + "_" + suffix
         guard username.range(of: "^[a-z0-9_.]{3,24}$", options: .regularExpression) != nil else {

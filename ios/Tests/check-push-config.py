@@ -12,5 +12,8 @@ assert settings["PRODUCT_BUNDLE_IDENTIFIER"] == "com.alexvilarrubla.pawly"
 source = settings.get("CODE_SIGN_ENTITLEMENTS")
 if source:
     with (Path(settings["SRCROOT"]) / source).open("rb") as file:
-        assert "aps-environment" not in plistlib.load(file), "APNs requires a different provisioning profile"
+        entitlements = plistlib.load(file)
+        assert (entitlements.get("com.apple.developer.applesignin") == ["Default"]) == (config == "Release")
+        assert (settings.get("PAWLY_APPLE_LOGIN") == "YES") == (config == "Release")
+        assert "aps-environment" not in entitlements, "APNs requires a different provisioning profile"
 print(f"{config} device target preserves the Pawly bundle identifier and does not request APNs.")

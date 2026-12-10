@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 
 struct AuthenticationView: View {
     @EnvironmentObject private var session: PawlySession
@@ -88,6 +89,20 @@ struct AuthenticationView: View {
                     .disabled(isWorking || email.isEmpty || password.count < 6 ||
                               (isRegistering && (name.trimmingCharacters(in: .whitespaces).isEmpty || username.isEmpty)))
                     .opacity(isWorking ? 0.7 : 1)
+                    if !isRegistering && PawlyAppleSignIn.enabled {
+                        PawlyAppleButton {
+                            Task {
+                                guard !isWorking, !isGoogleWorking else { return }
+                                isWorking = true
+                                defer { isWorking = false }
+                                do { try await PawlyAppleSignIn.shared.authenticate(); message = nil }
+                                catch let failure as ASAuthorizationError where failure.code == .canceled { }
+                                catch { message = PawlyServiceMessage.key(for: error); isError = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity).frame(height: 50)
+                        .disabled(isWorking || isGoogleWorking)
+                    }
                     if !isRegistering {
                         Button {
                             Task {
