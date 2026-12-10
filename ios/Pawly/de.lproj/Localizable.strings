@@ -766,3 +766,13 @@
 "music.search.empty" = "Keine Ergebnisse";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Plane mit Routine hinzufügen die erste Pflegeaufgabe.";
+
+"deletion.queued" = "Löschung bestätigt. Du kannst die App schließen.";
+
+"deletion.processing" = "Dein Konto und seine Daten werden gelöscht.";
+
+"deletion.retrying" = "Die Löschung wird automatisch erneut versucht.";
+
+"deletion.confirm" = "Dein Zugang, Profil, deine eigenen Tiere, Beiträge, gesendeten Nachrichten und Dateien werden dauerhaft gelöscht. Der geteilte Zugriff auf deine Tiere endet.";
+
+"deletion.signInAgain" = "Melde dich ab und erneut an, um die Löschung zu bestätigen.";

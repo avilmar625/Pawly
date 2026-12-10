@@ -147,19 +147,12 @@ final class PawlySession: ObservableObject {
 
     func requestAccountDeletion() async throws {
         guard let user = Auth.auth().currentUser else { throw PawlySessionError.notSignedIn }
-        let requestRef = Firestore.firestore().collection("accountDeletionRequests").document(user.uid)
-        let existing = try await requestRef.getDocument()
-        if existing.exists {
-            if existing.get("status") as? String == "pending" { return }
-            throw PawlySessionError.deletionAlreadyRequested
+        let ref = Firestore.firestore().collection("accountDeletionJobs").document(user.uid)
+        if try await ref.getDocument(source: .server).exists { return }
+        guard let lastSignIn = user.metadata.lastSignInDate, Date().timeIntervalSince(lastSignIn) < 295 else {
+            throw PawlySessionError.recentSignIn
         }
-        try await requestRef.setData([
-            "uid": user.uid,
-            "email": user.email ?? "",
-            "requestedAt": FieldValue.serverTimestamp(),
-            "status": "pending",
-            "source": "ios"
-        ])
+        try await ref.setData(["status": "queued", "nextAt": FieldValue.serverTimestamp()])
     }
 
     func signOut() throws {
@@ -186,14 +179,14 @@ enum PawlyAuthError: LocalizedError {
 
 enum PawlySessionError: LocalizedError {
     case notSignedIn
-    case deletionAlreadyRequested
+    case recentSignIn
 
     var errorDescription: String? {
         switch self {
         case .notSignedIn:
             return "Inicia sesión para solicitar la eliminación de la cuenta."
-        case .deletionAlreadyRequested:
-            return "Ya existe una solicitud de eliminación registrada para esta cuenta."
+        case .recentSignIn:
+            return "deletion.signInAgain"
         }
     }
 }

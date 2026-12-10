@@ -766,3 +766,13 @@
 "music.search.empty" = "Sin resultados";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Usa Añadir rutina para programar el primer cuidado.";
+
+"deletion.queued" = "Borrado confirmado. Puedes cerrar la aplicación.";
+
+"deletion.processing" = "Eliminando tu cuenta y sus datos.";
+
+"deletion.retrying" = "El borrado se reintentará automáticamente.";
+
+"deletion.confirm" = "Se eliminarán de forma permanente tu acceso, perfil, mascotas de tu propiedad, publicaciones, mensajes enviados y archivos. También se retirará el acceso compartido a tus mascotas.";
+
+"deletion.signInAgain" = "Cierra sesión y vuelve a entrar para confirmar el borrado.";

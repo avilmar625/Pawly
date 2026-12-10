@@ -387,6 +387,20 @@ test("Cloudinary asset indexes can only point inside the caller's own Pawly uplo
   }));
 });
 
+test("confirmed deletion requires recent owner authentication and server-only progress", async () => {
+  const now = Math.floor(Date.now()/1000);
+  const db = env.authenticatedContext("owner", {auth_time: now}).firestore();
+  const stale = env.authenticatedContext("stale", {auth_time: now-600}).firestore();
+  const job = {status:"queued", nextAt:serverTimestamp()};
+  await assertFails(setDoc(doc(stale,"accountDeletionJobs/stale"),job));
+  await assertFails(setDoc(doc(db,"accountDeletionJobs/other"),job));
+  await assertFails(setDoc(doc(db,"accountDeletionJobs/owner"),{...job,step:5}));
+  await assertSucceeds(setDoc(doc(db,"accountDeletionJobs/owner"),job));
+  await assertSucceeds(getDoc(doc(db,"accountDeletionJobs/owner")));
+  await assertFails(getDoc(doc(stale,"accountDeletionJobs/owner")));
+  await assertFails(updateDoc(doc(db,"accountDeletionJobs/owner"),{status:"processing"}));
+});
+
 test("account deletion requests must be pending and belong to the caller", async () => {
   const db = env.authenticatedContext("requester", { email_verified: true }).firestore();
   await assertSucceeds(setDoc(doc(db, "accountDeletionRequests/requester"), {

@@ -766,3 +766,13 @@
 "music.search.empty" = "Emaitzarik gabe";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Erabili Gehitu errutina lehen zaintza antolatzeko.";
+
+"deletion.queued" = "Ezabatzea baieztatu da. Aplikazioa itxi dezakezu.";
+
+"deletion.processing" = "Zure kontua eta haren datuak ezabatzen ari gara.";
+
+"deletion.retrying" = "Ezabatzen berriro saiatuko gara automatikoki.";
+
+"deletion.confirm" = "Zure sarbidea, profila, zure animaliak, argitalpenak, bidalitako mezuak eta fitxategiak behin betiko ezabatuko dira. Zure animalietarako sarbide partekatua amaituko da.";
+
+"deletion.signInAgain" = "Itxi saioa eta hasi berriro ezabatzea baieztatzeko.";

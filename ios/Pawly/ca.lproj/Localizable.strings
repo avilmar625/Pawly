@@ -766,3 +766,13 @@
 "music.search.empty" = "Sense resultats";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Fes servir Afegeix una rutina per programar la primera cura.";
+
+"deletion.queued" = "Supressió confirmada. Pots tancar l’aplicació.";
+
+"deletion.processing" = "S’estan suprimint el compte i les dades.";
+
+"deletion.retrying" = "La supressió es tornarà a intentar automàticament.";
+
+"deletion.confirm" = "Se suprimiran definitivament l’accés, el perfil, les teves mascotes, les publicacions, els missatges enviats i els fitxers. També es retirarà l’accés compartit a les teves mascotes.";
+
+"deletion.signInAgain" = "Tanca la sessió i torna a entrar per confirmar la supressió.";

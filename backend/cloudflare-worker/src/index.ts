@@ -1,3 +1,4 @@
+import { deletionTick } from "./account-deletion";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
 import { isCurrentComment, parseActivityRequest, type ActivityRequest } from "./activity-validation";
 import { shouldSuppressDispatch } from "./dispatch-state";
@@ -78,7 +79,7 @@ async function googleAccessToken(env: Env): Promise<string> {
 
   const privateKey = await importPKCS8(env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n"), "RS256");
   const assertion = await new SignJWT({
-    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging"
+    scope: "https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging"
   })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
     .setIssuer(env.FIREBASE_CLIENT_EMAIL)
@@ -1085,6 +1086,12 @@ async function handleLostPetAlert(request: Request, env: Env): Promise<Response>
 }
 
 export default {
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    const token = await googleAccessToken(env);
+    for (let page = 0; page < 3; page++) {
+      if (!await deletionTick(env, token)) break;
+    }
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") return json({ ok: true });
     const url = new URL(request.url);

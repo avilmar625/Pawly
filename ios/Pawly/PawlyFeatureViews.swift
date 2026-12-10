@@ -2094,6 +2094,8 @@ struct AccountView:View {
     @State private var error:String?
     @State private var deletionStatus:String?
     @State private var showDeletionConfirmation=false
+    @State private var deletionBusy=false
+    @State private var deletionListener:ListenerRegistration?
     var body:some View {
         NavigationStack {
             Form {
@@ -2108,7 +2110,8 @@ struct AccountView:View {
                 }
                 Section("Privacidad") {
                     Button("Solicitar eliminación de cuenta",role:.destructive){showDeletionConfirmation=true}
-                    if let deletionStatus { Text(deletionStatus).font(.footnote).foregroundStyle(PawlyColors.muted) }
+                    .disabled(deletionBusy || deletionStatus != nil)
+                    if let deletionStatus { Text(LocalizedStringKey(deletionStatus)).font(.footnote).foregroundStyle(PawlyColors.muted) }
                 }
                 Section { Button("Cerrar sesión",role:.destructive){do{try session.signOut()}catch{self.error=PawlyServiceMessage.key(for: error)}} }
                 if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
@@ -2116,14 +2119,25 @@ struct AccountView:View {
             .navigationTitle("Mi cuenta")
             .confirmationDialog("¿Solicitar la eliminación de tu cuenta?",isPresented:$showDeletionConfirmation,titleVisibility:.visible) {
                 Button("Enviar solicitud",role:.destructive) {
-                    Task { do {
+                    deletionBusy=true
+                    Task { defer { deletionBusy=false }; do {
                         try await session.requestAccountDeletion()
-                        deletionStatus="Solicitud registrada. El backend completará el borrado cuando esté desplegado."
+                        deletionStatus="deletion.queued"
                         error=nil
                     } catch { self.error=PawlyServiceMessage.key(for: error) } }
                 }
                 Button("Cancelar",role:.cancel){}
-            } message:{Text("La solicitud queda registrada para su revisión. El borrado de la cuenta y sus archivos está pendiente de confirmación.")}
+            } message:{Text("deletion.confirm")}
+            .onAppear {
+                guard let uid=session.user?.uid else { return }
+                deletionListener?.remove()
+                deletionListener=Firestore.firestore().collection("accountDeletionJobs").document(uid)
+                    .addSnapshotListener { snapshot, _ in
+                        guard let snapshot, !snapshot.metadata.hasPendingWrites else { return }
+                        deletionStatus=(snapshot.get("status") as? String).map { "deletion." + $0 }
+                    }
+            }
+            .onDisappear { deletionListener?.remove(); deletionListener=nil }
         }
     }
 }

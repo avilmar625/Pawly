@@ -960,6 +960,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // A confirmed deletion is distinct from the legacy request for human review.
+    match /accountDeletionJobs/{uid} {
+      allow get: if owner(uid);
+      allow create: if owner(uid)
+        && request.auth.token.auth_time is int
+        && request.auth.token.auth_time >= request.time.toMillis() / 1000 - 300
+        && request.resource.data.keys().hasOnly(['status', 'nextAt'])
+        && request.resource.data.nextAt == request.time
+        && request.resource.data.status == 'queued';
+    }
+
     match /accountDeletionRequests/{requestId} {
       allow create: if signedIn()
         && requestId == request.auth.uid

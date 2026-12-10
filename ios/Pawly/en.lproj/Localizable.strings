@@ -766,3 +766,13 @@
 "music.search.empty" = "No results";
 "Apple Music" = "Apple Music";
 "Usa Añadir rutina para programar el primer cuidado." = "Use Add routine to schedule the first care task.";
+
+"deletion.queued" = "Deletion confirmed. You can close the app.";
+
+"deletion.processing" = "Deleting your account and its data.";
+
+"deletion.retrying" = "Deletion will retry automatically.";
+
+"deletion.confirm" = "Your sign-in, profile, pets you own, posts, sent messages and files will be permanently deleted. Shared access to your pets will end.";
+
+"deletion.signInAgain" = "Sign out and sign back in to confirm deletion.";
