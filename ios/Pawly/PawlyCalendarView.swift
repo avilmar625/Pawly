@@ -68,8 +68,8 @@ struct PawlyCalendarView: View {
                 let scope = [pet.ownerUID ?? "", pet.id, key] + ids
                 let cells = monthDays
                 let groups = monthItems(days: cells, pet: pet)
-                List {
-                    Section {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             monthButton(-1)
                             Spacer()
@@ -134,8 +134,9 @@ struct PawlyCalendarView: View {
                                 }.font(.caption2).frame(maxWidth: .infinity)
                             }
                         }
-                    }
-                    Section {
+                        Divider()
+                        Text(day, format: .dateTime.weekday(.wide).day().month(.wide))
+                            .font(.headline).accessibilityAddTraits(.isHeader)
                         let items = groups[calendar.startOfDay(for: day)] ?? []
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
@@ -176,9 +177,8 @@ struct PawlyCalendarView: View {
                                 }
                             }
                         }
-                    } header: { Text(day, format: .dateTime.weekday(.wide).day().month(.wide)) }
-                    if careOnly {
-                        Section("Próximas actuaciones") {
+                        if careOnly {
+                            Text("Próximas actuaciones").font(.headline).accessibilityAddTraits(.isHeader)
                             ForEach(
                                 (1 ... 7).compactMap { calendar.date(byAdding: .day, value: $0, to: day) },
                                 id: \.self
@@ -199,10 +199,11 @@ struct PawlyCalendarView: View {
                                 }
                             }
                         }
+                        if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                     }
-                    if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
                 }
-                .listStyle(.plain)
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
                 .sheet(isPresented: $addRoutine) { CareTaskSheet { task in
                     try await pets.saveTasks(task, pet: pet)

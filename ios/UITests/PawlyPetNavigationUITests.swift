@@ -92,6 +92,10 @@ final class PawlyPetNavigationUITests: XCTestCase {
         agenda.tap()
         let nextMonth = app.buttons["calendar.nextMonth"]
         XCTAssertTrue(nextMonth.waitForExistence(timeout: 10), app.debugDescription)
+        nextMonth.tap()
+        let previousMonth = app.buttons["calendar.previousMonth"]
+        XCTAssertTrue(previousMonth.isHittable)
+        previousMonth.tap()
         header.tap()
         app.buttons[target].tap()
         XCTAssertTrue(header.label.contains(target))
