@@ -227,7 +227,7 @@ struct PawlyExpensesView: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Aceptar") { selectedMonth = Calendar.current.dateInterval(of: .month, for: selectedMonth)?.start ?? selectedMonth; showMonthPicker = false } } }
                     }.presentationDetents([.medium])
                 }
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAdd = true } label: { Image(systemName: "plus") } } }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAdd = true } label: { Label("Añadir gasto", systemImage: "plus").labelStyle(.iconOnly) } } }
                 .sheet(isPresented: $showAdd) {
                     PawlyExpenseForm { entry in
                         Task {

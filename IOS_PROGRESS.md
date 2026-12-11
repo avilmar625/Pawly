@@ -184,3 +184,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ## Bloque B · Accesibilidad
 
 **Hoy.** Filas adaptadas a tamaños de accesibilidad, progreso escalable, estado y acción de los cuidados, colores de texto y relleno para modos claro y oscuro y respeto de Reducir movimiento. Prueba UI y captura en AX5 con datos ficticios.
+
+**Agenda.** Cabecera y días que se redistribuyen a texto grande. Los controles de cuidados, recordatorios y gastos identifican la actuación. La prueba AX5 navega entre meses y captura el calendario.

@@ -131,4 +131,19 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar.nextMonth"].waitForExistence(timeout: 10))
     }
 
+
+    @MainActor func testLargeTypeAgenda() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        app.buttons["pet.section.3"].tap()
+        let next = app.buttons["calendar.nextMonth"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        XCTAssertFalse(next.label.isEmpty)
+        next.tap()
+        let previous = app.buttons["calendar.previousMonth"]
+        XCTAssertTrue(previous.isHittable)
+        previous.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "calendar.day.large").firstMatch.exists)
+        capture("Agenda", app)
+    }
+
 }

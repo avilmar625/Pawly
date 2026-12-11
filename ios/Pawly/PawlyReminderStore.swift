@@ -153,6 +153,7 @@ struct PawlyRemindersView: View {
     @EnvironmentObject private var pets: PawlyPetStore
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("pawly.notificationsEnabled") private var noticesEnabled = true
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing: PawlyLocalReminder?
     @State private var showAdd = false
     var body: some View {
@@ -160,14 +161,19 @@ struct PawlyRemindersView: View {
             Section("Agenda compartida") {
                 if store.items(for: pets.selectedPet).isEmpty { Text("Todavía no tienes avisos. Crea uno para vacunas, medicación, revisiones o cualquier cuidado.").font(.subheadline).foregroundStyle(.secondary) }
                 ForEach(store.items(for: pets.selectedPet)) { item in
-                    HStack(spacing: 10) {
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 10))
+                    layout {
                         Button { store.toggle(item) } label: { Image(systemName: item.completed ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(PawlyColors.primary) }.buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: item.title))
+                            .accessibilityValue(item.completed ? Text("Completada") : Text("Pendiente"))
+                            .accessibilityHint(item.completed ? Text("ax.undoCare") : Text("Marcar como realizada"))
                         VStack(alignment: .leading, spacing: 3) { Text(item.title).strikethrough(item.completed).font(.headline); Text("\(item.category) · \(item.petName) · \(item.date.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(.secondary); if !item.notes.isEmpty { Text(item.notes).font(.caption).foregroundStyle(.secondary) } }
                         Spacer(); Button { editing = item } label: { Label("Editar", systemImage: "pencil").labelStyle(.iconOnly) }.buttonStyle(.borderless)
                         Button(role: .destructive) {
                             guard let pet = pets.selectedPet else { return }
                             Task { do { try await store.remove(id: item.id, pet: pet) } catch { store.statusMessage = PawlyServiceMessage.key(for: error) } }
-                        } label: { Image(systemName: "trash") }.buttonStyle(.borderless)
+                        } label: { Label("Eliminar recordatorio", systemImage: "trash").labelStyle(.iconOnly) }.buttonStyle(.borderless)
+                            .accessibilityValue(Text(verbatim: item.title))
                     }.padding(.vertical, 4)
                 }
             }

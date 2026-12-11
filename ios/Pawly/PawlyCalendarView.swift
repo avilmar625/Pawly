@@ -43,6 +43,14 @@ private struct AgendaItem: Identifiable {
 
 struct PawlyCalendarView: View {
     var careOnly = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var large: Bool { typeSize.isAccessibilitySize }
+    private var columns: [GridItem] {
+        large ? [GridItem(.adaptive(minimum: 94), spacing: 4)] : Array(
+            repeating: GridItem(.flexible(), spacing: 2),
+            count: 7
+        )
+    }
     @EnvironmentObject private var pets: PawlyPetStore
     @ObservedObject private var reminders = PawlyReminderStore.shared
     @Environment(\.calendar) private var calendar
@@ -70,37 +78,44 @@ struct PawlyCalendarView: View {
                 let groups = monthItems(days: cells, pet: pet)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            monthButton(-1)
-                            Spacer()
+                        if large {
                             DatePicker("Elegir mes", selection: $day, displayedComponents: .date)
-                                .labelsHidden().datePickerStyle(.compact)
-                            Spacer()
-                            monthButton(1)
-                            NavigationLink { PawlyRemindersView() } label: { Label(
-                                "Recordatorios",
-                                systemImage: "bell.badge"
-                            ).labelStyle(.iconOnly) }
-                            Button { addRoutine = true } label: {
-                                Label("Añadir rutina", systemImage: "plus.circle").labelStyle(.iconOnly)
-                            }
-
+                                .labelsHidden().datePickerStyle(.compact).accessibilityLabel("Elegir mes")
+                            HStack {
+                                monthButton(-1)
+                                monthButton(1)
+                                Spacer()
+                                calendarActions
+                            }.buttonStyle(.borderless)
+                        } else {
+                            HStack {
+                                monthButton(-1)
+                                Spacer()
+                                DatePicker("Elegir mes", selection: $day, displayedComponents: .date)
+                                    .labelsHidden().datePickerStyle(.compact)
+                                Spacer()
+                                monthButton(1)
+                                calendarActions
+                            }.buttonStyle(.borderless)
                         }
-                        .buttonStyle(.borderless)
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)) {
-                            ForEach(0 ..< 7, id: \.self) { offset in
-                                Text(calendar
-                                    .veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + offset) % 7])
-                                    .font(.caption2).foregroundStyle(.secondary)
+                        LazyVGrid(columns: columns) {
+                            if !large {
+                                ForEach(0 ..< 7, id: \.self) { offset in
+                                    Text(calendar
+                                        .veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + offset) % 7])
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                }
+                                let blanks =
+                                    ((cells.first.map { calendar.component(.weekday, from: $0) } ?? calendar
+                                            .firstWeekday) -
+                                        calendar.firstWeekday + 7) % 7
+                                ForEach(0 ..< blanks, id: \.self) { _ in Color.clear.frame(height: 1) }
                             }
-                            let blanks =
-                                ((cells.first.map { calendar.component(.weekday, from: $0) } ?? calendar.firstWeekday) -
-                                    calendar.firstWeekday + 7) % 7
-                            ForEach(0 ..< blanks, id: \.self) { _ in Color.clear.frame(height: 1) }
                             ForEach(cells, id: \.self) { date in
                                 let events = groups[date] ?? []
                                 Button { day = date } label: {
                                     VStack(spacing: 3) {
+                                        if large { Text(date, format: .dateTime.weekday(.abbreviated)).font(.caption) }
                                         Text(date, format: .dateTime.day())
                                         HStack(spacing: 2) {
                                             ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
@@ -115,7 +130,7 @@ struct PawlyCalendarView: View {
                                             }
                                         }.frame(height: 5)
                                     }
-                                    .frame(maxWidth: .infinity, minHeight: 36)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
                                     .background(
                                         calendar.isDate(date, inSameDayAs: day) ? PawlyColors.mint : .clear,
                                         in: RoundedRectangle(cornerRadius: 8)
@@ -124,13 +139,17 @@ struct PawlyCalendarView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text(date, format: .dateTime.weekday().month().day()))
                                 .accessibilityValue(Text("\(events.count) registros"))
+                                .accessibilityIdentifier(large ? "calendar.day.large" : "calendar.day")
                                 .accessibilityAddTraits(calendar.isDate(day, inSameDayAs: date) ? .isSelected : [])
                             }
                         }
-                        HStack(spacing: 3) {
+                        LazyVGrid(columns: large ? columns : Array(
+                            repeating: GridItem(.flexible()),
+                            count: careOnly ? 1 : AgendaKind.allCases.count
+                        )) {
                             ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
                                 VStack(spacing: 2) { Image(systemName: kind.icon).foregroundStyle(kind.tint)
-                                    Text(kind.title).lineLimit(1).minimumScaleFactor(0.65)
+                                    Text(kind.title).fixedSize(horizontal: false, vertical: true)
                                 }.font(.caption2).frame(maxWidth: .infinity)
                             }
                         }
@@ -140,7 +159,9 @@ struct PawlyCalendarView: View {
                         let items = groups[calendar.startOfDay(for: day)] ?? []
                         if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
-                            HStack {
+                            let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) :
+                                AnyLayout(HStackLayout())
+                            layout {
                                 Button { selected = item } label: { HStack { Label(
                                     item.title,
                                     systemImage: item.kind.icon
@@ -172,6 +193,10 @@ struct PawlyCalendarView: View {
                                         Text(status).font(.caption2)
                                     }.foregroundStyle(done ? Color.green : overdue ? Color.orange : Color.secondary) }
                                         .buttonStyle(.borderless)
+                                        .accessibilityLabel(Text(verbatim: [task.title, task.time]
+                                                .filter { !$0.isEmpty }.joined(separator: ", ")))
+                                        .accessibilityValue(Text(status))
+                                        .accessibilityHint(done ? Text("ax.undoCare") : Text("Marcar como realizada"))
                                         .disabled(changing || checkScope != scope
                                             .joined(separator: "/") || (!past && !calendar.isDateInToday(item.date)))
                                 }
@@ -293,6 +318,15 @@ struct PawlyCalendarView: View {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
+    }
+
+    @ViewBuilder private var calendarActions: some View {
+        NavigationLink { PawlyRemindersView() } label: {
+            Label("Recordatorios", systemImage: "bell.badge").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
+        Button { addRoutine = true } label: {
+            Label("Añadir rutina", systemImage: "plus.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
     }
 
     private func monthButton(_ step: Int) -> some View {
