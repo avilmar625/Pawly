@@ -47,8 +47,6 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Pawly necesita el micrófono para grabar vídeos y mensajes de voz.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Pawly puede usar tu ubicación para mostrar lugares y servicios cercanos para mascotas.
         INFOPLIST_KEY_CLOUDINARY_CLOUD_NAME: "$(CLOUDINARY_CLOUD_NAME)"
-        INFOPLIST_KEY_CLOUDINARY_IMAGE_UPLOAD_PRESET: "$(CLOUDINARY_IMAGE_UPLOAD_PRESET)"
-        INFOPLIST_KEY_CLOUDINARY_VIDEO_UPLOAD_PRESET: "$(CLOUDINARY_VIDEO_UPLOAD_PRESET)"
         CODE_SIGN_STYLE: Automatic
       configs:
         Release:

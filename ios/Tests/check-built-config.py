@@ -8,7 +8,6 @@ bundle = Path(sys.argv[1])
 with (bundle / "Info.plist").open("rb") as info:
     config = plistlib.load(info)
 required = ["GIDClientID", "PAWLY_BACKEND_URL", "CLOUDINARY_CLOUD_NAME",
-            "CLOUDINARY_IMAGE_UPLOAD_PRESET", "CLOUDINARY_VIDEO_UPLOAD_PRESET",
             "NSCameraUsageDescription", "NSMicrophoneUsageDescription",
             "NSPhotoLibraryUsageDescription", "NSLocationWhenInUseUsageDescription"]
 errors = [key for key in required if not isinstance(config.get(key), str)

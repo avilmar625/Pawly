@@ -76,7 +76,7 @@ jobs:
         working-directory: ios
         run: |
           cp Config.example.xcconfig Config.local.xcconfig
-          sed -i '' 's/^GOOGLE_CLIENT_ID =$/GOOGLE_CLIENT_ID = fixture.apps.example.invalid/; s/^GOOGLE_REVERSED_CLIENT_ID =$/GOOGLE_REVERSED_CLIENT_ID = invalid.example.apps.fixture/; s/^CLOUDINARY_CLOUD_NAME =$/CLOUDINARY_CLOUD_NAME = fixture/; s/^CLOUDINARY_IMAGE_UPLOAD_PRESET =$/CLOUDINARY_IMAGE_UPLOAD_PRESET = image-fixture/; s/^CLOUDINARY_VIDEO_UPLOAD_PRESET =$/CLOUDINARY_VIDEO_UPLOAD_PRESET = video-fixture/' Config.local.xcconfig
+          sed -i '' 's/^GOOGLE_CLIENT_ID =$/GOOGLE_CLIENT_ID = fixture.apps.example.invalid/; s/^GOOGLE_REVERSED_CLIENT_ID =$/GOOGLE_REVERSED_CLIENT_ID = invalid.example.apps.fixture/; s/^CLOUDINARY_CLOUD_NAME =$/CLOUDINARY_CLOUD_NAME = fixture/' Config.local.xcconfig
           xcodegen generate
 
       - name: Start test iPhone

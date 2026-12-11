@@ -163,6 +163,8 @@ internal fun CommunityAuthPanel(
             modifier = Modifier.fillMaxWidth()
         )
         if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
+        val verificationSent = tr("Correo de verificación enviado. Revisa tu bandeja de entrada.")
+        val verificationDeferred = tr("La cuenta se creó, pero no se pudo enviar el correo. Podrás reenviarlo desde Comunidad.")
         Button(onClick = {
             busy = true; error = null
             onAuthFlowChanged(true)
@@ -175,9 +177,9 @@ internal fun CommunityAuthPanel(
                         if (register) {
                             val emailSent = configuredRepo.register(email, password, username)
                             val message = if (emailSent) {
-                                tr("Correo de verificación enviado. Revisa tu bandeja de entrada.")
+                                verificationSent
                             } else {
-                                tr("La cuenta se creó, pero no se pudo enviar el correo. Podrás reenviarlo desde Comunidad.")
+                                verificationDeferred
                             }
                             android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                         } else {

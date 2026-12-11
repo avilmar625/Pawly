@@ -93,17 +93,15 @@ El archivo está excluido de Git en `.gitignore`; debe permanecer en tu Mac y no
 
 En el mismo plist, copia los valores:
 
-- `CLIENT_ID` → `GOOGLE_CLIENT_ID` en `ios/project.yml`.
-- `REVERSED_CLIENT_ID` → `GOOGLE_REVERSED_CLIENT_ID` en `ios/project.yml`.
+- `CLIENT_ID` → `GOOGLE_CLIENT_ID` en `ios/Config.local.xcconfig`.
+- `REVERSED_CLIENT_ID` → `GOOGLE_REVERSED_CLIENT_ID` en `ios/Config.local.xcconfig`.
 
-En `ios/project.yml`, sustituye también los valores vacíos de Cloudinary y el backend cuando ya tengas esos datos:
+En `ios/Config.local.xcconfig`, sustituye también los valores vacíos de Cloudinary y el backend cuando ya tengas esos datos:
 
 - `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_IMAGE_UPLOAD_PRESET`
-- `CLOUDINARY_VIDEO_UPLOAD_PRESET`
 - `PAWLY_BACKEND_URL` (se configura en el paso de Cloudflare).
 
-Estos identificadores y presets de cliente no son contraseñas. Aun así, no añadas claves privadas ni secretos al archivo versionado. No publiques tu archivo `.p8`, una clave privada JSON de cuenta de servicio, tokens ni contraseñas.
+Estos identificadores de cliente no son contraseñas. Aun así, no añadas claves privadas ni secretos al archivo versionado. No publiques tu archivo `.p8`, una clave privada JSON de cuenta de servicio, tokens ni contraseñas.
 
 Vuelve a generar y abrir el proyecto:
 
@@ -145,14 +143,7 @@ Esto actualiza las reglas e índices del proyecto real. No pegues reglas abierta
 
 ## 6. Configurar Cloudinary para fotografías y vídeos
 
-Usa la cuenta Cloudinary que ya utiliza Android; no hace falta crear otra. En **Settings → Upload → Upload presets**, revisa o crea:
-
-- Un preset **Unsigned** para imágenes.
-- Un preset **Unsigned** para vídeos.
-
-Configura en `ios/project.yml` el Cloud name y los dos nombres de preset. La app envía los medios a carpetas propias de Pawly y registra en Firestore el identificador del recurso y su propietario.
-
-**No introduzcas el API Secret de Cloudinary en iOS.** Los presets unsigned son visibles en la app y no hacen privadas las URLs: no subas material sensible. Los medios existentes en Cloudinary no se migran automáticamente.
+El cliente valida el nombre público de Cloudinary y sube medios mediante el Worker autenticado. Configura los secretos exclusivamente en Cloudflare y actualiza ambos clientes antes de retirar los presets unsigned históricos. [Pasos de despliegue y comprobación](IOS_FASE1_PUBLICACION.md).
 
 ## 7. Desplegar el backend Cloudflare Worker
 
@@ -239,8 +230,6 @@ La compilación gratuita programa recordatorios locales. APNs y los tokens remot
 - La app iOS compila para simulador, pero las credenciales reales, OAuth y Cloudinary se tienen que probar con tu configuración.
 - El Worker está versionado, no se considera operativo hasta desplegarlo y añadir sus secretos.
 - La búsqueda por número de teléfono utiliza el flujo PNV de Android; no está implementada como flujo equivalente en iOS. No actives verificación telefónica de producción ni servicios facturables para esta prueba.
-- La eliminación integral de una cuenta (Firebase Authentication + todas las subcolecciones y recursos Cloudinary) sigue pendiente en el backend. La app registra una solicitud, pero no completa el borrado.
-- Las subidas unsigned de Cloudinary no son privadas ni ofrecen cifrado de extremo a extremo.
 - Los recordatorios locales de iOS no se convierten automáticamente en recordatorios sincronizados con Android.
 
 **No publiques Pawly como terminada** hasta completar las pruebas en dispositivos reales, cerrar la eliminación integral de cuenta y revisar privacidad, moderación y configuración de producción.

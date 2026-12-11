@@ -2,10 +2,10 @@ import Foundation
 
 @main enum UploadContractTests {
     static func main() throws {
-        let contract = try PawlyUploadContract(cloud: " cloud ", preset: " images ", resource: "image", folder: "post-photos", owner: "owner")
-        let body = String(decoding: contract.request(data: Data([0]), filename: "a.jpg", mime: "image/jpeg").httpBody!, as: UTF8.self)
-        precondition(body.contains("name=\"folder\"\r\n\r\npawly/post-photos/owner"))
-        precondition(!body.contains("name=\"public_id\"") && body.contains("name=\"upload_preset\"\r\n\r\nimages\r\n"))
+        let contract = try PawlyUploadContract(cloud: " cloud ", resource: "image", folder: "post-photos", owner: "owner")
+        let request = try contract.request(backend: URL(string:"https://media.example")!, token:"test", data:Data([0]), mime:"image/jpeg")
+        precondition(request.url?.absoluteString == "https://media.example/v1/media/upload/post-photos")
+        precondition(request.value(forHTTPHeaderField:"Authorization") == "Bearer test" && request.httpBody == Data([0]))
         func response(_ owner: String, type: String = "image", url: String = "https://res.cloudinary.com/cloud/image/upload/v1/pawly/post-photos/owner/asset.jpg") -> Data {
             try! JSONSerialization.data(withJSONObject: ["public_id": "pawly/post-photos/\(owner)/asset", "resource_type": type, "secure_url": url])
         }
@@ -17,9 +17,9 @@ import Foundation
             precondition((try? contract.asset(from: data)) == nil)
         }
         for folder in ["diary-videos", "pet-videos"] {
-            let video = try PawlyUploadContract(cloud: "cloud", preset: "videos", resource: "video", folder: folder, owner: "owner")
+            let video = try PawlyUploadContract(cloud: "cloud", resource: "video", folder: folder, owner: "owner")
             precondition(video.folder == "pawly/" + folder + "/owner")
-            precondition((try? PawlyUploadContract(cloud: "cloud", preset: "images", resource: "image", folder: folder, owner: "owner")) == nil)
+            precondition((try? PawlyUploadContract(cloud: "cloud", resource: "image", folder: folder, owner: "owner")) == nil)
         }
         let movie = URL(string: "https://res.cloudinary.com/cloud/video/upload/v1/pawly/post-videos/a/clip.mp4")!
         precondition(PawlyVideoPoster.url(for: movie)?.path == "/cloud/video/upload/c_limit,w_640,q_auto/v1/pawly/post-videos/a/clip.jpg")
@@ -29,7 +29,7 @@ import Foundation
             precondition(format.ext == ext)
         }
         precondition((try? PawlyUploadContract.videoFormat(Data())) == nil)
-        precondition((try? PawlyUploadContract(cloud: "test", preset: "", resource: "image", folder: "post-photos", owner: "id")) == nil)
+        precondition((try? PawlyUploadContract(cloud: "", resource: "image", folder: "post-photos", owner: "id")) == nil)
         print("Cloudinary request, response ownership and video types passed")
     }
 }

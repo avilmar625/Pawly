@@ -1,3 +1,4 @@
+import { uploadMedia } from "./media-upload";
 import { deletionTick } from "./account-deletion";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
 import { isCurrentComment, parseActivityRequest, type ActivityRequest } from "./activity-validation";
@@ -374,13 +375,13 @@ export async function handlePhoneDiscoveryMatches(
   }
 }
 
-async function verifyFirebaseUser(token: string, env: Env): Promise<string> {
+async function verifyFirebaseUser(token: string, env: Env, requireVerifiedEmail = true): Promise<string> {
   const { payload } = await jwtVerify(token, firebaseKeys, {
     issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
     audience: env.FIREBASE_PROJECT_ID,
     algorithms: ["RS256"]
   });
-  if (typeof payload.sub !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.sub) || payload.email_verified !== true) {
+  if (typeof payload.sub !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(payload.sub) || (requireVerifiedEmail && payload.email_verified !== true)) {
     throw new Error("Token de usuario no válido.");
   }
   return payload.sub;
@@ -1108,6 +1109,11 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "pawly-api", status: "ok" });
+    }
+    if (request.method === "POST" && url.pathname.startsWith("/v1/media/upload/")) {
+      const token = parseBearerToken(request.headers.get("authorization"));
+      const uid = token ? await verifyFirebaseUser(token, env, false).catch(() => null) : null;
+      return uploadMedia(request, env, url.pathname.slice("/v1/media/upload/".length), uid);
     }
     if (request.method === "POST" && url.pathname === "/v1/cloudinary/assets/delete") {
       return handleCloudinaryAssetDelete(request, env);

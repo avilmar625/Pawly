@@ -6,7 +6,7 @@ enum PawlyMediaError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notConfigured: return "Falta configurar Cloudinary o el preset de subida."
+        case .notConfigured: return "Falta configurar el servicio multimedia de Pawly."
         case .invalidConfiguration: return "El nombre de Cloudinary no es válido."
         case .invalidFolder: return "La carpeta de subida no está permitida."
         case .invalidImage: return "No se ha podido leer la imagen seleccionada."
@@ -16,7 +16,7 @@ enum PawlyMediaError: LocalizedError {
         case .videoTooLarge: return "El vídeo supera el límite de 40 MB."
         case .invalidResponse: return "Cloudinary ha devuelto un recurso fuera de la carpeta esperada."
         case .indexFailed: return "El archivo ha llegado a Cloudinary, pero no se ha podido registrar su propietario."
-        case .uploadFailed(let code): return "Cloudinary ha rechazado la subida (HTTP \(code)). Comprueba el preset y el formato."
+        case .uploadFailed(let code): return "Cloudinary ha rechazado la subida (HTTP \(code)). Comprueba el formato e inténtalo de nuevo."
         }
     }
 }
@@ -25,14 +25,14 @@ struct PawlyUploadContract {
     let endpoint: URL
     private let cloudName: String
     let folder: String
-    let preset: String
+    let category: String
     let resource: String
 
-    init(cloud: String, preset: String, resource: String, folder: String, owner: String) throws {
+    init(cloud: String, resource: String, folder: String, owner: String) throws {
         let cloud = cloud.trimmingCharacters(in: .whitespacesAndNewlines)
         self.cloudName = cloud
-        self.preset = preset.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cloud.isEmpty, !self.preset.isEmpty, !self.preset.contains("$(") else { throw PawlyMediaError.notConfigured }
+        self.category = folder
+        guard !cloud.isEmpty, !cloud.contains("$(") else { throw PawlyMediaError.notConfigured }
         guard cloud.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
               let endpoint = URL(string: "https://api.cloudinary.com/v1_1/\(cloud)/\(resource)/upload") else {
             throw PawlyMediaError.invalidConfiguration
@@ -48,20 +48,15 @@ struct PawlyUploadContract {
         self.folder = "pawly/\(folder)/\(owner)"
     }
 
-    // Match Android's unsigned presets. Cloudinary allocates the public ID.
-    func request(data: Data, filename: String, mime: String) -> URLRequest {
-        let boundary = "pawly-\(UUID().uuidString)"
-        var body = Data()
-        for (key, value) in [("upload_preset", preset), ("folder", folder)] {
-            body.append(contentsOf: "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n\(value)\r\n".utf8)
-        }
-        body.append(contentsOf: "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8)
-        body.append(data)
-        body.append(contentsOf: "\r\n--\(boundary)--\r\n".utf8)
-        var request = URLRequest(url: endpoint)
+    func request(backend: URL, token: String, data: Data, mime: String) throws -> URLRequest {
+        guard backend.scheme == "https", backend.host != nil, backend.user == nil, backend.password == nil,
+              !token.isEmpty else { throw PawlyMediaError.invalidConfiguration }
+        let url = backend.appendingPathComponent("v1/media/upload").appendingPathComponent(category)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
+        request.setValue("Bearer "+token, forHTTPHeaderField: "Authorization")
+        request.setValue(mime, forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
         request.timeoutInterval = 360
         return request
     }

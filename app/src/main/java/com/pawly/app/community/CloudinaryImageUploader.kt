@@ -9,7 +9,8 @@ import com.pawly.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -29,7 +30,7 @@ internal data class CloudinaryUploadResult(
 )
 
 /**
- * Uploads user-selected images directly to Cloudinary using an unsigned preset.
+ * Uploads user-selected media through the authenticated Pawly Worker.
  * No Cloudinary API secret is ever stored in the Android application.
  */
 internal class CloudinaryImageUploader(private val context: Context) {
@@ -40,56 +41,16 @@ internal class CloudinaryImageUploader(private val context: Context) {
         .build()
 
     suspend fun upload(uri: Uri, folder: String, ownerUid: String): CloudinaryUploadResult = withContext(Dispatchers.IO) {
-        val servicePreferences = context.getSharedPreferences("pawly_services", Context.MODE_PRIVATE)
-        val cloudName = (servicePreferences.getString("cloudinary_cloud_name", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.CLOUDINARY_CLOUD_NAME).trim()
-        val uploadPreset = (servicePreferences.getString("cloudinary_image_preset", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.CLOUDINARY_IMAGE_UPLOAD_PRESET).trim()
-        require(cloudName.isNotBlank() && uploadPreset.isNotBlank()) {
-            "Cloudinary no está configurado. Ve a Más > Ajustes > Servicios multimedia y añade el Cloud name y el preset unsigned de imágenes."
-        }
-        require(cloudName.matches(Regex("[A-Za-z0-9_-]+"))) { "El Cloud name de Cloudinary no es válido." }
         require(folder in setOf("profile-photos", "dog-photos", "pet-photos", "post-photos", "message-photos", "diary-photos")) {
             "La carpeta de imágenes solicitada no está permitida."
         }
 
         val imageBytes = compressJpeg(uri)
         require(imageBytes.size <= 8 * 1024 * 1024) { "La fotografía supera el límite de 8 MB después de comprimirla." }
-        val requestBody = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("upload_preset", uploadPreset)
-            .addFormDataPart("folder", "pawly/$folder/$ownerUid")
-            .addFormDataPart("file", "pawly-image.jpg", imageBytes.toRequestBody("image/jpeg".toMediaType()))
-            .build()
-        val request = Request.Builder()
-            .url("https://api.cloudinary.com/v1_1/$cloudName/image/upload")
-            .post(requestBody)
-            .build()
-
-        client.newCall(request).execute().use { response ->
-            val responseText = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching {
-                    JSONObject(responseText).optJSONObject("error")?.optString("message")
-                }.getOrNull().orEmpty()
-                error(message.ifBlank { "Cloudinary rechazó la fotografía (HTTP ${response.code})." })
-            }
-            val payload = JSONObject(responseText)
-            val secureUrl = payload.optString("secure_url").takeIf { it.startsWith("https://") }
-                ?: error("Cloudinary no ha devuelto una URL segura para la imagen.")
-            val publicId = payload.optString("public_id").takeIf { it.isNotBlank() }
-                ?: error("Cloudinary no ha devuelto el identificador del recurso.")
-            CloudinaryUploadResult(secureUrl, publicId, "image")
-        }
+        send(imageBytes, "image/jpeg", folder, ownerUid, "image")
     }
 
-
     suspend fun uploadVideo(uri: Uri, folder: String, ownerUid: String): CloudinaryUploadResult = withContext(Dispatchers.IO) {
-        val servicePreferences = context.getSharedPreferences("pawly_services", Context.MODE_PRIVATE)
-        val cloudName = (servicePreferences.getString("cloudinary_cloud_name", null) ?: BuildConfig.CLOUDINARY_CLOUD_NAME).trim()
-        val uploadPreset = (servicePreferences.getString("cloudinary_video_preset", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.CLOUDINARY_VIDEO_UPLOAD_PRESET).trim()
-        require(cloudName.isNotBlank() && uploadPreset.isNotBlank()) {
-            "Cloudinary no está configurado. Ve a Más > Ajustes > Servicios multimedia y añade el Cloud name y el preset unsigned de vídeos."
-        }
-        require(cloudName.matches(Regex("[A-Za-z0-9_-]+"))) { "El Cloud name de Cloudinary no es válido." }
         require(folder in setOf("post-videos", "message-videos")) { "La carpeta de vídeos solicitada no está permitida." }
         // Some Android document providers return a null or generic MIME type.
         // Resolve the display name as a safe fallback instead of rejecting valid videos.
@@ -111,32 +72,25 @@ internal class CloudinaryImageUploader(private val context: Context) {
         }
         val bytes = resolver.openInputStream(uri)?.use { readBounded(it, 40 * 1024 * 1024) }
             ?: error("No se ha podido leer el vídeo seleccionado.")
-        val uploadExtension = when (mime) {
-            "video/quicktime" -> "mov"
-            "video/webm" -> "webm"
-            "video/3gpp" -> "3gp"
-            else -> "mp4"
-        }
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("upload_preset", uploadPreset)
-            .addFormDataPart("folder", "pawly/$folder/$ownerUid")
-            .addFormDataPart("file", "pawly-video.$uploadExtension", bytes.toRequestBody(mime!!.toMediaType()))
-            .build()
-        val request = Request.Builder()
-            .url("https://api.cloudinary.com/v1_1/$cloudName/video/upload")
-            .post(body).build()
-        client.newCall(request).execute().use { response ->
-            val responseText = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching { JSONObject(responseText).optJSONObject("error")?.optString("message") }.getOrNull().orEmpty()
-                error(message.ifBlank { "Cloudinary rechazó el vídeo (HTTP " + response.code + ")." })
-            }
-            val payload = JSONObject(responseText)
-            val secureUrl = payload.optString("secure_url").takeIf { it.startsWith("https://") }
-                ?: error("Cloudinary no ha devuelto una URL segura para el vídeo.")
-            val publicId = payload.optString("public_id").takeIf { it.isNotBlank() }
-                ?: error("Cloudinary no ha devuelto el identificador del recurso.")
-            CloudinaryUploadResult(secureUrl, publicId, "video")
+        send(bytes, mime, folder, ownerUid, "video")
+    }
+
+    private suspend fun send(bytes: ByteArray, mime: String, folder: String, ownerUid: String, kind: String): CloudinaryUploadResult {
+        val user = FirebaseAuth.getInstance().currentUser
+        require(user != null && user.uid == ownerUid) { "Inicia sesión para subir archivos." }
+        val token = requireNotNull(user.getIdToken(false).await().token)
+        val base = BuildConfig.PAWLY_BACKEND_URL.trim().trimEnd('/').ifBlank { "https://pawly-api.alexvilarrubla619.workers.dev" }
+        require(base.startsWith("https://")) { "El servicio multimedia necesita HTTPS." }
+        val request = Request.Builder().url("$base/v1/media/upload/$folder")
+            .header("Authorization", "Bearer $token").post(bytes.toRequestBody(mime.toMediaType())).build()
+        return client.newCall(request).execute().use { response ->
+            require(response.isSuccessful) { "El servicio multimedia ha respondido con HTTP ${response.code}." }
+            val asset = JSONObject(response.body?.string().orEmpty())
+            val id = asset.getString("public_id")
+            val url = asset.getString("secure_url")
+            require(asset.getString("resource_type") == kind && id.startsWith("pawly/$folder/$ownerUid/") &&
+                url.startsWith("https://res.cloudinary.com/")) { "Respuesta multimedia no válida." }
+            CloudinaryUploadResult(url, id, kind)
         }
     }
 

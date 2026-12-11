@@ -35,27 +35,29 @@ struct PawlyCloudinaryUploader {
         CGImageDestinationAddImage(output, thumbnail, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
         guard CGImageDestinationFinalize(output) else { throw PawlyMediaError.invalidImage }
         guard bytes.length <= 8 * 1024 * 1024 else { throw PawlyMediaError.imageTooLarge }
-        return try await upload(contract, data: bytes as Data, filename: "photo.jpg", mime: "image/jpeg", owner: ownerUID)
+        return try await upload(contract, data: bytes as Data, mime: "image/jpeg", owner: ownerUID)
     }
 
     func uploadVideo(_ data: Data, folder: String, ownerUID: String) async throws -> String {
         let contract = try configuration(resource: "video", folder: folder, owner: ownerUID)
         let format = try PawlyUploadContract.videoFormat(data)
-        return try await upload(contract, data: data, filename: "video.\(format.ext)", mime: format.mime, owner: ownerUID)
+        return try await upload(contract, data: data, mime: format.mime, owner: ownerUID)
     }
 
     private func configuration(resource: String, folder: String, owner: String) throws -> PawlyUploadContract {
         return try PawlyUploadContract(cloud: setting("CLOUDINARY_CLOUD_NAME"),
-                                       preset: setting("CLOUDINARY_\(resource.uppercased())_UPLOAD_PRESET"),
                                        resource: resource, folder: folder, owner: owner)
     }
 
-    private func upload(_ contract: PawlyUploadContract, data: Data, filename: String, mime: String, owner: String) async throws -> String {
+    private func upload(_ contract: PawlyUploadContract, data: Data, mime: String, owner: String) async throws -> String {
         guard Auth.auth().currentUser?.uid == owner else { throw PawlyStoreError.notSignedIn }
+        guard let backend = URL(string: setting("PAWLY_BACKEND_URL")) else { throw PawlyMediaError.notConfigured }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let key = "\(contract.endpoint)/\(contract.folder)/\(contract.preset)/\(digest)"
+        let key = "\(contract.endpoint)/\(contract.folder)/\(digest)"
         return try await PawlyUploadCache.shared.resolve(key: key) {
-            let request = contract.request(data: data, filename: filename, mime: mime)
+            guard let user = Auth.auth().currentUser, user.uid == owner else { throw PawlyStoreError.notSignedIn }
+            let token = try await user.getIDToken()
+            let request = try contract.request(backend: backend, token: token, data: data, mime: mime)
             let (responseData, response) = try await send(request)
             guard let http = response as? HTTPURLResponse else { throw PawlyMediaError.invalidResponse }
             guard (200..<300).contains(http.statusCode) else { throw PawlyMediaError.uploadFailed(http.statusCode) }

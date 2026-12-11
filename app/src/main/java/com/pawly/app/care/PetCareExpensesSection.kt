@@ -2,6 +2,11 @@ package com.pawly.app.care
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +66,9 @@ private data class PetCareExpense(
 
 @Composable
 internal fun PetCareExpensesSection(petName: String, storageScope: String?) {
+    val missingTitle = tr("Añade un concepto para guardar el registro.")
+    val savedLocally = tr("Registro guardado en este dispositivo.")
+    val removedExpense = tr("Gasto eliminado.")
     val context = LocalContext.current
     val preferences = remember(petName, storageScope) {
         val account = storageScope?.takeIf { it.isNotBlank() } ?: "local"
@@ -209,7 +216,7 @@ internal fun PetCareExpensesSection(petName: String, storageScope: String?) {
                             Button(
                                 onClick = {
                                     if (title.isBlank()) {
-                                        feedback = tr("Añade un concepto para guardar el registro.")
+                                        feedback = missingTitle
                                     } else {
                                         val entry = PetCareExpense(
                                             id = java.util.UUID.randomUUID().toString(),
@@ -225,7 +232,7 @@ internal fun PetCareExpensesSection(petName: String, storageScope: String?) {
                                         detail = ""
                                         amount = ""
                                         showEntryForm = false
-                                        feedback = tr("Registro guardado en este dispositivo.")
+                                        feedback = savedLocally
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -260,7 +267,7 @@ internal fun PetCareExpensesSection(petName: String, storageScope: String?) {
                     IconButton(onClick = {
                         entries = entries.filterNot { it.id == entry.id }
                         saveExpenses(preferences, entries)
-                        feedback = tr("Gasto eliminado.")
+                        feedback = removedExpense
                     }) {
                         Icon(Icons.Default.DeleteOutline, contentDescription = tr("Eliminar gasto"), tint = MaterialTheme.colorScheme.error)
                     }

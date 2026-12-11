@@ -5,8 +5,6 @@
 <key>FirebaseMessagingAutoInitEnabled</key><false/>
 <key>PAWLY_BACKEND_URL</key><string>$(PAWLY_BACKEND_URL)</string>
 <key>CLOUDINARY_CLOUD_NAME</key><string>$(CLOUDINARY_CLOUD_NAME)</string>
-<key>CLOUDINARY_IMAGE_UPLOAD_PRESET</key><string>$(CLOUDINARY_IMAGE_UPLOAD_PRESET)</string>
-<key>CLOUDINARY_VIDEO_UPLOAD_PRESET</key><string>$(CLOUDINARY_VIDEO_UPLOAD_PRESET)</string>
 <key>NSCameraUsageDescription</key><string>Pawly usa la cámara para fotografiar o grabar a tus mascotas.</string>
 <key>NSMicrophoneUsageDescription</key><string>Pawly usa el micrófono para grabar vídeos y mensajes de voz.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Pawly usa tus fotos seleccionadas para añadir recuerdos y compartirlos.</string>
