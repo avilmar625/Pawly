@@ -21,21 +21,25 @@ export async function uploadMedia(request: Request, config: MediaConfig, folder:
   const mime = request.headers.get("content-type") ?? "";
   const ext = formats[mime];
   if (!ext || !mime.startsWith(kind+"/")) return reply(415,"Unsupported media type");
-  const length = Number(request.headers.get("content-length"));
+  const declared = request.headers.get("content-length");
+  const length = declared === null ? undefined : Number(declared);
   const limit = (kind === "image" ? 8 : 40)*1024*1024;
-  if (!Number.isSafeInteger(length) || length < 12 || length > limit || !request.body) return reply(413,"Invalid media size");
+  if (!request.body || (length !== undefined && (!Number.isSafeInteger(length) || length < 12 || length > limit))) return reply(413,"Invalid media size");
   const {CLOUDINARY_CLOUD_NAME:cloud,CLOUDINARY_API_KEY:key,CLOUDINARY_API_SECRET:secret}=config;
   if (!cloud || !key || !secret) return reply(503,"Upload service not configured");
   const reader = request.body.getReader();
   const first:Uint8Array[] = [];
+  const maximum = length ?? limit;
   let received = 0;
+  let exceeded = false;
+  let complete = false;
   try {
     while (received < 12) {
       const item = await reader.read();
       if (item.done) return reply(400,"Incomplete file");
       first.push(item.value);
       received += item.value.byteLength;
-      if (received>length) return reply(413,"Invalid media size");
+      if (received>maximum) return reply(413,"Invalid media size");
     }
     const header = new Uint8Array(12);
     let offset=0;
@@ -61,23 +65,28 @@ export async function uploadMedia(request: Request, config: MediaConfig, folder:
       async pull(c){
         const {done,value}=await reader.read();
         if (done) {
-          if (received!==length) {c.error(Error("Truncated media"));return;}
-          c.enqueue(encoder.encode(`\r\n--${boundary}--\r\n`)); c.close();return;
+          if (length !== undefined && received!==length) {c.error(Error("Truncated media"));return;}
+          c.enqueue(encoder.encode(`\r\n--${boundary}--\r\n`)); complete=true; c.close();return;
         }
         received+=value.byteLength;
-        if (received>length) {c.error(Error("Media exceeds declared length")); await reader.cancel();return;}
+        if (received>maximum) {exceeded=true; c.error(Error("Media exceeds declared length")); await reader.cancel();return;}
         c.enqueue(value);
       },
       cancel(){return reader.cancel();}
     });
     const res=await send(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloud)}/${kind}/upload`,
       {method:"POST",redirect:"error",headers:{"content-type":"multipart/form-data; boundary="+boundary},body:stream});
+    if (exceeded) return reply(413,"Invalid media size");
     if (!res.ok) return reply(502,"Media provider rejected upload");
     const asset=await res.json() as {public_id?:string;secure_url?:string;resource_type?:string;bytes?:number};
-    if (asset.public_id!==publicId || asset.resource_type!==kind || asset.bytes!==length ||
-      !asset.secure_url?.startsWith("https://res.cloudinary.com/"+cloud+"/"+kind+"/upload/")) return reply(502,"Unexpected provider response");
+    const url = typeof asset.secure_url === "string" ? new URL(asset.secure_url) : undefined;
+    if (!complete || asset.public_id!==publicId || asset.resource_type!==kind || asset.bytes!==received ||
+      !url || url.origin!=="https://res.cloudinary.com" || url.username || url.password || url.search || url.hash ||
+      !url.pathname.startsWith("/"+cloud+"/"+kind+"/upload/") ||
+      !(url.pathname.endsWith("/"+publicId) || url.pathname.endsWith("/"+publicId+"."+ext))) return reply(502,"Unexpected provider response");
     return Response.json({public_id:publicId,secure_url:asset.secure_url,resource_type:kind});
   } catch {
+    if (exceeded) return reply(413,"Invalid media size");
     return reply(502,"Upload interrupted");
   } finally { await reader.cancel().catch(()=>{}); }
 }

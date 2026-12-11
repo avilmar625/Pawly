@@ -33,6 +33,12 @@ Durante la transición de producción conserva `monitor`. En Cloudflare Workers 
 
 Workers Free incluye 100.000 peticiones al día, 10 ms de CPU por petición y 50 subpeticiones externas por invocación. El flujo de contactos se mantiene por debajo de ese máximo: consulta privada, reserva de cuota, una consulta por hashes y hasta diez candidatos con comprobación de bloqueo. Las cuotas de Firestore y FCM son independientes.
 
+## Tamaño y reintentos de las subidas
+
+Pawly acepta hasta 8 MiB por imagen y 40 MiB (41 943 040 bytes) por vídeo. El Worker comprueba el tipo y la firma del archivo, cuenta los bytes y transmite el contenido por fragmentos. Si se declara `Content-Length`, exige que la cantidad recibida coincida. También admite transferencias sin tamaño declarado. El exceso de tamaño devuelve 413 y un tipo o cabecera de archivo incompatible devuelve 415. Un corte durante la transferencia o una respuesta no verificable de Cloudinary devuelve 502. El cliente solo debe publicar la URL tras recibir un recibo válido. Un reintento completo obtiene su propio identificador. Si la respuesta se pierde después de aceptar Cloudinary los bytes, puede quedar un archivo sin referencia bajo el prefijo del titular; el borrado de cuenta también recorre ese prefijo.
+
+En un dominio Cloudflare Free el máximo de entrada de la plataforma es 100 MB. Workers Free dispone de 128 MB de memoria por isolate y 10 ms de CPU por petición. Una carga de 40 MiB entra dentro del límite de entrada, pero sigue dependiendo del tiempo de CPU, la red y la cuota del proveedor. Al superar el límite de entrada Cloudflare puede devolver 413 antes de invocar el Worker. Ensaya un vídeo real de ese tamaño en staging y revisa errores de recursos y memoria del Worker. [Límites de Cloudflare](https://developers.cloudflare.com/workers/platform/limits/)
+
 ## Configuración y despliegue
 
 Usa el Worker de staging con su propio proyecto Firebase y sus credenciales de Cloudinary. El despliegue valida los ID de las aplicaciones registradas. El plan gratuito y los pasos de instalación, operación y restauración están en la [guía de configuración por entorno](../../docs/IOS_FASE2_OPERACIONES.md).
