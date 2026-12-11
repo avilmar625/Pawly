@@ -32,3 +32,8 @@ local.properties
 
 # Installed JavaScript dependencies
 node_modules/
+
+/ios/Config.staging.local.xcconfig
+/ios/Pawly/FirebaseDevelopment.plist
+/app/src/*/google-services.json
+/backend/cloudflare-worker/.dev.vars.*

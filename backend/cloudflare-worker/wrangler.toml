@@ -1,17 +1,85 @@
-name = "pawly-api"
+# Local defaults deliberately have no live Firebase project or scheduled jobs.
+name = "pawly-api-local"
 main = "src/index.ts"
 compatibility_date = "2026-11-13"
-workers_dev = true
-
-
-
-[vars]
-FIREBASE_PROJECT_ID = "pawly-83dca"
-FIREBASE_PROJECT_NUMBER = "87732467956"
-PAWLY_BACKEND_URL="https://pawly-api.alexvilarrubla619.workers.dev"
-
-[triggers]
-crons = ["* * * * *"]
+workers_dev = false
 
 [assets]
 directory = "./public"
+
+[vars]
+FIREBASE_PROJECT_ID = "demo-pawly"
+FIREBASE_PROJECT_NUMBER = "100000000000"
+APP_CHECK_APP_IDS = ""
+APP_CHECK_MODE = "monitor"
+
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "82500"
+simple = { limit = 12, period = 60 }
+
+[[ratelimits]]
+name = "SEARCH_LIMIT"
+namespace_id = "82501"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "82502"
+simple = { limit = 90, period = 60 }
+
+[env.staging]
+name = "pawly-api-staging"
+workers_dev = true
+
+[env.staging.triggers]
+crons = ["* * * * *"]
+
+[env.staging.vars]
+FIREBASE_PROJECT_ID = "REPLACE_STAGING_PROJECT"
+FIREBASE_PROJECT_NUMBER = "REPLACE_STAGING_NUMBER"
+APP_CHECK_APP_IDS = ""
+APP_CHECK_MODE = "enforce"
+
+[[env.staging.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "82510"
+simple = { limit = 12, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "SEARCH_LIMIT"
+namespace_id = "82511"
+simple = { limit = 60, period = 60 }
+
+[[env.staging.ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "82512"
+simple = { limit = 90, period = 60 }
+
+[env.production]
+name = "pawly-api"
+workers_dev = true
+
+[env.production.triggers]
+crons = ["* * * * *"]
+
+[env.production.vars]
+FIREBASE_PROJECT_ID = "pawly-83dca"
+FIREBASE_PROJECT_NUMBER = "87732467956"
+APP_CHECK_APP_IDS = ""
+APP_CHECK_MODE = "monitor"
+
+[[env.production.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "82520"
+simple = { limit = 12, period = 60 }
+
+[[env.production.ratelimits]]
+name = "SEARCH_LIMIT"
+namespace_id = "82521"
+simple = { limit = 60, period = 60 }
+
+[[env.production.ratelimits]]
+name = "PUSH_LIMIT"
+namespace_id = "82522"
+simple = { limit = 90, period = 60 }

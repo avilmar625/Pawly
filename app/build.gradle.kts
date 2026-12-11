@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
@@ -7,7 +8,8 @@ plugins {
 }
 
 // Only apply Google Services after the developer adds the local Firebase config.
-if (file("google-services.json").exists()) {
+val legacyFirebase = file("google-services.json")
+if (listOf(legacyFirebase, file("src/debug/google-services.json"), file("src/release/google-services.json")).any { it.exists() }) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -54,7 +56,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "CLOUDINARY_CLOUD_NAME", buildConfigString("CLOUDINARY_CLOUD_NAME"))
-        buildConfigField("String", "PAWLY_BACKEND_URL", buildConfigString("PAWLY_BACKEND_URL"))
+
     }
 
     buildFeatures {
@@ -75,12 +77,15 @@ android {
 
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".dev"
+            buildConfigField("String", "PAWLY_BACKEND_URL", "\"https://pawly-api-staging.alexvilarrubla619.workers.dev\"")
             // A short-lived Firebase PNV test token is read only from local.properties.
             // It is never embedded in release builds or committed to Git.
             buildConfigField("String", "FPNV_TEST_TOKEN", buildConfigString("FPNV_TEST_TOKEN"))
             buildConfigField("Boolean", "PHONE_VERIFICATION_PRODUCTION_ENABLED", "false")
         }
         getByName("release") {
+            buildConfigField("String", "PAWLY_BACKEND_URL", "\"https://pawly-api.alexvilarrubla619.workers.dev\"")
             buildConfigField("String", "FPNV_TEST_TOKEN", "\"\"")
             buildConfigField("Boolean", "PHONE_VERIFICATION_PRODUCTION_ENABLED", "false")
             // CI remains unsigned. Local builds become signed when all four
@@ -121,6 +126,9 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-appcheck")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
+    releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-pnv:17.0.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
@@ -141,4 +149,17 @@ dependencies {
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+}
+
+// Validate the same variant-specific input selected by the Google Services plugin.
+tasks.matching { it.name in setOf("processDebugGoogleServices", "processReleaseGoogleServices") }.configureEach {
+    doFirst {
+        val release = name == "processReleaseGoogleServices"
+        val variant = if (release) "release" else "debug"
+        val config = project.file("src/$variant/google-services.json").takeIf { it.isFile } ?: legacyFirebase
+        require(config.isFile) { "Missing Firebase configuration for $variant." }
+        val data = JsonSlurper().parse(config) as Map<*, *>
+        val id = (data["project_info"] as? Map<*, *>)?.get("project_id") as? String
+        require(!id.isNullOrBlank() && (id == "pawly-83dca") == release) { "Wrong Firebase project for $variant." }
+    }
 }

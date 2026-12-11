@@ -1,0 +1,2 @@
+#include? "Config.local.xcconfig"
+PAWLY_FIREBASE_PROJECT_ID = pawly-83dca

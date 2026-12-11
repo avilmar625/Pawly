@@ -57,7 +57,8 @@ struct PawlyCloudinaryUploader {
         return try await PawlyUploadCache.shared.resolve(key: key) {
             guard let user = Auth.auth().currentUser, user.uid == owner else { throw PawlyStoreError.notSignedIn }
             let token = try await user.getIDToken()
-            let request = try contract.request(backend: backend, token: token, data: data, mime: mime)
+            var request = try contract.request(backend: backend, token: token, data: data, mime: mime)
+            try await PawlyAppCheck.attach(to: &request)
             let (responseData, response) = try await send(request)
             guard let http = response as? HTTPURLResponse else { throw PawlyMediaError.invalidResponse }
             guard (200..<300).contains(http.statusCode) else { throw PawlyMediaError.uploadFailed(http.statusCode) }

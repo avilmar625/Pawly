@@ -38,6 +38,7 @@ enum PawlyPushDispatcher {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.timeoutInterval = 20
 
+            try await PawlyAppCheck.attach(to: &request)
             let (_, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                 throw PawlyPushError.requestRejected

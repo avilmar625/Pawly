@@ -33,6 +33,7 @@ enum PawlyBackendClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         request.timeoutInterval = 25
 
+        try await PawlyAppCheck.attach(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw PawlyBackendError.invalidResponse

@@ -16,6 +16,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
+import com.google.firebase.appcheck.FirebaseAppCheck
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -443,7 +444,7 @@ class FirebaseCommunityRepository private constructor(
         relatedId: String = "",
         sourceEventId: String = ""
     ) {
-        val baseUrl = BuildConfig.PAWLY_BACKEND_URL.trim().trimEnd('/').ifBlank { "https://pawly-api.alexvilarrubla619.workers.dev" }.ifBlank { "https://pawly-api.alexvilarrubla619.workers.dev" }
+        val baseUrl = BuildConfig.PAWLY_BACKEND_URL.trim().trimEnd('/')
         if (baseUrl.isBlank() || targetUid.isBlank()) return
         val idToken = auth.currentUser?.getIdToken(false)?.await()?.token ?: return
         val payload = JSONObject()
@@ -454,6 +455,7 @@ class FirebaseCommunityRepository private constructor(
         val request = Request.Builder()
             .url("$baseUrl/v1/activity-notifications")
             .header("Authorization", "Bearer $idToken")
+            .header("X-Firebase-AppCheck", FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token)
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
             .build()
         withContext(Dispatchers.IO) {
@@ -1117,6 +1119,7 @@ class FirebaseCommunityRepository private constructor(
         check(baseUrl.isNotBlank()) { "El servicio seguro de Pawly todavía no está configurado." }
         val token = auth.currentUser?.getIdToken(forceRefreshToken)?.await()?.token ?: error("Inicia sesión de nuevo.")
         val request = Request.Builder().url(baseUrl + path).header("Authorization", "Bearer $token")
+            .header("X-Firebase-AppCheck", FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token)
             .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
         return withContext(Dispatchers.IO) {
             backendHttpClient.newCall(request).execute().use { response ->

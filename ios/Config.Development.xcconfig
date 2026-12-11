@@ -1,0 +1,2 @@
+PAWLY_BACKEND_URL = https:/$()/pawly-api-staging.alexvilarrubla619.workers.dev
+#include? "Config.staging.local.xcconfig"

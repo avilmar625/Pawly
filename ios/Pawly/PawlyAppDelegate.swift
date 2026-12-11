@@ -31,10 +31,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         #if DEBUG && targetEnvironment(simulator)
         if PawlyApp.usesLocalEmulators { return true }
         #endif
-        if FirebaseApp.app() == nil,
-           Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil {
-            FirebaseApp.configure()
-        }
+        PawlyAppCheck.configureFirebase()
 
         UNUserNotificationCenter.current().delegate = self
         guard FirebaseApp.app() != nil else { return true }

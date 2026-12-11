@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
+import com.google.firebase.appcheck.FirebaseAppCheck
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -79,10 +80,11 @@ internal class CloudinaryImageUploader(private val context: Context) {
         val user = FirebaseAuth.getInstance().currentUser
         require(user != null && user.uid == ownerUid) { "Inicia sesión para subir archivos." }
         val token = requireNotNull(user.getIdToken(false).await().token)
-        val base = BuildConfig.PAWLY_BACKEND_URL.trim().trimEnd('/').ifBlank { "https://pawly-api.alexvilarrubla619.workers.dev" }
+        val base = BuildConfig.PAWLY_BACKEND_URL.trim().trimEnd('/')
         require(base.startsWith("https://")) { "El servicio multimedia necesita HTTPS." }
         val request = Request.Builder().url("$base/v1/media/upload/$folder")
-            .header("Authorization", "Bearer $token").post(bytes.toRequestBody(mime.toMediaType())).build()
+            .header("Authorization", "Bearer $token")
+            .header("X-Firebase-AppCheck", FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token).post(bytes.toRequestBody(mime.toMediaType())).build()
         return client.newCall(request).execute().use { response ->
             require(response.isSuccessful) { "El servicio multimedia ha respondido con HTTP ${response.code}." }
             val asset = JSONObject(response.body?.string().orEmpty())

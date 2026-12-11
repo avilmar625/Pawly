@@ -3,6 +3,7 @@ import SwiftUI
 import FirebaseCore
 #if DEBUG && targetEnvironment(simulator)
 import FirebaseAuth
+import FirebaseAppCheck
 import FirebaseFirestore
 #endif
 
@@ -21,6 +22,7 @@ struct PawlyApp: App {
             options.projectID = "demo-pawly"
             // Firebase Installations validates the shape before Auth selects its loopback endpoint.
             options.apiKey = "A" + String(repeating: "0", count: 38)
+            AppCheck.setAppCheckProviderFactory(PawlyDemoAppCheck())
             FirebaseApp.configure(options: options)
             Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
             if ProcessInfo.processInfo.arguments.contains("-PawlyResetTestSession") {
@@ -35,10 +37,7 @@ struct PawlyApp: App {
             database.settings = settings
         }
         #endif
-        if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil,
-           FirebaseApp.app() == nil {
-            FirebaseApp.configure()
-        }
+        PawlyAppCheck.configureFirebase()
         _session = StateObject(wrappedValue: PawlySession())
     }
 

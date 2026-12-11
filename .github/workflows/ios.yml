@@ -75,8 +75,8 @@ jobs:
       - name: Generate Xcode project
         working-directory: ios
         run: |
-          cp Config.example.xcconfig Config.local.xcconfig
-          sed -i '' 's/^GOOGLE_CLIENT_ID =$/GOOGLE_CLIENT_ID = fixture.apps.example.invalid/; s/^GOOGLE_REVERSED_CLIENT_ID =$/GOOGLE_REVERSED_CLIENT_ID = invalid.example.apps.fixture/; s/^CLOUDINARY_CLOUD_NAME =$/CLOUDINARY_CLOUD_NAME = fixture/' Config.local.xcconfig
+          cp Config.example.xcconfig Config.staging.local.xcconfig
+          sed -i '' 's/^GOOGLE_CLIENT_ID =$/GOOGLE_CLIENT_ID = fixture.apps.example.invalid/; s/^GOOGLE_REVERSED_CLIENT_ID =$/GOOGLE_REVERSED_CLIENT_ID = invalid.example.apps.fixture/; s/^CLOUDINARY_CLOUD_NAME =$/CLOUDINARY_CLOUD_NAME = fixture/' Config.staging.local.xcconfig
           xcodegen generate
 
       - name: Start test iPhone

@@ -164,3 +164,7 @@ El cliente iOS solicita un trabajo con identidad reciente. El cron del Worker in
 El ensayo del ciclo completo eliminó la identidad en Auth emulado y los documentos en Firestore emulado, incluso con un documento padre ausente. Conservó el post y el mensaje ajenos. El proveedor de medios fue simulado. La compilación Kotlin del cliente Android pasó tras corregir imports de Compose y evaluar los textos localizados en contexto de composición.
 
 La prueba iOS de índices multimedia todavía proporcionaba un destino sin esquema y esperaba un formulario unsigned. Se actualizó el transporte de prueba para comprobar HTTPS, autorización, ruta, tipo y bytes enviados al Worker, conservando las verificaciones contra Firestore de ambos índices y propietarios.
+
+## Fase 2 · Preparación de producción
+
+Configuraciones independientes de desarrollo y producción para los clientes y el Worker. Debug usa un ID de aplicación distinto para aislar las cachés. App Check protege las llamadas a Firebase y al Worker (App Attest en iOS Release y Play Integrity en Android Release). Se conservan el acceso con Apple y la revocación. Las cuotas del Worker usan el UID autenticado. Pasaron 63 pruebas del Worker, compilación Kotlin Debug/Release y empaquetado local de ambos entornos de Wrangler. Sin despliegues.

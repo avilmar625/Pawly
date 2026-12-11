@@ -1,3 +1,4 @@
+import { protectRequest, type RequestProtection } from "./request-protection";
 import { uploadMedia } from "./media-upload";
 import { deletionTick } from "./account-deletion";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
@@ -8,7 +9,7 @@ import { distanceKm, parseBearerToken } from "./privacy-utils";
 import { normalizeE164Phone, phoneDiscoveryReservationId, PHONE_CONTACT_BATCH_LIMIT, PHONE_DAILY_BATCH_LIMIT, PHONE_MATCH_RESULT_LIMIT } from "./phone-discovery-policy";
 import { canDeleteCloudinaryAsset, isCloudinarySecureUrl } from "./cloudinary-asset-policy";
 
-interface Env {
+interface Env extends RequestProtection {
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
@@ -37,7 +38,7 @@ const json = (body: unknown, status = 200): Response =>
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
       "access-control-allow-origin": "*",
-      "access-control-allow-headers": "authorization, content-type",
+      "access-control-allow-headers": "authorization, content-type, x-firebase-appcheck",
       "access-control-allow-methods": "POST, OPTIONS"
     }
   });
@@ -1110,6 +1111,8 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "pawly-api", status: "ok" });
     }
+    const denied = await protectRequest(request, env, token => verifyFirebaseUser(token, env, false));
+    if (denied) return denied;
     if (request.method === "POST" && url.pathname.startsWith("/v1/media/upload/")) {
       const token = parseBearerToken(request.headers.get("authorization"));
       const uid = token ? await verifyFirebaseUser(token, env, false).catch(() => null) : null;

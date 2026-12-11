@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "deploy": "wrangler deploy",
+    "deploy": "npm run deploy:staging",
+    "deploy:staging": "node check-environment.mjs staging && wrangler deploy --env staging",
+    "deploy:production": "node check-environment.mjs production && wrangler deploy --env production",
     "test": "vitest run"
   },
   "dependencies": {

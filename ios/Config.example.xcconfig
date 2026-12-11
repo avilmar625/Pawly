@@ -1,6 +1,8 @@
-// Copy to Config.local.xcconfig and insert values from your existing Firebase and Cloudinary configuration.
+// Release: Config.local.xcconfig. Debug: Config.staging.local.xcconfig with staging values.
 // The $() prevents xcconfig interpreting // as a comment. Do not commit Config.local.xcconfig.
 GOOGLE_CLIENT_ID =
 GOOGLE_REVERSED_CLIENT_ID =
 PAWLY_BACKEND_URL = https:/$()/your-worker.example.workers.dev
+// For Debug enter the staging Firebase project ID. Release pins its own ID.
+PAWLY_FIREBASE_PROJECT_ID =
 CLOUDINARY_CLOUD_NAME =
