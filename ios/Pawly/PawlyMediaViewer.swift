@@ -27,6 +27,7 @@ private struct PawlyMediaLink: ViewModifier {
         if let item, item.url.scheme == "https" || item.url.isFileURL {
             Button { showing = true } label: { content.contentShape(Rectangle()) }
                 .buttonStyle(.borderless).accessibilityLabel(item.isVideo ? "Reproducir vídeo" : "Abrir fotografía")
+                .accessibilityValue(items.count > 1 ? Text("\((items.firstIndex(of: item) ?? 0) + 1)/\(items.count)") : Text(verbatim: ""))
                 .fullScreenCover(isPresented: $showing) {
                     PawlyMediaViewer(items: items.contains(item) ? items : [item], initial: item)
                 }

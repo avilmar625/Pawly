@@ -790,3 +790,7 @@
 "ax.removeTime" = "Einnahmezeit entfernen";
 
 "ax.pet.sections" = "Wähle einen Bereich für dieses Tier.";
+
+"ax.seek" = "Passe die Position an, um vor- oder zurückzuspringen.";
+
+"ax.personActions" = "Profilaktionen";

@@ -790,3 +790,7 @@
 "ax.removeTime" = "Kendu hartzeko ordua";
 
 "ax.pet.sections" = "Aukeratu maskotaren atal bat.";
+
+"ax.seek" = "Doitu posizioa audioan aurrera edo atzera egiteko.";
+
+"ax.personActions" = "Profileko ekintzak";

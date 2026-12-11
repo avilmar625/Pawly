@@ -161,4 +161,20 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["pet.share"].label.isEmpty)
     }
 
+
+    @MainActor func testLargeTypeCommunity() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        app.tabBars.buttons.element(boundBy: 1).tap()
+        let inbox = app.buttons["community.inbox.large"]
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+        XCTAssertFalse(inbox.label.isEmpty)
+        capture("Comunidad", app)
+        inbox.tap()
+        let compose = app.buttons["chat.new"]
+        XCTAssertTrue(compose.waitForExistence(timeout: 8))
+        XCTAssertFalse(compose.label.isEmpty)
+        compose.tap()
+        XCTAssertTrue(app.navigationBars["Nuevo mensaje"].waitForExistence(timeout: 8))
+    }
+
 }

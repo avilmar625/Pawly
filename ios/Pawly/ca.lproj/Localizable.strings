@@ -790,3 +790,7 @@
 "ax.removeTime" = "Treu l’hora de la presa";
 
 "ax.pet.sections" = "Tria una secció de la mascota.";
+
+"ax.seek" = "Ajusta la posició per avançar o retrocedir en l’àudio.";
+
+"ax.personActions" = "Accions del perfil";

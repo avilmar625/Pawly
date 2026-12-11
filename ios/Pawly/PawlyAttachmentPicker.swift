@@ -200,26 +200,27 @@ struct PawlyPhotoSelection: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                ForEach(gallery, id: \.self) { item in
-                    thumbnail { try await item.loadTransferable(type: Data.self) } remove: {
+                ForEach(Array(gallery.enumerated()), id: \.element) { index, item in
+                    thumbnail(position: index + 1) { try await item.loadTransferable(type: Data.self) } remove: {
                         gallery.removeAll { $0 == item }
                     }.id(item)
                 }
                 ForEach(Array(camera.enumerated()), id: \.offset) { index, bytes in
-                    thumbnail { bytes } remove: { if camera.indices.contains(index) { camera.remove(at: index) } }
+                    thumbnail(position: gallery.count + index + 1) { bytes } remove: { if camera.indices.contains(index) { camera.remove(at: index) } }
                         .id(bytes)
                 }
             }
         }
     }
 
-    private func thumbnail(load: @escaping () async throws -> Data?, remove: @escaping () -> Void) -> some View {
+    private func thumbnail(position: Int, load: @escaping () async throws -> Data?, remove: @escaping () -> Void) -> some View {
         ZStack(alignment: .topTrailing) {
             PawlyPhotoThumbnail(load: load)
             Button(action: remove) {
                 Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.72))
                     .frame(width: 44, height: 44, alignment: .topTrailing)
             }.buttonStyle(.borderless).accessibilityLabel("Quitar foto")
+                .accessibilityValue(Text("\(position)/\(camera.count + gallery.count)"))
         }
     }
 }

@@ -790,3 +790,7 @@
 "ax.removeTime" = "Remove dose time";
 
 "ax.pet.sections" = "Choose a section for this pet.";
+
+"ax.seek" = "Adjust the position to move forward or backward in the audio.";
+
+"ax.personActions" = "Profile actions";

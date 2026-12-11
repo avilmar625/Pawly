@@ -1193,6 +1193,11 @@ struct DiaryView:View {
 }
 
 struct CommunityView:View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 20
+    private var heading: some View {
+        Text("La comunidad").font(.title2.bold()).foregroundStyle(PawlyColors.ink).accessibilityAddTraits(.isHeader)
+    }
     @StateObject private var store=PawlyCommunityStore()
     @EnvironmentObject private var pets:PawlyPetStore
     @EnvironmentObject private var pushRouter:PawlyPushRouter
@@ -1212,21 +1217,15 @@ struct CommunityView:View {
         NavigationStack {
             ScrollView {
                 VStack(spacing:13) {
+                    if typeSize.isAccessibilitySize { heading.frame(maxWidth: .infinity, alignment: .leading) }
                     HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("La comunidad")
-                                .font(.title2.bold())
-                                .foregroundStyle(PawlyColors.ink)
-
-                        }
-                        Spacer(minLength: 4)
-
+                        if !typeSize.isAccessibilitySize { heading; Spacer(minLength: 4) }
                         Button { notifications = true } label: {
                             ZStack(alignment: .topTrailing) {
                                 Image(systemName: "bell")
-                                    .font(.headline)
+                                    .font(.system(size: min(iconSize, 34), weight: .semibold))
                                     .foregroundStyle(PawlyColors.primary)
-                                    .frame(width: 40, height: 40)
+                                    .frame(width: typeSize.isAccessibilitySize ? 58 : 44, height: typeSize.isAccessibilitySize ? 58 : 44)
                                     .background(PawlyColors.mint, in: Circle())
                                 if store.unreadNotificationCount > 0 {
                                     Text(store.unreadNotificationCount > 99 ? "99+" : "\(store.unreadNotificationCount)")
@@ -1244,9 +1243,9 @@ struct CommunityView:View {
                         Button { inbox = true } label: {
                             ZStack(alignment: .topTrailing) {
                                 Image(systemName: "bubble.left.and.bubble.right")
-                                    .font(.headline)
+                                    .font(.system(size: min(iconSize, 34), weight: .semibold))
                                     .foregroundStyle(PawlyColors.primary)
-                                    .frame(width: 40, height: 40)
+                                    .frame(width: typeSize.isAccessibilitySize ? 58 : 44, height: typeSize.isAccessibilitySize ? 58 : 44)
                                     .background(PawlyColors.mint, in: Circle())
                                 if store.unreadMessageCount > 0 {
                                     Text(store.unreadMessageCount > 99 ? "99+" : "\(store.unreadMessageCount)")
@@ -1261,15 +1260,21 @@ struct CommunityView:View {
                         }
                         .accessibilityLabel("Mensajes, \(store.unreadMessageCount) sin leer")
 
+                        .accessibilityIdentifier(typeSize.isAccessibilitySize ? "community.inbox.large" : "community.inbox")
+
                         Button { people = true } label: {
-                            Label("Buscar personas", systemImage: "magnifyingglass").labelStyle(.iconOnly).frame(width: 44, height: 44)
+                            Label("Buscar personas", systemImage: "magnifyingglass").labelStyle(.iconOnly).font(.system(size: min(iconSize, 34))).frame(minWidth: 44, minHeight: 44)
                         }
                     }
-                    HStack {
+                    let actionLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+                    actionLayout {
                         Button { composerCategory = "STORY"; composer = true } label: {
-                            Label("Crear publicación", systemImage: "plus")
-                        }.buttonStyle(.borderedProminent)
-                        Spacer()
+                            if typeSize.isAccessibilitySize {
+                                Text("Crear publicación").font(.headline).frame(maxWidth: .infinity)
+                            } else { Label("Crear publicación", systemImage: "plus") }
+                        }.buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 14)).tint(PawlyColors.accentFill)
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        HStack {
                         Button { searching.toggle(); if !searching { filter.query = "" } } label: {
                             Label("Buscar publicaciones", systemImage: "text.magnifyingglass").labelStyle(.iconOnly)
                         }
@@ -1288,6 +1293,7 @@ struct CommunityView:View {
                             Button("Restablecer filtros") { filter = PawlyFeedFilter(); browsing = false }
 
                         } label: { Label("Filtrar", systemImage: filter == PawlyFeedFilter() ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill").labelStyle(.iconOnly) }
+                    }
                     }
                     if let status=store.statusMessage{Text(LocalizedStringKey(status)).font(.caption).foregroundStyle(.red)}
                     if searching {
@@ -1503,7 +1509,7 @@ struct PeopleSearchSheet:View {
                             Menu {
                                 Button(role:.destructive){blockCandidate=user} label:{Label("Bloquear",systemImage:"hand.raised")}
                                 Button{reportCandidate=user} label:{Label("Denunciar",systemImage:"flag")}
-                            } label:{Image(systemName:"ellipsis").padding(8)}
+                            } label:{Label("ax.personActions",systemImage:"ellipsis").labelStyle(.iconOnly).frame(minWidth:44,minHeight:44)}.accessibilityValue(Text(verbatim:user.displayName))
                         }
                     }.padding(.vertical,5)
                 }
@@ -1880,7 +1886,7 @@ struct MessagesView:View {
                     }
                     .buttonStyle(.plain)
                 }
-            }.navigationTitle("Mensajes").toolbar{ToolbarItem(placement:.topBarTrailing){Button{newChat=true} label:{Image(systemName:"square.and.pencil")}}}
+            }.navigationTitle("Mensajes").toolbar{ToolbarItem(placement:.topBarTrailing){Button{newChat=true} label:{Label("Nuevo mensaje",systemImage:"square.and.pencil").labelStyle(.iconOnly)}.accessibilityIdentifier("chat.new")}}
                 .onAppear {
                     store.listenChats()
                     openInitialConversationIfAvailable()
@@ -1932,6 +1938,7 @@ struct NewChatSheet:View {
     }
 }
 struct ChatView:View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var store:PawlyCommunityStore
     let chat:PawlyChat
@@ -1978,11 +1985,11 @@ struct ChatView:View {
                         }.padding(14)
                     }
                     .onChange(of: messages.last?.id) { newestID in
-                        if let newestID, nearBottom || forceBottom { proxy.scrollTo(newestID, anchor: .bottom); forceBottom = false }
+                        if let newestID, forceBottom || (nearBottom && !voiceOver) { proxy.scrollTo(newestID, anchor: .bottom); forceBottom = false }
                     }
                     .onChange(of:typing) { focused in if focused { followKeyboard=nearBottom } }
                     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                        if followKeyboard, let id = messages.last?.id { proxy.scrollTo(id, anchor: .bottom) }
+                        if followKeyboard, !voiceOver, let id = messages.last?.id { proxy.scrollTo(id, anchor: .bottom) }
                         followKeyboard=false
                     }
                 }
@@ -2502,9 +2509,10 @@ private struct PawlyAudioPlayback: View {
                 }), in: 0 ... max(0.01, player?.duration ?? 0))
                     .tint(Color(uiColor: .label))
                     .disabled(player == nil).accessibilityLabel("Posición de reproducción")
+                    .accessibilityHint("ax.seek")
                     .accessibilityValue(Text(verbatim: time(position) + " / " + time(player?.duration ?? 0)))
                 Text(verbatim: time(position) + " / " + time(player?.duration ?? 0)).font(.caption.monospacedDigit())
-            }.frame(maxWidth: 170)
+            }.frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 170)
         }
         .onAppear { player = try? AVAudioPlayer(contentsOf: url)
             failed = player == nil

@@ -790,3 +790,7 @@
 "ax.removeTime" = "Remover hora da toma";
 
 "ax.pet.sections" = "Escolhe uma secção do animal.";
+
+"ax.seek" = "Ajusta a posição para avançar ou recuar no áudio.";
+
+"ax.personActions" = "Ações do perfil";
