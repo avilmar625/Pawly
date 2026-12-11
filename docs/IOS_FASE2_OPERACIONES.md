@@ -36,6 +36,7 @@ Todos los comandos de puesta en marcha de esta guía apuntan a **staging**. Prod
    npx wrangler login
    npx wrangler whoami
    node check-environment.mjs staging
+   npx wrangler secret put SUPPORT_EMAIL --env staging
    npx wrangler secret put FIREBASE_CLIENT_EMAIL --env staging
    npx wrangler secret put FIREBASE_PRIVATE_KEY --env staging
    npx wrangler secret put PHONE_DISCOVERY_HMAC_SECRET --env staging
@@ -46,7 +47,7 @@ Todos los comandos de puesta en marcha de esta guía apuntan a **staging**. Prod
    curl -fsS https://pawly-api-staging.alexvilarrubla619.workers.dev/health
    ```
 
-   Confirma el nombre **pawly-api-staging** si Wrangler propone crear el Worker al introducir el primer secreto. El endpoint de salud es público. Con una cuenta de prueba comprueba también una subida y la lectura desde otra cuenta: eso verifica autenticación, App Check y los permisos reales de medios. El cron de staging procesa solicitudes de borrado confirmadas en su propio proyecto cada minuto.
+   Confirma el nombre **pawly-api-staging** si Wrangler propone crear el Worker al introducir el primer secreto. Abre también `/support`, `/privacy` y `/terms`. El valor de `SUPPORT_EMAIL` es el buzón público que se muestra en las tres rutas. Usa un buzón que leas y verifica el enlace de correo. Para cambiarlo, repite `wrangler secret put SUPPORT_EMAIL --env staging`. Al preparar otro entorno, configura allí su propio valor. El endpoint de salud es público. Con una cuenta de prueba comprueba también una subida y la lectura desde otra cuenta: eso verifica autenticación, App Check y los permisos reales de medios. El cron de staging procesa solicitudes de borrado confirmadas en su propio proyecto cada minuto.
 4. El Worker valida el token firmado de App Check y la identidad de Firebase. Los límites son 12 subidas, 60 búsquedas del Worker y 90 solicitudes de push por UID y minuto, aproximados por ubicación Cloudflare. Al superar el límite devuelve HTTP 429 con una espera de 60 segundos. Las búsquedas locales y las consultas directas de Firestore tienen otro recorrido. [Límites por usuario](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) · [Límites de Workers](https://developers.cloudflare.com/workers/platform/limits/)
 
 ## 3. Copia y restauración en staging
@@ -69,7 +70,7 @@ export PAWLY_RESTORE_PROJECT='id-real-del-proyecto-de-restauracion'
 python3 -B tools/operations/firestore_snapshot.py restore "$archive" --project "$PAWLY_RESTORE_PROJECT"
 ```
 
-La herramienta comprueba la huella SHA-256 antes de escribir, rehúsa restaurar sobre producción o el origen y verifica rutas, campos y total al finalizar. Permite reanudar una restauración idéntica e interrumpe la operación ante documentos distintos. Comprueba en la consola del destino una mascota, su historial y sus adjuntos de demostración. Las referencias de tipo Firestore al proyecto original se adaptan al destino. Los URL de medios y los UID conservan sus valores. Mantén los trabajos restaurados de `accountDeletionJobs` aislados de procesadores y revisa las supresiones de cuenta posteriores a la copia antes de cualquier recuperación con datos reales.
+La herramienta comprueba la huella SHA-256 antes de escribir, rehúsa restaurar sobre producción o el origen y verifica rutas, campos y total al finalizar. Permite reanudar una restauración idéntica e interrumpe la operación ante documentos distintos. El ensayo manual dispone de un presupuesto predeterminado de 20 000 solicitudes por ejecución. Si los recuentos de una copia grande requieren más, revisa la cuota disponible y ajusta `--max-requests` de forma explícita antes de reanudar. Comprueba en la consola del destino una mascota, su historial y sus adjuntos de demostración. Las referencias de tipo Firestore al proyecto original se adaptan al destino. Los URL de medios y los UID conservan sus valores. Mantén los trabajos restaurados de `accountDeletionJobs` aislados de procesadores y revisa las supresiones de cuenta posteriores a la copia antes de cualquier recuperación con datos reales.
 
 ## 4. Programar copias y alertas en tu Mac
 

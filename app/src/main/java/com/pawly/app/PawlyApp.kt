@@ -772,23 +772,12 @@ private fun PawlyMainApp(
                         context.startActivity(Intent.createChooser(invite, PawlyI18n.text("Invita a un amigo", language)))
                     },
                     onContact = {
-                        val contact = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:alexvilarrubla619@gmail.com")).apply {
-                            putExtra(Intent.EXTRA_SUBJECT, PawlyI18n.text("Consulta sobre Pawly", language))
-                            putExtra(Intent.EXTRA_TEXT, PawlyI18n.text("Hola, equipo de Pawly:\n\n", language))
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(contact, PawlyI18n.text("Contacta con nosotros", language))) }
-                            .onFailure {
-                                val fallback = Intent(Intent.ACTION_SEND).apply {
-                                    type = "message/rfc822"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Consulta sobre Pawly")
-                                    putExtra(Intent.EXTRA_TEXT, "Hola, equipo de Pawly:\n\n")
-                                }
-                                context.startActivity(Intent.createChooser(fallback, PawlyI18n.text("Contacta con nosotros", language)))
-                            }
+                        val url = Uri.parse(BuildConfig.PAWLY_BACKEND_URL + "/support")
+                        context.startActivity(Intent(Intent.ACTION_VIEW, url))
                     },
                     onLostPet = { selected = Tab.LOST },
                     onPrivacy = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/avilmar625/Pawly/blob/cambios53/docs/PRIVACY_POLICY_DRAFT.md")))
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PAWLY_BACKEND_URL + "/privacy")))
                     },
                     onTerms = {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/avilmar625/Pawly/blob/cambios53/docs/TERMS_OF_SERVICE_DRAFT.md")))

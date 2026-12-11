@@ -1,36 +1,21 @@
-# Eliminación de cuentas Pawly — estado y requisitos
+# Operar el borrado de una cuenta Pawly
 
-## Estado actual
+Una confirmación desde iOS crea `accountDeletionJobs/{uid}`. Las reglas exigen que la identidad coincida con el UID y que la autenticación sea reciente. Las solicitudes históricas en `accountDeletionRequests`, incluidas las creadas por el flujo de Android, siguen el circuito de revisión manual. Desde fuera de la aplicación, la persona puede solicitar la eliminación al buzón publicado en `/support`; soporte debe comprobar la titularidad antes de actuar.
 
-La pantalla de perfil todavía registra una solicitud `pending`; **no elimina automáticamente la cuenta**. No debe mostrarse como un borrado completado ni considerarse suficiente para publicar Pawly en Google Play.
+## Qué hace el cron
 
-La app ya registra para las nuevas subidas de imágenes/vídeos el `public_id` y el tipo de recurso Cloudinary en `cloudinaryAssets`, asociados al UID. Esto facilita identificar los medios nuevos, pero todavía no elimina recursos. Los medios subidos antes de esta migración no tienen necesariamente un registro de propiedad.
+El Worker consulta hasta tres trabajos vencidos por minuto. Inhabilita la identidad en Auth y espera 65 minutos para dar tiempo a que caduquen los tokens existentes. Después recorre los prefijos de medios del propietario, las consultas de documentos relacionados y el árbol privado. Conserva los mensajes ajenos y revisa subcolecciones incluso debajo de documentos padre ausentes. Finalmente elimina la identidad y el trabajo. En Cuenta y privacidad se pueden consultar los estados en cola, en proceso y en reintento mientras el usuario conserva acceso.
 
-## Qué falta para completar el borrado
+El recorrido y las escrituras avanzan en el mismo commit con una precondición sobre la versión del trabajo. Un fallo programa un reintento a los cinco minutos. No adelantes `nextAt`, borres el cursor ni elimines un trabajo en curso para forzar su terminación. Si un trabajo sigue reintentándose, revisa IAM, índices, credenciales de Cloudinary, salud del proveedor y límites del Worker. Los nombres de los secretos y los comandos por entorno están en la [guía de operación](IOS_FASE2_OPERACIONES.md).
 
-El endpoint de eliminación debe ejecutarse desde un backend de confianza (Cloudflare Worker), validar el ID token reciente y realizar, de forma idempotente y auditable:
+## Ensayo repetible
 
-1. Eliminar recursos Cloudinary de imagen y vídeo que pertenezcan al UID, usando la Admin API desde el servidor. Nunca exponer la API Secret de Cloudinary en Android.
-2. Eliminar datos propios y subcolecciones de Firestore: perfil, datos privados, mascotas, publicaciones y comentarios, diario/recuerdos sincronizados, eventos creados, propuestas de lugares, mensajes, conversaciones, seguidores/seguidos, bloqueos, notificaciones, tokens FCM, reservas de usuario y registros de avisos.
-3. Eliminar o anonimizar referencias del UID en documentos compartidos cuando corresponda, sin borrar contenido de terceros por error.
-4. Eliminar el usuario de Firebase Authentication solo cuando las fases anteriores se hayan completado o exista una política de reintentos segura.
-5. Guardar un estado mínimo de auditoría sin conservar datos personales innecesarios y permitir al cliente consultar el resultado.
-6. Proporcionar también una ruta web de solicitud/eliminación, accesible fuera de la app, para cumplir los requisitos de las tiendas.
+Desde la raíz, con Firebase CLI, Java y Node 22:
 
-## Credenciales necesarias en Cloudflare
+```sh
+firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'node --experimental-strip-types backend/cloudflare-worker/tests/account-deletion.integration.mts'
+```
 
-Cuando se implemente el endpoint, los secretos requeridos serán:
+Con dos trabajos y 1.024 documentos de historial adicionales, la implementación de partida seguía incompleta tras 201 llamadas a `deletionTick`. El nuevo cron terminó en el minuto simulado 132 (contando desde cero), con un máximo de 41 escrituras en un commit y 44 subpeticiones en una invocación, además del posible intercambio OAuth. El reloj se avanza en la prueba. El volumen, la profundidad de subcolecciones, otras solicitudes y los errores de red cambian el plazo en servicio.
 
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-- `FIREBASE_WEB_API_KEY` (para la API de eliminación de Firebase Authentication, si se utiliza el endpoint Identity Toolkit)
-- Los secretos de cuenta de servicio de Firebase ya descritos en `backend/cloudflare-worker/README.md`.
-
-Estos valores se configuran con Wrangler y no deben enviarse por chat ni guardarse en GitHub. La cuenta gratuita de Cloudflare Workers no sustituye las cuotas propias de Cloudinary/Firebase.
-
-## No desplegar como funcionalidad completada
-
-Hasta que exista el endpoint, las pruebas de integración y la verificación de la eliminación real de Auth, Firestore y Cloudinary, la UI debe seguir describiendo el proceso como una solicitud pendiente. No afirmar que la cuenta o sus fotografías se borran automáticamente.
-
-Los archivos de mensajes nuevos de iOS se guardan en conversations/{chat}/messages/{message}/privateParts. La eliminación administrativa debe recorrer también esos documentos, incluidos los fragmentos huérfanos de un envío interrumpido. Un borrado de un documento padre en Firestore deja sus subcolecciones intactas. El campo owner de cada fragmento identifica al remitente. Los adjuntos antiguos de Cloudinary conservan su tratamiento anterior.
+El ensayo usa Firebase Auth y Firestore de demostración y una respuesta simulada de Cloudinary. En staging, comprueba la eliminación real de un medio de prueba y la conservación de otro de una segunda cuenta. Comprueba también el consumo de CPU con el plan Workers Free antes de publicar.

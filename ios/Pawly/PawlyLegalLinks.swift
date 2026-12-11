@@ -10,9 +10,7 @@ struct PawlyLegalLinks: View {
         if let base {
             Link("legal.privacy", destination: base.appendingPathComponent("privacy"))
             Link("legal.terms", destination: base.appendingPathComponent("terms"))
-        }
-        if let contact = URL(string: "mailto:alexvilarrubla619@gmail.com") {
-            Link("legal.contact", destination: contact)
+            Link("legal.contact", destination: base.appendingPathComponent("support"))
         }
     }
 }

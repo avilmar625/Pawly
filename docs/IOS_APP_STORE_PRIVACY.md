@@ -9,7 +9,7 @@ En App Store Connect → Pawly → Privacidad de la app, usa las URL públicas d
 | Ubicación | Zona aproximada de avisos y coordenadas precisas que el usuario comparte. |
 | Contenido del usuario | Fotos/vídeos, voz, mensajes, publicaciones, comentarios, datos de mascotas, fichas de cuidados y contenido de soporte. |
 | Otros datos | Ajustes y registros sincronizados de la mascota, incluida la información de gastos que introduce su cuidador. |
-| Diagnóstico y uso de SDK | Firebase Auth, Firestore, Installations y Messaging declaran diagnóstico. Google Sign-In declara también otros datos de uso e identificadores para analítica. |
+| Diagnóstico y uso de SDK | Incluye Firebase App Check y el proveedor App Attest al revisar los datos de integridad del dispositivo y la finalidad de prevención de abuso. Firebase Auth, Firestore, Installations y Messaging declaran diagnóstico. Google Sign-In declara también otros datos de uso e identificadores para analítica. |
 
 Los datos de cuenta y el contenido sincronizado están vinculados al usuario y tienen finalidad de funcionalidad de la app. Para cada SDK selecciona las finalidades y el vínculo que figuren en su manifiesto efectivo. El borrador no declara seguimiento publicitario ni dominios de tracking. El contenido exclusivamente local no se declara como recogido por el mero hecho de almacenarse en el iPhone.
 

@@ -1,3 +1,4 @@
+import { legalPage } from "./legal-pages";
 import { protectRequest, type RequestProtection } from "./request-protection";
 import { uploadMedia } from "./media-upload";
 import { deletionTick } from "./account-deletion";
@@ -11,6 +12,8 @@ import { canDeleteCloudinaryAsset, isCloudinarySecureUrl } from "./cloudinary-as
 
 interface Env extends RequestProtection {
   FIREBASE_PROJECT_ID: string;
+  SUPPORT_EMAIL?: string;
+  ASSETS?: {fetch(request:Request):Promise<Response>};
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
   FIREBASE_PROJECT_NUMBER?: string;
@@ -1108,6 +1111,10 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "pawly-api", status: "ok" });
+    }
+    if (request.method === "GET" || request.method === "HEAD") {
+      const page = await legalPage(request, env);
+      if (page) return page;
     }
     const denied = await protectRequest(request, env, token => verifyFirebaseUser(token, env, false));
     if (denied) return denied;

@@ -27,6 +27,7 @@ npx wrangler secret list --env production
 3. Completa los secretos que falten con los siguientes comandos interactivos. Usa la misma cuenta Cloudinary cuyos medios identifica `CLOUDINARY_CLOUD_NAME` en iOS. Conserva los valores existentes cuando ya sean correctos.
 
 ```sh
+npx wrangler secret put SUPPORT_EMAIL --env production
 npx wrangler secret put FIREBASE_CLIENT_EMAIL --env production
 npx wrangler secret put FIREBASE_PRIVATE_KEY --env production
 npx wrangler secret put CLOUDINARY_CLOUD_NAME --env production
