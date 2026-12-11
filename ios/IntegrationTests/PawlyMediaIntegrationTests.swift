@@ -12,17 +12,27 @@ final class PawlyMediaIntegrationTests: XCTestCase {
         }
         let uid = try await Auth.auth().signInAnonymously().user.uid
         defer { try? Auth.auth().signOut() }
-        let uploader = PawlyCloudinaryUploader(setting: { _ in "fixture" }) { request in
+        let uploader = PawlyCloudinaryUploader(setting: { key in
+            key == "PAWLY_BACKEND_URL" ? "https://worker.example" : "fixture"
+        }) { request in
             let endpoint = try XCTUnwrap(request.url)
-            let kind = endpoint.pathComponents[3]
-            let image = kind == "image"
-            let path = "pawly/" + (image ? "post-photos/" : "message-videos/") + uid + "/fixture"
+            let folder = endpoint.lastPathComponent
+            XCTAssertEqual(endpoint.host, "worker.example")
+            XCTAssertEqual(endpoint.path, "/v1/media/upload/" + folder)
+            XCTAssertTrue(["post-photos", "message-videos"].contains(folder))
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertTrue(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true)
+            let image = folder == "post-photos"
+            let kind = image ? "image" : "video"
+            let path = "pawly/" + folder + "/" + uid + "/fixture"
             let url = "https://res.cloudinary.com/fixture/" + kind + "/upload/v1/" + path + (image ? ".jpg" : ".mp4")
             let body = try XCTUnwrap(request.httpBody)
-            let content = String(decoding: body, as: UTF8.self)
-            XCTAssertTrue(content.contains(image ? "image/jpeg" : "video/mp4"))
-            XCTAssertTrue(content.contains(String(path.dropLast("/fixture".count))))
-            XCTAssertFalse(content.contains("name=\"public_id\""))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), image ? "image/jpeg" : "video/mp4")
+            if image {
+                XCTAssertTrue(body.starts(with: [0xff, 0xd8, 0xff]))
+            } else {
+                XCTAssertEqual(body, Data("0000ftypisom".utf8))
+            }
             let response = try JSONSerialization.data(withJSONObject: ["public_id": path, "resource_type": kind, "secure_url": url])
             return (response, try XCTUnwrap(HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: nil)))
         }
