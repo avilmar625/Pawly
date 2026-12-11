@@ -8,7 +8,7 @@
     "deploy": "npm run deploy:staging",
     "deploy:staging": "node check-environment.mjs staging && wrangler deploy --env staging",
     "deploy:production": "node check-environment.mjs production && wrangler deploy --env production",
-    "test": "vitest run"
+    "test": "vitest run && python3 tests/app-check-routes.py"
   },
   "dependencies": {
     "jose": "^5.9.6"

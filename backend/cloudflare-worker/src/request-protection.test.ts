@@ -30,6 +30,20 @@ describe("Worker request protection",()=>{
    expect(user).not.toHaveBeenCalled();
    expect(await protectRequest(request("/v1/phone/verify",""),{...env,APP_CHECK_MODE:"monitor"},user)).toBeUndefined();
  });
+ it("reports an empty enforcement allowlist as a configuration failure",async()=>{
+   const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+   const attest=vi.fn(), user=vi.fn();
+   try {
+     for(const ids of [undefined,""," , "]) {
+       const result=await protectRequest(request("/v1/phone/verify"),{...env,APP_CHECK_APP_IDS:ids},user,attest);
+       expect(result?.status).toBe(503);
+       expect(await result?.text()).toContain("APP_CHECK_APP_IDS");
+     }
+     expect(log).toHaveBeenCalledWith(JSON.stringify({event:"app_check_config",field:"APP_CHECK_APP_IDS",mode:"enforce"}));
+     expect(attest).not.toHaveBeenCalled();
+     expect(user).not.toHaveBeenCalled();
+   } finally { log.mockRestore(); }
+ });
  it("charges each protected route to the authenticated UID and shares limits within a category",async()=>{
    const accept=async()=>{};
    for(const [binding,paths] of Object.entries({UPLOAD_LIMIT:["/v1/media/upload/post-photos","/v1/media/upload/pet-videos"],

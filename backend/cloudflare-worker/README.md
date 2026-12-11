@@ -9,6 +9,12 @@ Backend de confianza de Pawly para notificaciones FCM, avisos de mascotas perdid
 - La app solo utilizará este backend cuando `PAWLY_BACKEND_URL` apunte a la URL real del Worker.
 - No se han añadido credenciales privadas a GitHub ni a la app.
 
+## Transición de App Check
+
+Rellena `APP_CHECK_APP_IDS` con los ID de las aplicaciones del entorno antes de desplegar. En `enforce` una lista vacía genera un evento `app_check_config` y una respuesta HTTP 503. Una solicitud sin acreditación válida con el entorno configurado recibe 401. El comando `npm test` comprueba las once rutas POST y sus transportes nativos. iOS usa diez rutas (la verificación PNV es de Android) y Android usa diez (la consulta de relaciones del Worker es de iOS).
+
+Durante la transición de producción conserva `monitor`. En Cloudflare Workers Logs revisa los eventos `app_check` y compara los resultados `verified`, `missing` e `invalid`. En Firebase → App Check → Firestore consulta el porcentaje de solicitudes verificadas. Antes de pasar a `enforce`, comprueba una subida y una operación JSON de cada cliente Release en dispositivo, y observa al menos siete días de tráfico representativo con un mínimo del 99 % verificado en ambos servicios. Si las versiones aún admitidas siguen generando fallos legítimos, conserva el modo de observación hasta corregirlos. Con poco tráfico, usa pruebas controladas de ambos clientes y espera datos representativos antes de bloquear versiones anteriores. El cambio del Worker y el de Firestore se aplican por separado. Ante una regresión, vuelve a `monitor` y desactiva la obligatoriedad de Firestore mientras investigas.
+
 ## Funciones del Worker
 
 - Verifica Firebase ID tokens y exige correo verificado.

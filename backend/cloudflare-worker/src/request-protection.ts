@@ -36,10 +36,17 @@ export async function protectRequest(request: Request, env: RequestProtection, u
   const path = new URL(request.url).pathname;
   if (request.method !== "POST" || !path.startsWith("/v1/")) return;
   if (env.APP_CHECK_MODE !== "monitor" && env.APP_CHECK_MODE !== "enforce") return error(503,"App Check configuration missing");
+  if (env.APP_CHECK_MODE === "enforce" && !env.APP_CHECK_APP_IDS?.split(",").some(id => id.trim())) {
+    console.error(JSON.stringify({event:"app_check_config",field:"APP_CHECK_APP_IDS",mode:"enforce"}));
+    return error(503,"App Check configuration missing: APP_CHECK_APP_IDS");
+  }
   const proof = request.headers.get("X-Firebase-AppCheck");
   let valid = false;
   if (proof) {
     try { await attest(proof, env); valid = true; } catch { /* No request identifiers in metrics. */ }
+  }
+  if (valid && env.APP_CHECK_MODE === "monitor") {
+    console.info(JSON.stringify({event:"app_check",mode:"monitor",result:"verified"}));
   }
   if (!valid) {
     console.warn(JSON.stringify({event:"app_check",mode:env.APP_CHECK_MODE,result:proof ? "invalid" : "missing"}));
