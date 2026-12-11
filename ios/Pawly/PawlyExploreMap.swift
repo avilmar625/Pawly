@@ -44,6 +44,8 @@ private struct ExplorePin: Identifiable {
 }
 
 struct PawlyExploreMap: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.dynamicTypeSize) private var typeSize
     let saved: [PawlySavedPlace]
     let nearby: [PawlyPlaceResult]
     @StateObject private var gps = PawlyLocationProvider()
@@ -72,9 +74,9 @@ struct PawlyExploreMap: View {
                             selected = nil
                         } label: {
                             Label(LocalizedStringKey(layer.rawValue), systemImage: enabled.contains(layer) ? "checkmark.circle.fill" : "circle")
-                        }
+                        }.accessibilityAddTraits(enabled.contains(layer) ? .isSelected : [])
                     }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }.accessibilityIdentifier("map.layers")
                 Spacer()
                 if loading { ProgressView() }
                 Button { gps.request() } label: { Image(systemName: "location.fill") }.accessibilityLabel("Usar mi ubicación")
@@ -88,10 +90,7 @@ struct PawlyExploreMap: View {
                         if selected?.id==pin.id {
                             HStack(spacing:6) {
                                 Button {
-                                    if pin.event != nil || pin.place != nil { details=pin }
-                                    else {
-                                        let item=MKMapItem(placemark:MKPlacemark(coordinate:pin.coordinate));item.name=pin.name;item.openInMaps()
-                                    }
+                                    open(pin)
                                 } label: {
                                     HStack {
                                         if let photo=pin.event?.photoURL,!photo.isEmpty,let url=URL(string:photo) {
@@ -113,7 +112,18 @@ struct PawlyExploreMap: View {
                         } label:{
                             Image(systemName:pin.layer.symbol).foregroundStyle(.white).padding(8)
                                 .background(pin.layer.color,in:Circle()).overlay(Circle().stroke(.white,lineWidth:selected?.id==pin.id ? 3 : 0))
-                        }.accessibilityLabel(pin.name)
+                        }.accessibilityLabel(pin.name).accessibilityValue(Text(LocalizedStringKey(pin.layer.rawValue)))
+                         .accessibilityAddTraits(selected?.id == pin.id ? .isSelected : [])
+                    }
+                }
+            }
+            if (voiceOver || typeSize.isAccessibilitySize) && !visible.isEmpty {
+                List(visible) { pin in
+                    Button { open(pin) } label: {
+                        VStack(alignment: .leading) {
+                            Text(verbatim: pin.name)
+                            Text(LocalizedStringKey(pin.layer.rawValue)).font(.caption)
+                        }
                     }
                 }
             }
@@ -156,6 +166,15 @@ struct PawlyExploreMap: View {
                 remote.removeAll { $0.layer == layer }
                 remote.append(contentsOf: pins)
             } catch { if !Task.isCancelled { failed.append(layer) } }
+        }
+    }
+
+    private func open(_ pin: ExplorePin) {
+        if pin.event != nil || pin.place != nil { details = pin }
+        else {
+            let item = MKMapItem(placemark: MKPlacemark(coordinate: pin.coordinate))
+            item.name = pin.name
+            item.openInMaps()
         }
     }
 

@@ -294,6 +294,8 @@ struct PawlyAboutView:View{
 }
 
 struct PawlyExploreView:View{
+ @Environment(\.dynamicTypeSize) private var typeSize
+ private let pages = ["Ideas","Cerca","Guardados","Colecciones"]
  @State private var page=0
  @State private var savedIdeas:Set<String>=[]
  @StateObject private var collections=PawlyExploreCollectionsStore()
@@ -319,14 +321,30 @@ struct PawlyExploreView:View{
   NavigationStack{
    VStack(spacing:0){
     HStack(spacing:4) {
-     ForEach(Array(["Ideas","Cerca","Guardados","Colecciones"].enumerated()),id:\.offset){index,title in
-      Button { page=index } label:{
-       Text(LocalizedStringKey(title)).font(.caption.weight(page==index ? .semibold:.regular))
-        .lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity).padding(.vertical,6)
-        .foregroundStyle(page==index ? PawlyColors.primary:PawlyColors.ink)
-        .background(page==index ? PawlyColors.mint:Color.clear,in:RoundedRectangle(cornerRadius:12))
-      }.buttonStyle(.plain)
+     if typeSize.isAccessibilitySize {
+      Menu {
+       ForEach(pages.indices,id:\.self) { index in
+        Button { page=index } label:{
+         if page==index { Label(LocalizedStringKey(pages[index]),systemImage:"checkmark") }
+         else { Text(LocalizedStringKey(pages[index])) }
+        }.accessibilityIdentifier("explore.section."+String(index))
+       }
+      } label:{ Label(LocalizedStringKey(pages[page]),systemImage:"list.bullet").fixedSize(horizontal:false,vertical:true) }
+       .accessibilityIdentifier("explore.sections.large")
+      Spacer()
+     } else {
+      ForEach(pages.indices,id:\.self){index in
+       Button { page=index } label:{
+        Text(LocalizedStringKey(pages[index])).font(.caption.weight(page==index ? .semibold:.regular))
+         .frame(maxWidth:.infinity,minHeight:44)
+         .foregroundStyle(page==index ? PawlyColors.primary:PawlyColors.ink)
+         .background(page==index ? PawlyColors.mint:Color.clear,in:RoundedRectangle(cornerRadius:12))
+       }.buttonStyle(.plain).accessibilityAddTraits(page==index ? .isSelected : [])
+      }
      }
+     NavigationLink { PawlyExploreMap(saved: savedStore.places, nearby: results, region: region) } label: {
+      Label("Mapa de Pawly",systemImage:"map").labelStyle(.iconOnly).frame(minWidth:44,minHeight:44)
+     }.accessibilityIdentifier("explore.map")
     }.padding(.horizontal,4).background(PawlyColors.surface)
     switch page {
     case 0:
@@ -336,10 +354,10 @@ struct PawlyExploreView:View{
     case 3:
      PawlyExploreCollectionsView(store:collections)
     default:
-    VStack(spacing:0) {
+    List {
     VStack(alignment:.leading,spacing:9){
      Picker("Categoría",selection:$category){ForEach(categories,id:\.self){Text(LocalizedStringKey($0))}}.pickerStyle(.menu)
-     TextField("Ciudad o zona (ej. Málaga)",text:$area).textFieldStyle(.roundedBorder).onChange(of:area){_ in nearMe=false}
+     TextField("Ciudad o zona (ej. Málaga)",text:$area).accessibilityIdentifier("explore.area").textFieldStyle(.roundedBorder).onChange(of:area){_ in nearMe=false}
      Button{nearMe=true;locationProvider.request()}label:{Label("Usar mi ubicación actual",systemImage:"location.fill").font(.caption.weight(.semibold))}
      TextField("Búsqueda concreta (opcional)",text:$query).textFieldStyle(.roundedBorder)
      Button{Task{await search()}}label:{HStack{Spacer();if isSearching{ProgressView().tint(.white)};Label("Buscar lugares",systemImage:"magnifyingglass");Spacer()}}.buttonStyle(.borderedProminent).tint(PawlyColors.accentFill).disabled(isSearching)
@@ -348,7 +366,6 @@ struct PawlyExploreView:View{
     if let error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red).padding(.horizontal)}
     if let message=savedStore.message { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary) }
     if let locationMessage=locationProvider.message{Text(LocalizedStringKey(locationMessage)).font(.caption).foregroundStyle(.secondary).padding(.horizontal)}
-    List {
      if category=="Rutas y senderos" {
       Section("Waymarked Trails · OpenStreetMap") {
        if trailLoading { ProgressView() }
@@ -363,20 +380,15 @@ struct PawlyExploreView:View{
      }
      Section("Resultados de Apple Maps") { ForEach(results){p in VStack(alignment:.leading,spacing:6){
      HStack{VStack(alignment:.leading,spacing:3){Text(p.name).font(.headline);Text(p.subtitle).font(.caption).foregroundStyle(.secondary)}
-      Spacer();Button{savedStore.toggle(PawlySavedPlace(id:p.id,name:p.name,subtitle:p.subtitle,latitude:p.coordinate.latitude,longitude:p.coordinate.longitude,phone:p.phone))}label:{Image(systemName:savedStore.places.contains(where:{$0.id==p.id}) ? "bookmark.fill":"bookmark").foregroundStyle(PawlyColors.primary)}.buttonStyle(.plain).disabled(savedStore.busy)}
+      Spacer();Button{savedStore.toggle(PawlySavedPlace(id:p.id,name:p.name,subtitle:p.subtitle,latitude:p.coordinate.latitude,longitude:p.coordinate.longitude,phone:p.phone))}label:{Image(systemName:savedStore.places.contains(where:{$0.id==p.id}) ? "bookmark.fill":"bookmark").foregroundStyle(PawlyColors.primary)}.buttonStyle(.plain).accessibilityLabel(savedStore.places.contains(where:{$0.id==p.id}) ? Text("Quitar de guardados") : Text("Guardar")).accessibilityValue(Text(verbatim:p.name)).disabled(savedStore.busy)}
      HStack{if let phone=p.phone,!phone.isEmpty,let tel=URL(string:"tel:\(phone.filter{$0.isNumber || $0=="+"})"){Link("Llamar",destination:tel)}
       Spacer();Button("Cómo llegar"){p.mapItem.openInMaps(launchOptions:[MKLaunchOptionsDirectionsModeKey:MKLaunchOptionsDirectionsModeDriving])}
      }.font(.caption.weight(.semibold))
-    }.padding(.vertical,4)} } }
+    }.padding(.vertical,4)} }
     if results.isEmpty && trails.isEmpty && !trailLoading && !isSearching{VStack(spacing:8){Image(systemName:"map").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Explora cerca de ti").font(.headline);Text("Elige una categoría y una zona para encontrar servicios y lugares pet-friendly.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)}.padding(25).frame(maxWidth:.infinity)}
     }
     }
    }.background(PawlyColors.canvas).navigationTitle("Explorar").toolbar(.hidden,for:.navigationBar)
-    .toolbar {
-     ToolbarItem(placement: .navigationBarTrailing) {
-      NavigationLink { PawlyExploreMap(saved: savedStore.places, nearby: results, region: region) } label: { Label("Mapa de Pawly", systemImage: "map") }
-     }
-    }
     .task {
      savedIdeas=Set(UserDefaults.standard.stringArray(forKey:ideaKey) ?? [])
      await savedStore.load();await collections.load()

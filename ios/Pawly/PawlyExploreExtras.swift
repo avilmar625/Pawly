@@ -81,6 +81,7 @@ struct PawlyExploreCollection:Identifiable {
 }
 
 struct PawlyExploreIdeasView:View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var saved:Set<String>
     @ObservedObject var collections:PawlyExploreCollectionsStore
     var onSearch:(String)->Void
@@ -103,33 +104,38 @@ struct PawlyExploreIdeasView:View {
                         Text("Lugares que otros miembros comparten").font(.subheadline).foregroundStyle(PawlyColors.ink)
                     }
                 }.padding(14).background(PawlyColors.surface,in:RoundedRectangle(cornerRadius:18))
-                HStack {
-                    Image(systemName:"magnifyingglass").foregroundStyle(PawlyColors.muted)
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+                layout {
+                    Image(systemName:"magnifyingglass").accessibilityHidden(true).foregroundStyle(PawlyColors.muted)
                     TextField("Buscar planes o lugares",text:$query)
                     Picker("Categoría",selection:$category){ForEach(["Todo","Naturaleza","Playas","Comer","Alojarse"],id:\.self){Text(LocalizedStringKey($0)).tag($0)}}.pickerStyle(.menu).labelsHidden()
                 }.padding(10).background(PawlyColors.surface,in:RoundedRectangle(cornerRadius:15))
                 Text("Ideas para vuestra próxima salida").font(.headline).foregroundStyle(PawlyColors.ink)
                 ForEach(visible){idea in
                     VStack(alignment:.leading,spacing:0) {
-                        ZStack(alignment:.bottomLeading) {
+                        Button { onSearch(idea.searchCategory) } label: {
+                         ZStack(alignment:.bottomLeading) {
                             AsyncImage(url:URL(string:idea.image)){image in image.resizable().scaledToFill()}placeholder:{
                                 PawlyColors.mint.overlay{Image(systemName:"leaf").font(.largeTitle).foregroundStyle(PawlyColors.primary)}
                             }.frame(height:175).clipped()
-                            LinearGradient(colors:[.clear,.black.opacity(0.82)],startPoint:.top,endPoint:.bottom)
+                            LinearGradient(colors:[.black.opacity(0.58),.black.opacity(0.85)],startPoint:.top,endPoint:.bottom)
                             VStack(alignment:.leading,spacing:4) {
                                 Text(LocalizedStringKey(idea.category)).font(.caption.weight(.semibold))
                                 Text(LocalizedStringKey(idea.name)).font(.title3.bold())
                                 Text(LocalizedStringKey(idea.subtitle)).font(.caption)
                             }.foregroundStyle(.white).padding(14)
-                        }.frame(height:175).contentShape(Rectangle()).onTapGesture { onSearch(idea.searchCategory) }
+                        }.frame(minHeight:175).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                         .accessibilityLabel(Text(LocalizedStringKey(idea.name)))
+                         .accessibilityHint("Buscar cerca")
                         .overlay(alignment:.topTrailing){
                             Button {
                                 if saved.contains(idea.id){saved.remove(idea.id)}else{saved.insert(idea.id)}
                             }label:{Image(systemName:saved.contains(idea.id) ? "bookmark.fill":"bookmark").padding(12).background(PawlyColors.surface,in:Circle()).foregroundStyle(PawlyColors.primary)}
-                                .buttonStyle(.plain).accessibilityLabel(saved.contains(idea.id) ? "Quitar de guardados":"Guardar idea").padding(10)
+                                .buttonStyle(.plain).accessibilityLabel(saved.contains(idea.id) ? "Quitar de guardados":"Guardar idea").accessibilityValue(Text(LocalizedStringKey(idea.name))).padding(10)
                         }
                         Text(LocalizedStringKey(idea.detail)).font(.caption).foregroundStyle(PawlyColors.muted).padding(12)
-                        HStack {
+                        layout {
                             Button {onSearch(idea.searchCategory)}label:{Label("Buscar cerca",systemImage:"location")}
                                 .buttonStyle(.borderedProminent)
                             Spacer()
@@ -162,7 +168,7 @@ struct PawlyExploreSavedView:View {
                     HStack {
                         Button {onSearch(idea.searchCategory)} label:{VStack(alignment:.leading){Text(LocalizedStringKey(idea.name));Text(LocalizedStringKey(idea.subtitle)).font(.caption).foregroundStyle(.secondary)}}.buttonStyle(.borderless)
                         Spacer()
-                        Button{savedIdeas.remove(idea.id)}label:{Image(systemName:"bookmark.slash")}.buttonStyle(.borderless)
+                        Button{savedIdeas.remove(idea.id)}label:{Label("Quitar de guardados",systemImage:"bookmark.slash").labelStyle(.iconOnly)}.buttonStyle(.borderless).accessibilityValue(Text(LocalizedStringKey(idea.name)))
                     }
                 }
             }
@@ -199,7 +205,7 @@ struct PawlyExploreCollectionsView:View {
                     DisclosureGroup {
                         if collection.entries.isEmpty {Text("Tu colección está lista. Añade ideas desde Explorar.").font(.caption).foregroundStyle(.secondary)}
                         ForEach(collection.entries,id:\.self){entry in
-                            HStack{Text(entry);Spacer();Button(role:.destructive){Task{await store.change(entry,in:collection,add:false)}}label:{Image(systemName:"minus.circle")}.buttonStyle(.borderless)}
+                            HStack{Text(entry);Spacer();Button(role:.destructive){Task{await store.change(entry,in:collection,add:false)}}label:{Label("Quitar",systemImage:"minus.circle").labelStyle(.iconOnly)}.buttonStyle(.borderless).accessibilityValue(Text(verbatim:entry))}
                         }
                     }label:{VStack(alignment:.leading){Text(collection.name).font(.headline);Text(collection.description).font(.caption).foregroundStyle(.secondary);Text("\(collection.entries.count) elementos").font(.caption)}}
                 }

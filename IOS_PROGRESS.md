@@ -190,3 +190,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Mi perro.** Selector con nombre y valor separados, navegación por menú en AX y acciones de Salud y dosis contextualizadas. La prueba cambia la mascota con texto grande y abre Salud.
 
 **Comunidad.** La cabecera y el compositor conservan sus acciones en AX5. El lector anuncia el nuevo mensaje, las acciones del perfil, la posición de cada adjunto y la función del control de voz. El chat evita mover la lectura de VoiceOver cuando llegan mensajes. Prueba UI y captura de Comunidad.
+
+**Explorar.** La selección de sección, los favoritos, las colecciones y los marcadores tienen nombres y estados accesibles. Cerca desplaza el formulario y los resultados en conjunto. El mapa ofrece los mismos puntos mediante una lista para VoiceOver y texto grande.

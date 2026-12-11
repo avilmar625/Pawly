@@ -240,7 +240,7 @@ struct PawlyCommunityPlacesView: View {
         .navigationTitle("Lugares de la comunidad")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showCreate = true } label: { Image(systemName: "plus") }
+                Button { showCreate = true } label: { Label("Proponer un lugar",systemImage:"plus").labelStyle(.iconOnly) }
             }
         }
         .task { await store.load() }

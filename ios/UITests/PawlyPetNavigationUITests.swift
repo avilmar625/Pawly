@@ -177,4 +177,20 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Nuevo mensaje"].waitForExistence(timeout: 8))
     }
 
+
+    @MainActor func testLargeTypeExplore() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        app.tabBars.buttons.element(boundBy: 2).tap()
+        let sections = app.buttons["explore.sections.large"]
+        XCTAssertTrue(sections.waitForExistence(timeout: 10))
+        sections.tap()
+        app.buttons["explore.section.1"].tap()
+        XCTAssertTrue(app.textFields["explore.area"].exists)
+        let map = app.buttons["explore.map"]
+        XCTAssertTrue(map.isHittable)
+        XCTAssertFalse(map.label.isEmpty)
+        map.tap()
+        XCTAssertTrue(app.buttons["map.layers"].waitForExistence(timeout: 8))
+    }
+
 }
