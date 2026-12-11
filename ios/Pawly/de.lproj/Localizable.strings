@@ -776,3 +776,9 @@
 "deletion.confirm" = "Dein Zugang, Profil, deine eigenen Tiere, Beiträge, gesendeten Nachrichten und Dateien werden dauerhaft gelöscht. Der geteilte Zugriff auf deine Tiere endet.";
 
 "deletion.signInAgain" = "Melde dich ab und erneut an, um die Löschung zu bestätigen.";
+
+"legal.privacy" = "Datenschutzerklärung";
+
+"legal.terms" = "Nutzungsbedingungen";
+
+"legal.contact" = "Support und Moderation kontaktieren";

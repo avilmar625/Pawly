@@ -137,6 +137,7 @@ struct AuthenticationView: View {
                         .fontWeight(.bold).foregroundStyle(PawlyColors.primary)
                     }
                     .font(.subheadline).frame(maxWidth: .infinity)
+                    PawlyLegalLinks().font(.footnote)
                     Text("Al continuar aceptas las condiciones y la política de privacidad de Pawly.")
                         .font(.caption2).foregroundStyle(PawlyColors.muted)
                         .multilineTextAlignment(.center)

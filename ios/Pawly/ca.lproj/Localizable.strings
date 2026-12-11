@@ -776,3 +776,9 @@
 "deletion.confirm" = "Se suprimiran definitivament l’accés, el perfil, les teves mascotes, les publicacions, els missatges enviats i els fitxers. També es retirarà l’accés compartit a les teves mascotes.";
 
 "deletion.signInAgain" = "Tanca la sessió i torna a entrar per confirmar la supressió.";
+
+"legal.privacy" = "Política de privadesa";
+
+"legal.terms" = "Condicions d’ús";
+
+"legal.contact" = "Contacta amb suport i moderació";

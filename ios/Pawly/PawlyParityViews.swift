@@ -121,7 +121,7 @@ struct PawlySettingsView:View {
     }
     if let message{Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary)}
    }
-   Section("Privacidad"){Text("La apariencia se guarda en este dispositivo. Los avisos locales dependen del permiso de notificaciones de iOS.").font(.caption).foregroundStyle(.secondary)}
+   Section("Privacidad"){PawlyLegalLinks(); Text("La apariencia se guarda en este dispositivo. Los avisos locales dependen del permiso de notificaciones de iOS.").font(.caption).foregroundStyle(.secondary)}
   }.navigationTitle(Text(verbatim: PawlyLanguage.text("Ajustes", language: language)))
  }
 }

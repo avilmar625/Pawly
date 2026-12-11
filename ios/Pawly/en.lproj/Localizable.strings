@@ -776,3 +776,9 @@
 "deletion.confirm" = "Your sign-in, profile, pets you own, posts, sent messages and files will be permanently deleted. Shared access to your pets will end.";
 
 "deletion.signInAgain" = "Sign out and sign back in to confirm deletion.";
+
+"legal.privacy" = "Privacy policy";
+
+"legal.terms" = "Terms of use";
+
+"legal.contact" = "Contact support and moderation";

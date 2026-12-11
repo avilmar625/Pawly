@@ -33,6 +33,13 @@ for language in ["ca", "de", "en", "es", "eu", "fr", "pt"]:
     folder = bundle / f"{language}.lproj"
     if not (folder / "Localizable.strings").is_file() or not (folder / "InfoPlist.strings").is_file():
         errors.append(language)
+for scope in ("", "Firebase_FirebaseAuth.bundle", "Firebase_FirebaseFirestore.bundle", "Firebase_FirebaseMessaging.bundle", "GoogleSignIn_GoogleSignIn.bundle"):
+    matches = [bundle / "PrivacyInfo.xcprivacy"] if not scope else list(bundle.rglob(scope + "/PrivacyInfo.xcprivacy"))
+    if not matches or not matches[0].is_file():
+        errors.append("privacy manifest " + (scope or "Pawly"))
+    else:
+        with matches[0].open("rb") as file:
+            plistlib.load(file)
 if errors:
     raise SystemExit("Missing or invalid app settings: " + ", ".join(errors))
 print("Processed Google, backend, Cloudinary, permission and localization settings passed.")

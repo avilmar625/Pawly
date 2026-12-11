@@ -776,3 +776,9 @@
 "deletion.confirm" = "Votre accès, votre profil, vos animaux, vos publications, vos messages envoyés et vos fichiers seront définitivement supprimés. Le partage de vos animaux prendra fin.";
 
 "deletion.signInAgain" = "Déconnectez-vous puis reconnectez-vous pour confirmer la suppression.";
+
+"legal.privacy" = "Politique de confidentialité";
+
+"legal.terms" = "Conditions d’utilisation";
+
+"legal.contact" = "Contacter l’assistance et la modération";

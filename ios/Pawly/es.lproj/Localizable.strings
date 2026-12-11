@@ -776,3 +776,9 @@
 "deletion.confirm" = "Se eliminarán de forma permanente tu acceso, perfil, mascotas de tu propiedad, publicaciones, mensajes enviados y archivos. También se retirará el acceso compartido a tus mascotas.";
 
 "deletion.signInAgain" = "Cierra sesión y vuelve a entrar para confirmar el borrado.";
+
+"legal.privacy" = "Política de privacidad";
+
+"legal.terms" = "Condiciones de uso";
+
+"legal.contact" = "Contactar con soporte y moderación";

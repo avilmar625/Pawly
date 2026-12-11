@@ -12,3 +12,6 @@ PAWLY_BACKEND_URL="https://pawly-api.alexvilarrubla619.workers.dev"
 
 [triggers]
 crons = ["* * * * *"]
+
+[assets]
+directory = "./public"
