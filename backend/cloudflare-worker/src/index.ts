@@ -736,10 +736,20 @@ async function handleCloudinaryAssetDelete(request: Request, env: Env): Promise<
   try {
     const raw = await request.text();
     if (new TextEncoder().encode(raw).byteLength > 4096) return json({ error: "Petición demasiado grande." }, 413);
-    const body = JSON.parse(raw) as { secureUrl?: unknown };
+    const body = JSON.parse(raw) as { secureUrl?: unknown; reportId?: unknown };
     if (!isCloudinarySecureUrl(body.secureUrl)) return json({ error: "La URL de la fotografía no es válida." }, 400);
 
     const accessToken = await googleAccessToken(env);
+    let reportAuthor: string | undefined;
+    if (body.reportId !== undefined) {
+      if (!isAdmin || typeof body.reportId !== "string" || !body.reportId || body.reportId.includes("/")) return json({error:"Invalid report"},403);
+      const report = (await readDocument(env,accessToken,"reports/"+body.reportId))?.fields;
+      const postId = decodeFirestoreString(report?.targetId);
+      if (decodeFirestoreString(report?.status)!=="open" || decodeFirestoreString(report?.targetType)!=="post" || !postId || postId.includes("/")) return json({error:"Invalid report"},409);
+      const post = (await readDocument(env,accessToken,"posts/"+postId))?.fields;
+      if (!post || !["imageUrl","videoUrl","communityImageUrl"].some(k => decodeFirestoreString(post[k])===body.secureUrl)) return json({error:"Invalid attachment"},403);
+      reportAuthor = decodeFirestoreString(post.authorId);
+    }
     const queryResponse = await fetch(`${firestoreRoot(env)}:runQuery`, {
       method: "POST",
       headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
@@ -757,7 +767,7 @@ async function handleCloudinaryAssetDelete(request: Request, env: Env): Promise<
     if (!queryResponse.ok) return json({ error: "No se pudo localizar el registro de la fotografía." }, 502);
     const queryRows = await queryResponse.json() as Array<{ document?: any }>;
     const assetDoc = queryRows.find(row => row.document)?.document;
-    if (!assetDoc) return json({ deleted: false, reason: "not-indexed" }, 404);
+    if (!assetDoc) return json({ deleted: false, reason: "not-indexed" }, reportAuthor ? 200 : 404);
 
     const fields = assetDoc.fields ?? {};
     const asset = {
@@ -765,6 +775,7 @@ async function handleCloudinaryAssetDelete(request: Request, env: Env): Promise<
       publicId: decodeFirestoreString(fields.publicId),
       resourceType: decodeFirestoreString(fields.resourceType)
     };
+    if (reportAuthor !== undefined && asset.uid !== reportAuthor) return json({deleted:false,reason:"another-owner"});
     if (!canDeleteCloudinaryAsset(uid, isAdmin, asset)) return json({ error: "No tienes permiso para borrar este archivo." }, 403);
     const assetId = String(assetDoc.name ?? "").split("/").pop() ?? "";
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(assetId)) return json({ error: "Registro de archivo no válido." }, 400);

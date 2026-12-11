@@ -29,7 +29,7 @@ final class PawlyModerationStore: ObservableObject {
         do {
             let user = try await verifiedAdminUser()
             let (reportSnapshot, placeSnapshot) = try await (
-                db.collection("reports").order(by: "createdAt", descending: true).limit(to: 100).getDocuments(),
+                db.collection("reports").whereField("status", isEqualTo: "open").order(by: "createdAt").limit(to: 100).getDocuments(),
                 db.collection("communityPlaces").whereField("status", isEqualTo: "pending").limit(to: 100).getDocuments()
             )
             reports = reportSnapshot.documents.map { document in
@@ -82,40 +82,38 @@ final class PawlyModerationStore: ObservableObject {
     }
 
     func markReportReviewed(_ report: PawlyModerationReport) async throws {
-        _ = try await verifiedAdminUser()
-        try await db.collection("reports").document(report.id).updateData([
-            "status": "reviewed",
-            "reviewedAt": FieldValue.serverTimestamp()
-        ])
+        try await finish(report, decision: "reviewed")
+    }
+
+    private func finish(_ report: PawlyModerationReport, decision: String,
+                        change: (WriteBatch) -> Void = { _ in }) async throws {
+        let user = try await verifiedAdminUser()
+        let batch = db.batch()
+        change(batch)
+        batch.updateData(["status": "reviewed", "reviewedAt": FieldValue.serverTimestamp(),
+                          "reviewerUid": user.uid, "decision": decision],
+                         forDocument: db.collection("reports").document(report.id))
+        try await batch.commit()
         reports.removeAll { $0.id == report.id }
         statusMessage = "Denuncia marcada como revisada."
     }
 
     func restrictReportedUser(_ report: PawlyModerationReport) async throws {
-        _ = try await verifiedAdminUser()
         guard report.targetType == "user" else { throw PawlyModerationError.invalidTarget }
-        try await db.collection("users").document(report.targetID).updateData([
-            "isPublic": false,
-            "moderationStatus": "restricted"
-        ])
-        try await markReportReviewed(report)
-        statusMessage = "Perfil restringido y denuncia revisada."
+        try await finish(report, decision: "restrictUser") { batch in
+            batch.updateData(["isPublic": false, "moderationStatus": "restricted"],
+                             forDocument: db.collection("users").document(report.targetID))
+        }
     }
 
     func removeReportedEvent(_ report: PawlyModerationReport) async throws {
-        _ = try await verifiedAdminUser()
         guard report.targetType == "event" else { throw PawlyModerationError.invalidTarget }
-        try await db.collection("events").document(report.targetID).delete()
-        try await markReportReviewed(report)
-        statusMessage = "Evento retirado y denuncia revisada."
+        try await finish(report, decision: "removeEvent") { $0.deleteDocument(db.collection("events").document(report.targetID)) }
     }
 
     func removeReportedPlace(_ report: PawlyModerationReport) async throws {
-        _ = try await verifiedAdminUser()
         guard report.targetType == "place" else { throw PawlyModerationError.invalidTarget }
-        try await db.collection("communityPlaces").document(report.targetID).delete()
-        try await markReportReviewed(report)
-        statusMessage = "Lugar retirado y denuncia revisada."
+        try await finish(report, decision: "removePlace") { $0.deleteDocument(db.collection("communityPlaces").document(report.targetID)) }
     }
 
     func removeReportedPost(_ report: PawlyModerationReport) async throws {
@@ -139,11 +137,10 @@ final class PawlyModerationStore: ObservableObject {
         for url in Set(urls) {
             _ = try await PawlyBackendClient.postJSON(
                 path: "/v1/cloudinary/assets/delete",
-                body: ["secureUrl": url]
+                body: ["secureUrl": url, "reportId": report.id]
             )
         }
-        try await reference.delete()
-        try await markReportReviewed(report)
+        try await finish(report, decision: "removePost") { $0.deleteDocument(reference) }
         statusMessage = "Publicación retirada, recursos multimedia eliminados y denuncia revisada."
     }
 
@@ -243,6 +240,7 @@ struct PawlyModerationView: View {
                                 Spacer()
                                 Text(report.status).font(.caption).foregroundStyle(.secondary)
                             }
+                            if let date = report.createdAt { Text(date, style: .relative).font(.caption) }
                             Text(report.reason).font(.subheadline)
                             Text("Elemento: \(report.targetID)")
                                 .font(.caption2).foregroundStyle(.secondary)

@@ -1005,7 +1005,15 @@ service cloud.firestore {
               && exists(/databases/$(database)/documents/events/$(request.resource.data.targetId)))
           || (request.resource.data.targetType == 'place'
               && exists(/databases/$(database)/documents/communityPlaces/$(request.resource.data.targetId))));
-      allow read, update, delete: if admin();
+      allow read: if admin();
+      // Existing Android clients close cases using just status and reviewedAt.
+      allow update: if admin() && resource.data.status == 'open'
+        && request.resource.data.status == 'reviewed' && request.resource.data.reviewedAt == request.time
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewerUid','decision'])
+            && request.resource.data.reviewerUid == request.auth.uid
+            && (request.resource.data.decision == 'reviewed'
+              || request.resource.data.decision == {'post':'removePost','event':'removeEvent','place':'removePlace','user':'restrictUser'}[resource.data.targetType])));
     }
     // Lost-pet alert subscriptions store deliberately coarse coordinates only.
     match /lostPetSubscriptions/{uid} {

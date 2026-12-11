@@ -127,6 +127,22 @@ test("clients cannot create a place directly; author can edit and delete their o
   await assertFails(deleteDoc(doc(otherDb, "communityPlaces/approved-place")));
 });
 
+test("moderation decisions are attributed and final, legacy Android closure still works", async () => {
+  const author = env.authenticatedContext("reporter",{email_verified:true}).firestore();
+  const admin = env.authenticatedContext("moderator",{email_verified:true,admin:true}).firestore();
+  for (const id of ["new","legacy"]) {
+    await assertSucceeds(setDoc(doc(author,"reports/"+id),{reporterId:"reporter",targetId:"approved-place",targetType:"place",
+      reason:"review",status:"open",createdAt:serverTimestamp()}));
+  }
+  const decision={status:"reviewed",reviewedAt:serverTimestamp(),reviewerUid:"moderator",decision:"removePlace"};
+  await assertFails(updateDoc(doc(author,"reports/new"),decision));
+  await assertFails(updateDoc(doc(admin,"reports/new"),{...decision,reviewerUid:"someone"}));
+  await assertFails(updateDoc(doc(admin,"reports/new"),{...decision,decision:"removeEvent"}));
+  await assertSucceeds(updateDoc(doc(admin,"reports/new"),decision));
+  await assertFails(updateDoc(doc(admin,"reports/new"),{...decision,decision:"reviewed"}));
+  await assertSucceeds(updateDoc(doc(admin,"reports/legacy"),{status:"reviewed",reviewedAt:serverTimestamp()}));
+});
+
 test("verified users can report a real community place", async () => {
   const db = env.authenticatedContext("reporter", { email_verified: true }).firestore();
   await assertSucceeds(setDoc(doc(db, "reports/place-report"), {
