@@ -50,7 +50,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         }
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20))
-        let loaded = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Uma", "Nora")
+        let loaded = NSPredicate(format: "value == %@ OR value == %@", "Uma", "Nora")
         let petReady = XCTNSPredicateExpectation(predicate: loaded, object: header)
         XCTAssertEqual(XCTWaiter.wait(for: [petReady], timeout: 12), .completed)
         return (app, header)
@@ -85,7 +85,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
 
     @MainActor func testSwitchPetInCalendarAndChangeLanguageWithoutLosingSelection() async throws {
         let (app, header) = try await launchSignedIn()
-        let target = header.label.contains("Nora") ? "Uma" : "Nora"
+        let target = header.value as? String == "Nora" ? "Uma" : "Nora"
         let agenda = app.buttons["pet.section.3"]
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: agenda)
         guard XCTWaiter.wait(for: [hittable], timeout: 10) == .completed else {
@@ -101,13 +101,13 @@ final class PawlyPetNavigationUITests: XCTestCase {
         previousMonth.tap()
         header.tap()
         app.buttons[target].tap()
-        XCTAssertTrue(header.label.contains(target))
+        XCTAssertEqual(header.value as? String, target)
         app.buttons["pet.settings"].tap()
         app.buttons["settings.language"].tap()
         app.buttons["English"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["settings.close"].tap()
-        XCTAssertTrue(header.label.contains(target))
+        XCTAssertEqual(header.value as? String, target)
         XCTAssertTrue(nextMonth.waitForExistence(timeout: 6), "The calendar must remain visible after changing language")
         XCTAssertTrue(app.buttons["pet.section.1"].label.contains("Health"))
     }
@@ -134,6 +134,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
 
     @MainActor func testLargeTypeAgenda() async throws {
         let (app, _) = try await launchSignedIn(large: true)
+        app.buttons["pet.sections.menu"].tap()
         app.buttons["pet.section.3"].tap()
         let next = app.buttons["calendar.nextMonth"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
@@ -144,6 +145,20 @@ final class PawlyPetNavigationUITests: XCTestCase {
         previous.tap()
         XCTAssertTrue(app.buttons.matching(identifier: "calendar.day.large").firstMatch.exists)
         capture("Agenda", app)
+    }
+
+
+    @MainActor func testLargeTypePetSelection() async throws {
+        let (app, header) = try await launchSignedIn(large: true)
+        let old = try XCTUnwrap(header.value as? String)
+        header.tap()
+        let other = old == "Uma" ? "Nora" : "Uma"
+        app.buttons[other].tap()
+        XCTAssertEqual(header.value as? String, other)
+        app.buttons["pet.sections.menu"].tap()
+        app.buttons["pet.section.1"].tap()
+        XCTAssertTrue(app.buttons["pet.share"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["pet.share"].label.isEmpty)
     }
 
 }

@@ -131,7 +131,9 @@ struct PawlyHomeCareSection: View {
                     Spacer()
                     if isLoading { ProgressView().tint(.white) }
                 }
-                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                let scoreLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) :
+                    AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 6))
+                scoreLayout {
                     Text("\(completedCount)/\(dueTasks.count)")
                         .font(.system(size: progressSize, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PawlyPetHeader: View {
     @EnvironmentObject private var pets: PawlyPetStore
+    @ScaledMetric(relativeTo: .headline) private var avatarSize: CGFloat = 40
     @State private var adding = false
     @State private var editing: PawlyPet?
     @State private var deleting: PawlyPet?
@@ -29,16 +30,18 @@ struct PawlyPetHeader: View {
                         if let image = phase.image { image.resizable().scaledToFill() }
                         else { Image(systemName: "pawprint.fill").foregroundStyle(PawlyColors.primary) }
                     }
-                    .frame(width: 40, height: 40).background(PawlyColors.mint).clipShape(Circle())
+                    .accessibilityHidden(true).frame(width: min(avatarSize, 56), height: min(avatarSize, 56)).background(PawlyColors.mint).clipShape(Circle())
                     if let name = pets.selectedPet?.name { Text(verbatim: name) } else { Text("Añadir mascota") }
                     Image(systemName: "chevron.down").font(.caption)
                 }.font(.headline).foregroundStyle(PawlyColors.ink)
             }
+            .accessibilityLabel(pets.selectedPet == nil ? Text("Añadir mascota") : Text("Cambiar de mascota"))
+            .accessibilityValue(Text(verbatim: pets.selectedPet?.name ?? ""))
             .accessibilityIdentifier("pet.selection")
             Spacer()
-            Button { notifications = true } label: { Image(systemName: "bell").frame(width: 44, height: 44) }
+            Button { notifications = true } label: { Image(systemName: "bell").font(.system(size: min(avatarSize * 0.6, 32))).frame(width: 44, height: 44) }
                 .accessibilityLabel("Notificaciones")
-            Button { settings = true } label: { Image(systemName: "gearshape").frame(width: 44, height: 44) }
+            Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: min(avatarSize * 0.6, 32))).frame(width: 44, height: 44) }
                 .accessibilityLabel("Ajustes").accessibilityIdentifier("pet.settings")
         }
         .sheet(isPresented: $adding) { PetFormSheet() }

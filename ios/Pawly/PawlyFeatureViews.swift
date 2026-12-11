@@ -48,27 +48,43 @@ struct PawlyTabView: View {
 }
 
 private struct PawlyMyPetView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private let sections = ["Hoy", "Salud", "Diario", "Agenda", "Galería"]
     @EnvironmentObject private var pets: PawlyPetStore
     @SceneStorage("pawly.myPet.section") private var section = 0
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 9) {
-                if section != 3 { PawlyPetHeader() }
-                HStack(spacing: 4) {
-                    ForEach(Array(["Hoy", "Salud", "Diario", "Agenda", "Galería"].enumerated()), id: \.offset) { index, label in
-                        Button { section = index } label: {
-                            Text(LocalizedStringKey(label))
-                                .font(.subheadline.weight(section == index ? .semibold : .regular))
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .foregroundStyle(section == index ? PawlyColors.primary : PawlyColors.ink)
-                                .background(section == index ? PawlyColors.mint : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                if section != 3 || typeSize.isAccessibilitySize { PawlyPetHeader() }
+                if typeSize.isAccessibilitySize {
+                    Menu {
+                        ForEach(sections.indices, id: \.self) { index in
+                            Button { section = index } label: {
+                                if section == index { Label(LocalizedStringKey(sections[index]), systemImage: "checkmark") }
+                                else { Text(LocalizedStringKey(sections[index])) }
+                            }.accessibilityIdentifier("pet.section." + String(index))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("pet.section." + String(index))
-                        .accessibilityAddTraits(section == index ? .isSelected : [])
+                    } label: {
+                        Label(LocalizedStringKey(sections[section]), systemImage: "list.bullet")
+                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityHint("ax.pet.sections").accessibilityIdentifier("pet.sections.menu")
+                } else {
+                    HStack(spacing: 4) {
+                        ForEach(Array(sections.enumerated()), id: \.offset) { index, label in
+                            Button { section = index } label: {
+                                Text(LocalizedStringKey(label))
+                                    .font(.subheadline.weight(section == index ? .semibold : .regular))
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                                    .foregroundStyle(section == index ? PawlyColors.primary : PawlyColors.ink)
+                                    .background(section == index ? PawlyColors.mint : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("pet.section." + String(index))
+                            .accessibilityAddTraits(section == index ? .isSelected : [])
+                        }
                     }
                 }
             }
@@ -83,7 +99,7 @@ private struct PawlyMyPetView: View {
                     PawlyCalendarView()
                         .id(pets.selectedPetID)
                         .toolbar {
-                            ToolbarItem(placement: .principal) { PawlyPetHeader() }
+                            ToolbarItem(placement: .principal) { if !typeSize.isAccessibilitySize { PawlyPetHeader() } }
                         }
                 }
             case 4:
@@ -145,6 +161,8 @@ struct PetPicker:View {
                 .font(.subheadline.weight(.semibold)).foregroundStyle(PawlyColors.primary)
                 .padding(.horizontal,12).padding(.vertical,8).background(PawlyColors.mint,in:Capsule())
         }
+        .accessibilityLabel("Cambiar de mascota")
+        .accessibilityValue(Text(verbatim: pets.selectedPet?.name ?? ""))
     }
 }
 
@@ -487,6 +505,9 @@ struct CareView:View {
                                                 Image(systemName:task.completed ? "checkmark.circle.fill":"circle")
                                                     .foregroundStyle(PawlyColors.primary)
                                             }.buttonStyle(.plain)
+                                            .accessibilityLabel(Text(verbatim: task.title))
+                                            .accessibilityValue(task.completed ? Text("Completada") : Text("Pendiente"))
+                                            .accessibilityHint(task.completed ? Text("ax.undoCare") : Text("Marcar como realizada"))
                                             VStack(alignment:.leading,spacing:3) {
                                                 Text(task.title).strikethrough(task.completed)
                                                 Text([PawlyLanguage.text(task.frequency, language: locale.identifier), task.responsible].filter{!$0.isEmpty}.joined(separator:" · "))
@@ -511,7 +532,7 @@ struct CareView:View {
                         if exportURL != nil { sharePDF=true } else { exportPDF() }
                     } label: { if exporting { ProgressView() } else { Image(systemName:"square.and.arrow.up") } }
                     .disabled(exporting || !exportReady).accessibilityLabel("Exportar PDF")
-                    Button{showShare=true} label:{Image(systemName:"person.2.badge.plus")}
+                    Button{showShare=true} label:{Label("Compartir una mascota", systemImage:"person.2.badge.plus").labelStyle(.iconOnly)}.accessibilityIdentifier("pet.share")
                 }
             }
             .task(id:pets.selectedPetID) {
@@ -823,7 +844,7 @@ struct CareTaskSheet:View {
                     ForEach(times.indices,id:\.self) { i in
                         HStack {
                             DatePicker("Hora",selection:$times[i],displayedComponents:.hourAndMinute)
-                            if times.count > 1 { Button(role:.destructive) { times.remove(at:i) } label:{Image(systemName:"minus.circle")} }
+                            if times.count > 1 { Button(role:.destructive) { times.remove(at:i) } label:{Label("ax.removeTime",systemImage:"minus.circle").labelStyle(.iconOnly)}.accessibilityValue(Text(times[i],style:.time)) }
                         }
                     }
                     Button("Añadir hora") { times.append(calendar.date(byAdding:.hour,value:1,to:times.last ?? Date()) ?? Date()) }.disabled(times.count >= 24)

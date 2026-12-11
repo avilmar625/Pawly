@@ -786,3 +786,7 @@
 "deletion.estimate" = "Nach der Deaktivierung gilt eine Wartezeit von 65 Minuten. Bei etwa 1.000 Einträgen dauert es insgesamt etwas über zwei Stunden. Wiederholte Versuche oder eine lange Warteschlange können die Dauer verlängern.";
 
 "ax.undoCare" = "Hebt die Markierung auf, wenn die Pflege versehentlich erfasst wurde.";
+
+"ax.removeTime" = "Einnahmezeit entfernen";
+
+"ax.pet.sections" = "Wähle einen Bereich für dieses Tier.";

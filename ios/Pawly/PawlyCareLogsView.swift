@@ -60,7 +60,7 @@ struct PawlyCareLogsView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { PetPicker() }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { showAdd = true } label: { Image(systemName: "plus.circle.fill") }
+                        Button { showAdd = true } label: { Label("Añadir registro", systemImage: "plus.circle.fill").labelStyle(.iconOnly) }
                             .disabled(busy)
                     }
                 }

@@ -786,3 +786,7 @@
 "deletion.estimate" = "Un cop desactivat el compte, cal esperar 65 minuts. Amb uns 1.000 registres, calcula una mica més de dues hores en total. Els reintents o una cua llarga poden allargar el termini.";
 
 "ax.undoCare" = "Desmarca aquesta cura si l’has registrada per error.";
+
+"ax.removeTime" = "Treu l’hora de la presa";
+
+"ax.pet.sections" = "Tria una secció de la mascota.";

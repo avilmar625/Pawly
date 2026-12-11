@@ -786,3 +786,7 @@
 "deletion.estimate" = "Tras desactivar la cuenta hay una espera de 65 minutos. Con unos 1.000 registros, calcula algo más de dos horas en total. Los reintentos o una cola larga pueden alargar el plazo.";
 
 "ax.undoCare" = "Desmarca este cuidado si lo registraste por error.";
+
+"ax.removeTime" = "Quitar hora de toma";
+
+"ax.pet.sections" = "Elige una sección de la mascota.";
