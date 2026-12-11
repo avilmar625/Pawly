@@ -11,7 +11,7 @@
 
 ## Despliegue del backend por el titular
 
-Configura primero un entorno de prueba con su propio Firebase, recursos de Cloudinary y Worker. Las variables de la copia de producción identifican el proyecto `pawly-83dca`. Comprueba el proyecto y la cuenta de Cloudflare antes de ejecutar estos comandos. Una vez desplegado el cron, las **nuevas confirmaciones explícitas** habilitan borrados reales. Las solicitudes antiguas de revisión siguen siendo manuales.
+Configura primero [el entorno de prueba, App Check y sus copias](IOS_FASE2_OPERACIONES.md). Las variables de la copia de producción identifican el proyecto `pawly-83dca`. Comprueba el proyecto y la cuenta de Cloudflare antes de ejecutar estos comandos. Una vez desplegado el cron, las **nuevas confirmaciones explícitas** habilitan borrados reales. Las solicitudes antiguas de revisión siguen siendo manuales.
 
 1. En IAM de Google Cloud, concede a la cuenta de servicio del Worker acceso de lectura/escritura a Firestore (incluidas las consultas de grupo y la enumeración de subcolecciones) y permisos `firebaseauth.users.update` y `firebaseauth.users.delete` en el proyecto adecuado. Conserva los permisos de envío FCM si ya los utiliza. Para los dos permisos de Auth puede utilizarse un rol personalizado en lugar de conceder administración del proyecto.
 2. Desde la raíz, para el despliegue de producción autorizado por el titular:
@@ -21,18 +21,18 @@ firebase deploy --only firestore:rules,firestore:indexes --project pawly-83dca
 cd backend/cloudflare-worker
 npm ci
 npx wrangler whoami
-npx wrangler secret list
+npx wrangler secret list --env production
 ```
 
 3. Completa los secretos que falten con los siguientes comandos interactivos. Usa la misma cuenta Cloudinary cuyos medios identifica `CLOUDINARY_CLOUD_NAME` en iOS. Conserva los valores existentes cuando ya sean correctos.
 
 ```sh
-npx wrangler secret put FIREBASE_CLIENT_EMAIL
-npx wrangler secret put FIREBASE_PRIVATE_KEY
-npx wrangler secret put CLOUDINARY_CLOUD_NAME
-npx wrangler secret put CLOUDINARY_API_KEY
-npx wrangler secret put CLOUDINARY_API_SECRET
-npm run deploy
+npx wrangler secret put FIREBASE_CLIENT_EMAIL --env production
+npx wrangler secret put FIREBASE_PRIVATE_KEY --env production
+npx wrangler secret put CLOUDINARY_CLOUD_NAME --env production
+npx wrangler secret put CLOUDINARY_API_KEY --env production
+npx wrangler secret put CLOUDINARY_API_SECRET --env production
+npm run deploy:production
 ```
 
 4. Espera a que los índices estén listos. Comprueba en Cloudflare → Worker → Triggers que el cron ejecuta cada minuto. Abre `/health`, `/privacy` y `/terms` en el dominio desplegado. En `ios/Config.local.xcconfig` configura `PAWLY_BACKEND_URL` con ese origen HTTPS y el nombre público de Cloudinary. El formato de Xcode es `https:/$()/tu-worker.workers.dev`. Android usa `PAWLY_BACKEND_URL`. Las claves de API quedan exclusivamente en el servidor.

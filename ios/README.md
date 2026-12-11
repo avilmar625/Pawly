@@ -15,20 +15,11 @@ Port nativo SwiftUI que comparte Firebase/Firestore y Cloudinary con Android. La
 - Aprender: guías y noticias RSS temáticas.
 - Agenda de recordatorios locales con fecha/hora, repetición y notificaciones del sistema.
 - Ajustes simple/elegante, modo oscuro, paletas, idioma preferido y notificaciones.
-- Recordatorios locales compatibles con un Apple ID gratuito. Las notificaciones remotas de APNs/FCM están pospuestas para iOS. La eliminación integral sigue requiriendo su propio proceso de backend.
+- Recordatorios locales compatibles con un Apple ID gratuito. Las notificaciones remotas de APNs/FCM están pospuestas para iOS. El Worker procesa las solicitudes confirmadas de eliminación.
 
-## Firebase iOS
-1. Registra una app iOS con bundle ID `com.alexvilarrubla.pawly` en el proyecto Firebase actual.
-2. Coloca el plist de iOS en `ios/Pawly/GoogleService-Info.plist`. No reutilices el JSON de Android.
-3. Copia los valores `CLIENT_ID` y `REVERSED_CLIENT_ID` del plist a los build settings `GOOGLE_CLIENT_ID` y `GOOGLE_REVERSED_CLIENT_ID`.
-4. Activa Email/Password y Google en Firebase Authentication y configura los clientes OAuth.
-5. Para instalar gratis en tu iPhone, selecciona el target **Pawly → Signing & Capabilities**, activa **Automatically manage signing** y elige tu **Personal Team**. Conserva el bundle ID `com.alexvilarrubla.pawly`. Selecciona tu iPhone y pulsa **Run**. Los avisos de Agenda se programan en el dispositivo con el permiso de notificaciones de iOS.
+## Firebase y medios en iOS
 
-## Configuración local y diagnóstico
-Conserva `Config.local.xcconfig` y `Pawly/GoogleService-Info.plist` fuera de Git. La configuración local se incorpora explícitamente al Info.plist durante la compilación. En el xcconfig, escribe una URL HTTPS como `https:/$()/tu-worker.workers.dev` para que Xcode no trate la doble barra como un comentario. No añadas secretos. Si cambias project.yml, vuelve a ejecutar xcodegen generate. La cámara y la entrega de un recordatorio local deben verificarse en un dispositivo físico; la galería funciona en el simulador si contiene medios.
-
-## Cloudinary
-Configura el nombre público de Cloudinary y el origen HTTPS del Worker en Config.local.xcconfig. El Worker autentica cada subida y fija la carpeta, formato y tamaño. Los clientes conservan el registro de propiedad en Firestore.
+Para instalar en tu iPhone con Personal Team selecciona Debug y `com.alexvilarrubla.pawly.dev`. Configura el proyecto de pruebas con `Pawly/FirebaseDevelopment.plist` y `Config.staging.local.xcconfig`. Release utiliza `com.alexvilarrubla.pawly`, `Pawly/GoogleService-Info.plist` y `Config.local.xcconfig`. Descarga el archivo correspondiente antes de regenerar el proyecto con XcodeGen. [Pasos de Firebase, App Check y Cloudflare](../docs/IOS_FASE2_OPERACIONES.md)
 
 ## Backend
 El Worker procesa los borrados confirmados y sirve las páginas de privacidad y condiciones. Sigue la [guía de publicación y configuración de Apple](../docs/IOS_FASE1_PUBLICACION.md).

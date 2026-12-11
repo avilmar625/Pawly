@@ -33,67 +33,9 @@ Durante la transición de producción conserva `monitor`. En Cloudflare Workers 
 
 Workers Free incluye 100.000 peticiones al día, 10 ms de CPU por petición y 50 subpeticiones externas por invocación. El flujo de contactos se mantiene por debajo de ese máximo: consulta privada, reserva de cuota, una consulta por hashes y hasta diez candidatos con comprobación de bloqueo. Las cuotas de Firestore y FCM son independientes.
 
-## Requisitos
-
-1. Cuenta gratuita de Cloudflare con `workers.dev` habilitado.
-2. Proyecto Firebase `pawly-83dca`.
-3. Número de proyecto Firebase (Firebase Console → Configuración del proyecto → General).
-4. Cuenta de servicio Google dedicada al Worker, con permisos mínimos para leer/escribir Firestore y enviar FCM.
-5. Cuenta Cloudinary existente; el Worker no necesita Cloudinary para las funciones actuales.
-
 ## Configuración y despliegue
 
-Desde la raíz del repositorio:
-
-```bash
-cd backend/cloudflare-worker
-npm ci
-npx wrangler login
-npx wrangler secret put FIREBASE_CLIENT_EMAIL
-npx wrangler secret put FIREBASE_PRIVATE_KEY
-npx wrangler secret put PHONE_DISCOVERY_HMAC_SECRET
-npm run check
-npm test
-npm run deploy
-```
-
-Genera el secreto HMAC localmente con `openssl rand -hex 32` y pégalo cuando Wrangler lo solicite. No lo envíes por chat ni lo guardes en GitHub. La clave privada de Firebase tampoco debe salir de Cloudflare.
-
-Configura estas variables en `wrangler.toml` o en Cloudflare Workers → Settings → Variables:
-
-| Nombre | Tipo | Valor |
-|---|---|---|
-| `FIREBASE_PROJECT_ID` | Variable | `pawly-83dca` |
-| `FIREBASE_PROJECT_NUMBER` | Variable | Número de proyecto Firebase, no el ID |
-| `FIREBASE_CLIENT_EMAIL` | Secreto | Correo de la cuenta de servicio |
-| `FIREBASE_PRIVATE_KEY` | Secreto | Clave privada PEM de la cuenta de servicio |
-| `PHONE_DISCOVERY_HMAC_SECRET` | Secreto | Secreto aleatorio de al menos 32 caracteres |
-
-No configures `ALLOW_PNV_TEST_TOKENS=true` en el Worker de producción. Solo se permite en un Worker de pruebas aislado y temporal para aceptar los tokens SIM-less ficticios de desarrollo. Los tokens de prueba incluyen `test_number=true` y el Worker de producción los rechaza.
-
-Tras el despliegue, Wrangler mostrará una URL similar a:
-
-```
-https://pawly-api.<tu-subdominio>.workers.dev
-```
-
-Comprueba:
-
-```bash
-curl https://pawly-api.<tu-subdominio>.workers.dev/health
-```
-
-La respuesta esperada es `{"service":"pawly-api","status":"ok"}`.
-
-## Conectar Android
-
-Añade a `local.properties` en la raíz del proyecto:
-
-```properties
-PAWLY_BACKEND_URL=https://pawly-api.<tu-subdominio>.workers.dev
-```
-
-No uses la URL ficticia del ejemplo: sustituye por la URL exacta que devuelva Wrangler. Sin este valor, las acciones seguras del Worker mostrarán un error de configuración y no fingirán que se han completado.
+Usa el Worker de staging con su propio proyecto Firebase y sus credenciales de Cloudinary. El despliegue valida los ID de las aplicaciones registradas. El plan gratuito y los pasos de instalación, operación y restauración están en la [guía de configuración por entorno](../../docs/IOS_FASE2_OPERACIONES.md).
 
 ## Verificación telefónica sin costes sorpresa
 
@@ -107,7 +49,7 @@ No uses la URL ficticia del ejemplo: sustituye por la URL exacta que devuelva Wr
 
 La app llama a `POST /v1/community-places`. El Worker verifica la cuenta, valida nombre/categoría/dirección/coordenadas y limita el envío a una propuesta diaria. Se crea como `pending`; el equipo moderador decide aprobar o rechazar. El autor puede editar y eliminar su propuesta aprobada o pendiente y denunciar lugares de otros usuarios.
 
-Configura TTL de Firestore sobre `communityPlaceSubmissionLimits.expiresAt` para limpiar límites de 90 días, `phoneDiscoveryLimits.expiresAt` para limpiar reservas de búsqueda de 45 días y `phoneVerificationTokens.expiresAt` para eliminar tokens PNV consumidos al caducar.
+La configuración gratuita deja desactivada la eliminación mediante TTL.
 
 ## Eventos y privacidad
 
@@ -115,4 +57,4 @@ La inscripción a eventos sigue disponible. El documento de inscripción individ
 
 ## Eliminación de cuenta
 
-El borrado integral de cuenta todavía no está implementado. La app registra una solicitud y las nuevas subidas multimedia se indexan por propietario, pero aún falta eliminar de forma idempotente todas las subcolecciones Firestore, recursos Cloudinary y la cuenta Firebase Authentication. No presentar Pawly como listo para producción hasta completar y probar esa cascada. Consulta `docs/ACCOUNT_DELETION_OPERATIONS.md`.
+El cron procesa los trabajos confirmados por lotes. La prueba de integración verifica la espera de 65 minutos, el borrado en Auth y Firestore, y la conservación de datos de terceros. [Operación del borrado](../../docs/IOS_FASE1_PUBLICACION.md)

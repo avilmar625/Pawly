@@ -62,7 +62,7 @@ open Pawly.xcodeproj
 En Xcode:
 
 1. Selecciona el proyecto **Pawly** y el target **Pawly**.
-2. En **Signing & Capabilities**, selecciona tu equipo de Apple Developer y deja el Bundle Identifier como `com.alexvilarrubla.pawly`.
+2. En **Signing & Capabilities**, selecciona tu equipo de Apple Developer y comprueba que Debug utiliza `com.alexvilarrubla.pawly.dev`.
 3. Selecciona un simulador de iPhone y ejecuta la app.
 
 Para compilar sin firmar, desde `ios/`:
@@ -73,142 +73,13 @@ xcodebuild -project Pawly.xcodeproj -scheme Pawly -destination 'generic/platform
 
 XcodeGen genera el proyecto Xcode a partir de `ios/project.yml`. Si cambias ese archivo, vuelve a ejecutar `xcodegen generate`.
 
-## 4. Conectar la app iOS al Firebase que ya utiliza Pawly
+## Conectar Firebase, Cloudinary y Cloudflare
 
-**No crees un proyecto Firebase nuevo.** Android ya utiliza el proyecto `pawly-83dca`; iOS debe registrarse como otra app dentro de ese mismo proyecto.
-
-En Firebase Console:
-
-1. Abre el proyecto `pawly-83dca`.
-2. Ve a **Configuración del proyecto → General → Tus aplicaciones → Añadir app → iOS**.
-3. Registra exactamente el Bundle ID `com.alexvilarrubla.pawly`.
-4. Descarga el archivo `GoogleService-Info.plist`.
-5. Colócalo en:
-
-   ```
-   ios/Pawly/GoogleService-Info.plist
-   ```
-
-El archivo está excluido de Git en `.gitignore`; debe permanecer en tu Mac y no subirse al repositorio. No uses el `google-services.json` de Android: es un archivo distinto para cada plataforma. La app iOS detecta si falta el plist y muestra una pantalla indicando que Firebase está sin configurar.
-
-En el mismo plist, copia los valores:
-
-- `CLIENT_ID` → `GOOGLE_CLIENT_ID` en `ios/Config.local.xcconfig`.
-- `REVERSED_CLIENT_ID` → `GOOGLE_REVERSED_CLIENT_ID` en `ios/Config.local.xcconfig`.
-
-En `ios/Config.local.xcconfig`, sustituye también los valores vacíos de Cloudinary y el backend cuando ya tengas esos datos:
-
-- `CLOUDINARY_CLOUD_NAME`
-- `PAWLY_BACKEND_URL` (se configura en el paso de Cloudflare).
-
-Estos identificadores de cliente no son contraseñas. Aun así, no añadas claves privadas ni secretos al archivo versionado. No publiques tu archivo `.p8`, una clave privada JSON de cuenta de servicio, tokens ni contraseñas.
-
-Vuelve a generar y abrir el proyecto:
-
-```bash
-cd ios
-xcodegen generate
-open Pawly.xcodeproj
-```
-
-En **Firebase Console → Authentication → Sign-in method**, comprueba que están habilitados **Correo electrónico/contraseña** y **Google**. Configura también el correo de asistencia que pide Google. Las cuentas nuevas deben verificar el correo para poder utilizar acciones sociales y de publicación que lo exigen.
-
-Documentación oficial: [Firebase para apps Apple](https://firebase.google.com/docs/ios/setup) y [Google Sign-In con Firebase](https://firebase.google.com/docs/auth/ios/google-signin).
-
-## 5. Probar y desplegar Firestore
-
-Pawly utiliza **Cloud Firestore** para cuentas, perfiles, comunidad, chat y mascotas compartidas. No utiliza Firebase Storage: las fotografías y los vídeos se cargan en Cloudinary.
-
-Desde la raíz del repositorio, instala Firebase CLI si todavía no lo hiciste y entra en tu cuenta:
-
-```bash
-firebase login
-firebase projects:list
-```
-
-Comprueba que aparece `pawly-83dca`. Antes de desplegar reglas, ejecuta la batería local del emulador. El comando está preparado para usar las reglas de este repositorio:
-
-```bash
-npm --prefix tests/firestore install
-firebase emulators:exec --only firestore --project demo-pawly "npm --prefix tests/firestore test"
-```
-
-No continúes con el despliegue si falla alguna prueba. Cuando la validación esté verde, publica reglas e índices desde la **raíz** del repositorio:
-
-```bash
-firebase deploy --only firestore:rules,firestore:indexes --project pawly-83dca
-```
-
-Esto actualiza las reglas e índices del proyecto real. No pegues reglas abiertas ni uses `allow read, write: if true`. El proyecto ya contiene los ficheros `firebase.json`, `firestore.rules` y `firestore.indexes.json`.
-
-## 6. Configurar Cloudinary para fotografías y vídeos
-
-El cliente valida el nombre público de Cloudinary y sube medios mediante el Worker autenticado. Configura los secretos exclusivamente en Cloudflare y actualiza ambos clientes antes de retirar los presets unsigned históricos. [Pasos de despliegue y comprobación](IOS_FASE1_PUBLICACION.md).
-
-## 7. Desplegar el backend Cloudflare Worker
-
-El Worker contiene la parte de backend de confianza para notificaciones push, avisos de mascotas perdidas, propuestas de lugares y consultas protegidas de asistentes a eventos. Su código está en `backend/cloudflare-worker`, pero el repositorio no puede desplegarlo dentro de tu cuenta de Cloudflare sin que tú autorices el acceso y configures las credenciales.
-
-Desde la raíz:
-
-```bash
-cd backend/cloudflare-worker
-npm ci
-npm run check
-npm test
-npx wrangler login
-```
-
-Se abrirá el navegador para autorizar Wrangler con tu cuenta Cloudflare.
-
-### Crear la cuenta de servicio de Firebase
-
-En Google Cloud Console del proyecto `pawly-83dca`, crea una cuenta de servicio dedicada al Worker, por ejemplo `pawly-worker`. Asígnale únicamente los permisos que necesita el código actual:
-
-- **Cloud Datastore User** (`roles/datastore.user`) para las operaciones de Firestore.
-- **Firebase Cloud Messaging API Admin** (`roles/firebasecloudmessaging.admin`) para enviar mensajes FCM.
-
-Comprueba que la API Firebase Cloud Messaging está habilitada. Genera una clave JSON para la cuenta y guárdala fuera del repositorio. De esa clave solo necesitas introducir en Wrangler el campo `client_email` y el campo `private_key`. No subas el JSON a GitHub ni lo envíes por chat.
-
-El `wrangler.toml` ya contiene el ID del proyecto (`pawly-83dca`) y el número de proyecto (`87732467956`). Comprueba que coinciden con la consola Firebase.
-
-### Crear el Worker y guardar sus secretos
-
-Haz un primer despliegue del Worker desde `backend/cloudflare-worker`:
-
-```bash
-npm run deploy
-```
-
-Después guarda los secretos en Cloudflare. Wrangler te pedirá el valor de cada uno:
-
-```bash
-npx wrangler secret put FIREBASE_CLIENT_EMAIL
-npx wrangler secret put FIREBASE_PRIVATE_KEY
-npx wrangler secret put PHONE_DISCOVERY_HMAC_SECRET
-```
-
-- `FIREBASE_CLIENT_EMAIL`: el `client_email` de la cuenta de servicio.
-- `FIREBASE_PRIVATE_KEY`: el `private_key` completo de esa cuenta, incluyendo las líneas BEGIN/END.
-- `PHONE_DISCOVERY_HMAC_SECRET`: secreto aleatorio de al menos 32 caracteres. Puedes generarlo localmente con `openssl rand -hex 32`.
-
-Los secretos se guardan en Cloudflare, no en `wrangler.toml`, `.dev.vars`, `ios/project.yml` ni GitHub. Al modificar un secreto Wrangler publica una nueva versión del Worker.
-
-Comprueba la URL que muestra Wrangler. La ruta de salud debe responder:
-
-```bash
-curl https://TU-WORKER.workers.dev/health
-```
-
-Debe devolver un JSON con `"status":"ok"`. Usa la URL real que te haya dado Wrangler, no la de ejemplo.
-
-Vuelve a `ios/project.yml` y coloca esa URL HTTPS en `PAWLY_BACKEND_URL`. Genera el proyecto de nuevo con XcodeGen. La URL es pública; las credenciales de Firebase siguen estando únicamente en Cloudflare.
-
-Documentación oficial: [Secretos de Cloudflare Workers](https://developers.cloudflare.com/workers/configuration/secrets/) y [variables de entorno](https://developers.cloudflare.com/workers/configuration/environment-variables/).
+Debug usa un proyecto Firebase y un Worker de staging independientes. Los registros Release corresponden al proyecto original. Sigue los pasos para descargar los archivos de cada plataforma, introducir los ID de App Check y desplegar únicamente en el entorno elegido. [Configuración del backend y ensayo de recuperación](IOS_FASE2_OPERACIONES.md)
 
 ## 8. Firma gratuita y recordatorios locales
 
-En el target **Pawly → Signing & Capabilities**, usa **Automatically manage signing** y selecciona tu equipo personal. Mantén el identificador `com.alexvilarrubla.pawly`. La rama se genera con los entitlements de un equipo personal y con el registro automático de Firebase Messaging desactivado. Para probar los avisos, permite las notificaciones de Pawly, programa un recordatorio de Agenda y lleva la app a segundo plano. Las notificaciones remotas en iOS quedan pospuestas. [Capacidades de Apple](https://developer.apple.com/help/account/reference/supported-capabilities-ios/)
+En el target **Pawly → Signing & Capabilities**, usa **Automatically manage signing** y selecciona tu equipo personal. Usa Debug con el identificador `com.alexvilarrubla.pawly.dev`. La rama se genera con los entitlements de un equipo personal y con el registro automático de Firebase Messaging desactivado. Para probar los avisos, permite las notificaciones de Pawly, programa un recordatorio de Agenda y lleva la app a segundo plano. Las notificaciones remotas en iOS quedan pospuestas. [Capacidades de Apple](https://developer.apple.com/help/account/reference/supported-capabilities-ios/)
 
 ## 9. Orden recomendado para probar Pawly
 
