@@ -782,3 +782,5 @@
 "legal.terms" = "Nutzungsbedingungen";
 
 "legal.contact" = "Support und Moderation kontaktieren";
+
+"deletion.estimate" = "Nach der Deaktivierung gilt eine Wartezeit von 65 Minuten. Bei etwa 1.000 Einträgen dauert es insgesamt etwas über zwei Stunden. Wiederholte Versuche oder eine lange Warteschlange können die Dauer verlängern.";

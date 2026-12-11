@@ -8,11 +8,13 @@ on:
   push:
     branches: ["**"]
     paths:
+      - "tools/operations/**"
       - "ios/**"
       - "backend/cloudflare-worker/**"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
+      - "tools/operations/**"
       - "ios/**"
       - "backend/cloudflare-worker/**"
       - ".github/workflows/ios.yml"

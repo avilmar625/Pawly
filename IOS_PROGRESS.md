@@ -168,3 +168,7 @@ La prueba iOS de índices multimedia todavía proporcionaba un destino sin esque
 ## Fase 2 · Preparación de producción
 
 Configuraciones independientes de desarrollo y producción para los clientes y el Worker. Debug usa un ID de aplicación distinto para aislar las cachés. App Check protege las llamadas a Firebase y al Worker (App Attest en iOS Release y Play Integrity en Android Release). Se conservan el acceso con Apple y la revocación. Las cuotas del Worker usan el UID autenticado. Pasaron 63 pruebas del Worker, compilación Kotlin Debug/Release y empaquetado local de ambos entornos de Wrangler. Sin despliegues.
+
+## Bloque A · Backend y operación
+
+**Borrado por lotes.** La prueba original con 1.024 documentos adicionales seguía pendiente tras 201 llamadas al procesador y solo un trabajo avanzaba en la primera llamada. Con el cambio, dos cuentas de demostración terminan a los 132 minutos de cron simulados (133 invocaciones desde el minuto cero), incluidos 65 minutos de espera. Se midieron hasta 41 escrituras por commit y 44 subpeticiones por tick, más el posible intercambio OAuth. El resultado depende del tamaño y la estructura de los datos, de la cola y de los reintentos. La prueba usa Auth y Firestore emulados y Cloudinary simulado. Cuenta y privacidad muestra el estado y la estimación en los siete idiomas.

@@ -782,3 +782,5 @@
 "legal.terms" = "Condicions d’ús";
 
 "legal.contact" = "Contacta amb suport i moderació";
+
+"deletion.estimate" = "Un cop desactivat el compte, cal esperar 65 minuts. Amb uns 1.000 registres, calcula una mica més de dues hores en total. Els reintents o una cua llarga poden allargar el termini.";

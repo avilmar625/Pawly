@@ -4,6 +4,8 @@ on:
   push:
     branches: ["**"]
     paths:
+      - "backend/cloudflare-worker/**"
+      - "tools/operations/**"
       - "firestore.rules"
       - "firestore.indexes.json"
       - "firebase.json"
@@ -16,6 +18,8 @@ on:
   pull_request:
     branches: ["main"]
     paths:
+      - "backend/cloudflare-worker/**"
+      - "tools/operations/**"
       - "firestore.rules"
       - "firestore.indexes.json"
       - "firebase.json"
@@ -44,3 +48,5 @@ jobs:
         run: npm ci
       - name: Run behavioral rules tests against emulator
         run: firebase emulators:exec --only firestore --project demo-pawly "npm --prefix tests/firestore test"
+      - name: Test large account removal and peer data preservation
+        run: firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'node --experimental-strip-types backend/cloudflare-worker/tests/account-deletion.integration.mts'

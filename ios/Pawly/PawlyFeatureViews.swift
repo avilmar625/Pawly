@@ -2111,7 +2111,10 @@ struct AccountView:View {
                 Section("Privacidad") {
                     Button("Solicitar eliminación de cuenta",role:.destructive){showDeletionConfirmation=true}
                     .disabled(deletionBusy || deletionStatus != nil)
-                    if let deletionStatus { Text(LocalizedStringKey(deletionStatus)).font(.footnote).foregroundStyle(PawlyColors.muted) }
+                    if let deletionStatus {
+                        Text(LocalizedStringKey(deletionStatus)).font(.footnote).foregroundStyle(PawlyColors.muted)
+                        Text("deletion.estimate").font(.footnote).foregroundStyle(PawlyColors.muted)
+                    }
                 }
                 Section { Button("Cerrar sesión",role:.destructive){do{try session.signOut()}catch{self.error=PawlyServiceMessage.key(for: error)}} }
                 if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }

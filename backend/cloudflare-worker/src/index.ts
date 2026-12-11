@@ -1101,9 +1101,7 @@ async function handleLostPetAlert(request: Request, env: Env): Promise<Response>
 export default {
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const token = await googleAccessToken(env);
-    for (let page = 0; page < 3; page++) {
-      if (!await deletionTick(env, token)) break;
-    }
+    await deletionTick(env, token);
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") return json({ ok: true });
