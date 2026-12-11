@@ -784,3 +784,5 @@
 "legal.contact" = "Contact support and moderation";
 
 "deletion.estimate" = "After the account is disabled there is a 65-minute wait. Allow just over two hours in total for about 1,000 records. Retries or a long queue can extend this estimate.";
+
+"ax.undoCare" = "Uncheck this care item if you recorded it by mistake.";

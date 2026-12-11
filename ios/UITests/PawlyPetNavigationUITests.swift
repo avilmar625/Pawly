@@ -15,7 +15,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
-    @MainActor private func launchSignedIn() async throws -> (XCUIApplication, XCUIElement) {
+    @MainActor private func launchSignedIn(large: Bool = false) async throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
         let email = "ui-\(UUID().uuidString)@example.test"
         let password = "local-fixture-123"
@@ -45,6 +45,9 @@ final class PawlyPetNavigationUITests: XCTestCase {
         // Reopen the authenticated session to test persistence and dismiss the OS credential sheet.
         app.terminate()
         app.launchArguments = ["-PawlyLocalEmulators"]
+        if large {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20))
         let loaded = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Uma", "Nora")
@@ -108,4 +111,24 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(nextMonth.waitForExistence(timeout: 6), "The calendar must remain visible after changing language")
         XCTAssertTrue(app.buttons["pet.section.1"].label.contains("Health"))
     }
+
+    @MainActor private func capture(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Pawly-AX5-" + name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor func testLargeTypeToday() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        let calendar = app.buttons["home.calendar.large"]
+        XCTAssertTrue(calendar.waitForExistence(timeout: 10))
+        XCTAssertFalse(calendar.label.isEmpty)
+        capture("Hoy", app)
+        for _ in 0..<8 where !calendar.isHittable { app.swipeUp() }
+        XCTAssertTrue(calendar.isHittable)
+        calendar.tap()
+        XCTAssertTrue(app.buttons["calendar.nextMonth"].waitForExistence(timeout: 10))
+    }
+
 }

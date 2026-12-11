@@ -180,3 +180,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Relé multimedia.** Pruebas en local del límite de 40 MiB con y sin longitud declarada, exceso de un byte, ausencia de tipo o firma válida, corte, reintento y recibos incorrectos. Pasaron 68 pruebas del Worker y el contrato de rutas móviles. Los tiempos de red y CPU del plan Free y el almacenamiento real en Cloudinary requieren un vídeo de pruebas en staging.
 
 **Contacto público.** Una sola variable SUPPORT_EMAIL por Worker alimenta soporte, privacidad y términos. Ambos clientes abren el contacto de su entorno. Wrangler local respondió 200 en /privacy, /terms.html y /support con un buzón ficticio. Pasaron 71 pruebas del Worker, la comprobación de las once rutas y las dos compilaciones Kotlin. Falta introducir el buzón real por entorno y comprobar recepción del correo.
+
+## Bloque B · Accesibilidad
+
+**Hoy.** Filas adaptadas a tamaños de accesibilidad, progreso escalable, estado y acción de los cuidados, colores de texto y relleno para modos claro y oscuro y respeto de Reducir movimiento. Prueba UI y captura en AX5 con datos ficticios.

@@ -784,3 +784,5 @@
 "legal.contact" = "Jarri harremanetan laguntza eta moderazio taldearekin";
 
 "deletion.estimate" = "Kontua desgaitu ondoren, 65 minutuko itxaronaldia dago. 1.000 erregistro inguru ezabatzeko, guztira bi ordu pasatxo behar dira. Berriro saiatu behar izanez gero edo ilara luzea bada, denbora gehiago beharko da.";
+
+"ax.undoCare" = "Desmarkatu zaintza hau oker erregistratu baduzu.";

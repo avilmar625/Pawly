@@ -10,13 +10,29 @@ enum PawlyColors {
         accentColor(UserDefaults.standard.string(forKey: "pawly.accent") ?? "forest")
     }
 
-    static func accentColor(_ accent:String)->Color {
+    static var accentFill: Color {
+        accentFill(UserDefaults.standard.string(forKey: "pawly.accent") ?? "forest")
+    }
+
+    static func accentFill(_ accent:String)->Color {
         switch accent {
         case "ocean": return Color(red: 0.10, green: 0.39, blue: 0.57)
         case "berry": return Color(red: 0.48, green: 0.29, blue: 0.50)
-        case "sunset": return Color(red: 0.72, green: 0.34, blue: 0.22)
-        default: return Color(red: 0.17, green: 0.48, blue: 0.39)
+        case "sunset": return Color(red: 159/255, green: 74/255, blue: 45/255)
+        default: return Color(red: 0.13, green: 0.40, blue: 0.31)
         }
+    }
+
+    static func accentColor(_ accent: String) -> Color {
+        let light = UIColor(accentFill(accent))
+        let dark: UIColor
+        switch accent {
+        case "ocean": dark = UIColor(red: 0.48, green: 0.82, blue: 1, alpha: 1)
+        case "berry": dark = UIColor(red: 0.91, green: 0.68, blue: 0.94, alpha: 1)
+        case "sunset": dark = UIColor(red: 1, green: 0.72, blue: 0.58, alpha: 1)
+        default: dark = UIColor(red: 0.56, green: 0.85, blue: 0.69, alpha: 1)
+        }
+        return adaptive(light: light, dark: dark)
     }
 
     /// Dynamic UIKit colors automatically update when the app appearance changes.
@@ -28,7 +44,7 @@ enum PawlyColors {
     static var mint:Color { adaptive(light:UIColor(red:0.88,green:0.95,blue:0.90,alpha:1),dark:UIColor(red:0.13,green:0.22,blue:0.19,alpha:1)) }
     static var canvas:Color { adaptive(light:UIColor(red:0.96,green:0.97,blue:0.94,alpha:1),dark:UIColor(red:0.07,green:0.09,blue:0.08,alpha:1)) }
     static var ink:Color { adaptive(light:UIColor(red:0.13,green:0.20,blue:0.17,alpha:1),dark:.white) }
-    static var muted:Color { adaptive(light:UIColor(red:0.36,green:0.42,blue:0.38,alpha:1),dark:UIColor(red:0.68,green:0.73,blue:0.69,alpha:1)) }
+    static var muted:Color { adaptive(light:UIColor(red:107/255,green:102/255,blue:92/255,alpha:1),dark:UIColor(red:0.68,green:0.73,blue:0.69,alpha:1)) }
     static var peach:Color { adaptive(light:UIColor(red:0.99,green:0.90,blue:0.82,alpha:1),dark:UIColor(red:0.25,green:0.19,blue:0.14,alpha:1)) }
 }
 

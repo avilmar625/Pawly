@@ -13,7 +13,13 @@ private struct PawlyHomeUpcomingItem: Identifiable {
 struct PawlyHomeCareSection: View {
     @EnvironmentObject private var pets: PawlyPetStore
     @StateObject private var reminders = PawlyReminderStore.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .title) private var progressSize: CGFloat = 29
     let pet: PawlyPet
+
+    private var actionLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+    }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
@@ -127,35 +133,31 @@ struct PawlyHomeCareSection: View {
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     Text("\(completedCount)/\(dueTasks.count)")
-                        .font(.system(size: 29, weight: .bold, design: .rounded))
+                        .font(.system(size: progressSize, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     Text("cuidados completados")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.88))
+                        .foregroundStyle(.white)
                 }
                 ProgressView(value: progress)
                     .tint(.white)
                     .background(.white.opacity(0.2), in: Capsule())
                 Text(progressMessage)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.88))
+                    .foregroundStyle(.white)
             }
             .padding(16)
             .background(
-                LinearGradient(
-                    colors: [PawlyColors.primary, PawlyColors.primary.opacity(0.76)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
+                PawlyColors.accentFill,
                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
             )
 
-            HStack(spacing: 8) {
+            actionLayout {
                 Button { addRoutine = true } label: { shortcut("Añadir rutina", "plus.circle.fill") }
                 NavigationLink { PawlyCalendarView(careOnly: true) } label: { shortcut(
                     "Calendario de cuidados",
                     "calendar"
-                ) }
+                ) }.accessibilityIdentifier(typeSize.isAccessibilitySize ? "home.calendar.large" : "home.calendar")
                 NavigationLink { PawlyCareLogsView() } label: { shortcut(
                     "Historial de cuidados",
                     "clock.arrow.circlepath"
@@ -189,7 +191,7 @@ struct PawlyHomeCareSection: View {
             }
             .id("pawly.home.\(scope).today")
 
-            HStack(spacing: 8) {
+            actionLayout {
                 quickAction("Paseo", icon: "figure.walk") {
                     quickCareAction = "Paseo"
                     showQuickCareLog = true
@@ -422,17 +424,16 @@ struct PawlyHomeCareSection: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(.body, design: .default, weight: .semibold))
                     .foregroundStyle(PawlyColors.primary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
                     .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(PawlyColors.ink.opacity(0.07)))
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(PawlyColors.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -485,6 +486,8 @@ struct PawlyHomeCareSection: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(complete ? .isSelected : [])
+        .accessibilityHint(complete ? Text("ax.undoCare") : Text("Marcar como realizada"))
         .disabled(pendingTaskIDs.contains(task.id))
     }
 

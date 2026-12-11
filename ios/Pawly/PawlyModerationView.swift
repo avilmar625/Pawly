@@ -219,7 +219,7 @@ struct PawlyModerationView: View {
                                 Button("Aprobar") {
                                     Task { await runAction { try await store.reviewPlace(place, approve: true) } }
                                 }
-                                .buttonStyle(.borderedProminent).tint(PawlyColors.primary)
+                                .buttonStyle(.borderedProminent).tint(PawlyColors.accentFill)
                                 Button("Rechazar", role: .destructive) {
                                     Task { await runAction { try await store.reviewPlace(place, approve: false) } }
                                 }

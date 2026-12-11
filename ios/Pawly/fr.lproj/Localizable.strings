@@ -784,3 +784,5 @@
 "legal.contact" = "Contacter l’assistance et la modération";
 
 "deletion.estimate" = "Après la désactivation du compte, un délai de 65 minutes est prévu. Comptez un peu plus de deux heures au total pour environ 1 000 entrées. Les nouvelles tentatives ou une file d’attente importante peuvent allonger ce délai.";
+
+"ax.undoCare" = "Décochez ce soin si vous l’avez enregistré par erreur.";

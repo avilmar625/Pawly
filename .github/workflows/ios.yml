@@ -124,6 +124,22 @@ jobs:
         run: |
           firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -destination "platform=iOS Simulator,id=$PAWLY_SIMULATOR_ID" -derivedDataPath build -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/PawlyTests.xcresult" test'
 
+      - name: Export large-text screenshots
+        if: always() && steps.iphone-tests.outcome != 'skipped'
+        run: |
+          if [ -d "$RUNNER_TEMP/PawlyTests.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/PawlyTests.xcresult" --output-path "$RUNNER_TEMP/pawly-attachments"
+            mkdir -p "$RUNNER_TEMP/pawly-accessibility"
+            python3 ios/Tests/export-accessibility.py "$RUNNER_TEMP/pawly-attachments" "$RUNNER_TEMP/pawly-accessibility"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.iphone-tests.outcome != 'skipped'
+        with:
+          name: pawly-accessibility-AX5
+          path: ${{ runner.temp }}/pawly-accessibility/*.png
+          retention-days: 14
+          if-no-files-found: warn
+
       - name: Collect Pawly crash reports after a failed iPhone test
         if: failure() && steps.iphone-tests.outcome == 'failure'
         run: |

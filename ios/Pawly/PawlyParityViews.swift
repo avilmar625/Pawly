@@ -342,7 +342,7 @@ struct PawlyExploreView:View{
      TextField("Ciudad o zona (ej. Málaga)",text:$area).textFieldStyle(.roundedBorder).onChange(of:area){_ in nearMe=false}
      Button{nearMe=true;locationProvider.request()}label:{Label("Usar mi ubicación actual",systemImage:"location.fill").font(.caption.weight(.semibold))}
      TextField("Búsqueda concreta (opcional)",text:$query).textFieldStyle(.roundedBorder)
-     Button{Task{await search()}}label:{HStack{Spacer();if isSearching{ProgressView().tint(.white)};Label("Buscar lugares",systemImage:"magnifyingglass");Spacer()}}.buttonStyle(.borderedProminent).tint(PawlyColors.primary).disabled(isSearching)
+     Button{Task{await search()}}label:{HStack{Spacer();if isSearching{ProgressView().tint(.white)};Label("Buscar lugares",systemImage:"magnifyingglass");Spacer()}}.buttonStyle(.borderedProminent).tint(PawlyColors.accentFill).disabled(isSearching)
     }.padding()
     if !results.isEmpty{Map(coordinateRegion:$region,annotationItems:results){p in MapMarker(coordinate:p.coordinate,tint:.green)}.frame(height:205)}
     if let error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red).padding(.horizontal)}

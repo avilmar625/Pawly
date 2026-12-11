@@ -53,6 +53,8 @@ struct PawlyApp: App {
         return calendar
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -70,6 +72,9 @@ struct PawlyApp: App {
             }
             .environment(\.locale, Locale(identifier: language))
             .environment(\.calendar, calendar)
+            .transaction { transaction in
+                if reduceMotion { transaction.animation = nil; transaction.disablesAnimations = true }
+            }
             .preferredColorScheme(darkMode ? .dark : .light)
             .tint(PawlyColors.accentColor(accent))
             .environment(\.colorScheme, darkMode ? .dark : .light)

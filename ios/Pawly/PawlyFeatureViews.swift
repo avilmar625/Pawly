@@ -329,7 +329,7 @@ struct CareView:View {
                                                     Text(LocalizedStringKey(category)).font(.caption.weight(.semibold))
                                                         .foregroundStyle(historyCategory == category ? .white:PawlyColors.primary)
                                                         .padding(.horizontal,12).padding(.vertical,8)
-                                                        .background(historyCategory == category ? PawlyColors.primary:PawlyColors.mint,in:Capsule())
+                                                        .background(historyCategory == category ? PawlyColors.accentFill:PawlyColors.mint,in:Capsule())
                                                 }.buttonStyle(.plain)
                                             }
                                         }
@@ -806,7 +806,7 @@ struct CareTaskSheet:View {
                                         .font(.caption.weight(.semibold))
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 9)
-                                        .background(selectedDays.contains(day) ? PawlyColors.primary : PawlyColors.mint,
+                                        .background(selectedDays.contains(day) ? PawlyColors.accentFill : PawlyColors.mint,
                                                     in: Circle())
                                         .foregroundStyle(selectedDays.contains(day) ? .white : PawlyColors.ink)
                                 }.buttonStyle(.plain)
@@ -892,7 +892,7 @@ struct PetSharingSheet:View {
                             Text("\(invitation.ownerName) quiere compartir «\(invitation.petName)» contigo.")
                             Text(invitation.role=="reader" ? "Acceso de solo lectura":"Acceso de edición").font(.caption).foregroundStyle(.secondary)
                             HStack {
-                                Button("Aceptar"){respond(invitation,true)}.buttonStyle(.borderedProminent).tint(PawlyColors.primary)
+                                Button("Aceptar"){respond(invitation,true)}.buttonStyle(.borderedProminent).tint(PawlyColors.accentFill)
                                 Button("Rechazar",role:.destructive){respond(invitation,false)}.buttonStyle(.bordered)
                             }
                         }.padding(.vertical,4)
@@ -1475,7 +1475,7 @@ struct PeopleSearchSheet:View {
                                     do {try await store.setFollowing(user,follow:!user.following);await searchNow()}
                                     catch {status=PawlyServiceMessage.key(for: error)}
                                 }
-                            }.buttonStyle(.borderedProminent).tint(PawlyColors.primary)
+                            }.buttonStyle(.borderedProminent).tint(PawlyColors.accentFill)
                             Button("Mensaje") {
                                 Task {do{_ = try await store.startConversation(username:user.username);status="Conversación creada. Ya aparece en la pestaña Mensajes."}catch{status=PawlyServiceMessage.key(for: error)}}
                             }.buttonStyle(.bordered)
@@ -2031,7 +2031,7 @@ struct ChatView:View {
                 }
             }
             .padding(12)
-            .background(message.senderID == store.uid ? PawlyColors.primary : PawlyColors.surface,in:RoundedRectangle(cornerRadius:15))
+            .background(message.senderID == store.uid ? PawlyColors.accentFill : PawlyColors.surface,in:RoundedRectangle(cornerRadius:15))
             if message.senderID != store.uid { Spacer(minLength: 28) }
         }
     }

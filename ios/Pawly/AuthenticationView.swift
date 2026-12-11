@@ -82,7 +82,7 @@ struct AuthenticationView: View {
                                 .fontWeight(.bold)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 17)
-                        .background(PawlyColors.primary, in: RoundedRectangle(cornerRadius: 16))
+                        .background(PawlyColors.accentFill, in: RoundedRectangle(cornerRadius: 16))
                         .foregroundStyle(.white)
                     }
                     .accessibilityIdentifier("auth.submit")
