@@ -250,7 +250,7 @@ struct PawlyDiaryGallery: View {
                         Group {
                             switch item {
                             case .photo(let url):
-                                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { PawlyColors.mint }
+                                PawlyThumbnail(url: url, width: 360)
                             case .video(let url): PawlyVideoPreview(url: url).poster
                             }
                         }.frame(width: 150, height: 115).clipShape(RoundedRectangle(cornerRadius: 12))
@@ -299,11 +299,14 @@ struct PawlyPetGallery: View {
             if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red); Button("Reintentar") { Task { await load() } }.disabled(busy) }
             if busy { ProgressView() }
             let items=visible
+            if !busy && error == nil && items.isEmpty && !more {
+                Text("gallery.empty").foregroundStyle(.secondary).padding()
+            }
             LazyVGrid(columns:[GridItem(.adaptive(minimum:92),spacing:3)],spacing:3) {
                 ForEach(items,id:\.self) { item in
                     Color.clear.aspectRatio(1,contentMode:.fit).overlay {
                         if item.isVideo { PawlyVideoPreview(url:item.url).poster }
-                        else { AsyncImage(url:item.url) { image in image.resizable().scaledToFill() } placeholder:{PawlyColors.mint} }
+                        else { PawlyThumbnail(url: item.url, width: 360) }
                     }.clipped().modifier(PawlyMediaLink(item:item,items:items))
                 }
             }
@@ -354,5 +357,30 @@ struct PawlyPetGallery: View {
             try await pets.addGalleryMedia(pet,image:picture,video:video)
             image.clear();clip.clear();adding=false;await load()
         } catch { self.error=PawlyServiceMessage.key(for:error) }
+    }
+}
+
+/// Keep the viewer URL intact and fall back when a delivery account restricts transformations.
+struct PawlyThumbnail: View {
+    let url: URL
+    let width: Int
+
+    var body: some View {
+        let preview = PawlyImagePreview.url(url, width: width)
+        AsyncImage(url: preview) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else if phase.error != nil && preview != url {
+                AsyncImage(url: url) { fallback in
+                    if let image = fallback.image { image.resizable().scaledToFill() }
+                    else if fallback.error != nil { Image(systemName: "photo").accessibilityLabel("Fotografía") }
+                    else { ProgressView() }
+                }
+            } else if phase.error != nil {
+                Image(systemName: "photo").accessibilityLabel("Fotografía")
+            } else {
+                ProgressView()
+            }
+        }
     }
 }

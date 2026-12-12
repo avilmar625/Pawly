@@ -26,7 +26,7 @@ struct PawlyPetHeader: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    AsyncImage(url: pets.selectedPet.flatMap { URL(string: $0.photoURL) }) { phase in
+                    AsyncImage(url: pets.selectedPet.flatMap { URL(string: $0.photoURL) }.map { PawlyImagePreview.url($0, width: 180) }) { phase in
                         if let image = phase.image { image.resizable().scaledToFill() }
                         else { Image(systemName: "pawprint.fill").foregroundStyle(PawlyColors.primary) }
                     }

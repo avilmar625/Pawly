@@ -40,7 +40,7 @@ struct FeedPostCard:View {
                 VStack(alignment:.leading,spacing:2){post.categoryCaption.font(.caption).foregroundStyle(PawlyColors.muted)};Spacer();if let d=post.createdAt{Text(d.formatted(date:.abbreviated,time:.omitted)).font(.caption2).foregroundStyle(.secondary)}}
             PawlyPostBody(post:post)
             if !post.imageURL.isEmpty, let url=URL(string:post.imageURL) {
-                AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+                PawlyThumbnail(url: url, width: 1080)
                     .frame(maxWidth:.infinity).frame(height:220).clipShape(RoundedRectangle(cornerRadius:14)).pawlyPhoto(url).accessibilityIdentifier("feed.photo")
             }
             if !post.videoURL.isEmpty, let url=URL(string:post.videoURL) {

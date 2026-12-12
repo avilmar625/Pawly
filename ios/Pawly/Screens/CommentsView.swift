@@ -46,7 +46,7 @@ struct CommentsView:View {
                             }
                             PawlyPostBody(post:post)
                             if !post.imageURL.isEmpty,let url=URL(string:post.imageURL) {
-                                AsyncImage(url:url){image in image.resizable().scaledToFill()}placeholder:{ProgressView()}
+                                PawlyThumbnail(url: url, width: 1080)
                                     .frame(maxWidth:.infinity).frame(height:190).clipShape(RoundedRectangle(cornerRadius:12)).pawlyPhoto(url)
                             }
                             if !post.videoURL.isEmpty,let url=URL(string:post.videoURL) {
@@ -56,6 +56,7 @@ struct CommentsView:View {
                     } header: { Text("Publicación") }
                     Section("Comentarios") {
                         if loading { ProgressView() }
+                        else if roots.isEmpty && error == nil { Text("comments.empty").foregroundStyle(.secondary) }
                         ForEach(roots, id: \.self) { id in
                             thread(id)
                         }
@@ -129,7 +130,7 @@ struct CommentsView:View {
         listener = store.listenComments(postID: post.id, limit: limit) { result in
             loading = false
             switch result {
-            case .success(let page): comments = page.0; more = page.1
+            case .success(let page): comments = page.0; more = page.1; error = nil
             case .failure(let failure): error = PawlyServiceMessage.key(for: failure)
             }
         }

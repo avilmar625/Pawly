@@ -42,6 +42,8 @@ struct ChatView:View {
                                 Button("Reintentar") { listen() }
                             } else if historyLoading {
                                 ProgressView()
+                            } else if messages.isEmpty {
+                                Text("chat.empty").foregroundStyle(.secondary)
                             } else if hasOlderMessages {
                                 Button("Cargar más") {
                                     messageLimit += Self.pageSize
@@ -118,7 +120,7 @@ struct ChatView:View {
                     Text(message.text).foregroundStyle(message.senderID == store.uid ? .white : PawlyColors.ink)
                 }
                 if !message.imageURL.isEmpty, let url=URL(string:message.imageURL) {
-                    AsyncImage(url:url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+                    PawlyThumbnail(url: url, width: 480)
                         .frame(width:140,height:100).clipShape(RoundedRectangle(cornerRadius:10)).pawlyPhoto(url)
                 }
                 if !message.videoURL.isEmpty, let url=URL(string:message.videoURL) {

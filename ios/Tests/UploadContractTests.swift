@@ -21,6 +21,19 @@ import Foundation
             precondition(video.folder == "pawly/" + folder + "/owner")
             precondition((try? PawlyUploadContract(cloud: "cloud", resource: "image", folder: folder, owner: "owner")) == nil)
         }
+        let original = URL(string: asset.secure_url)!
+        let thumbnail = PawlyImagePreview.url(original, width: 360)
+        precondition(thumbnail.path == "/cloud/image/upload/c_limit,w_360,q_auto/v1/pawly/post-photos/owner/asset.jpg")
+        precondition(PawlyImagePreview.url(thumbnail, width: 360) == thumbnail)
+        for link in [
+            "https://res.cloudinary.com/cloud/image/upload/s--private--/v1/pawly/post-photos/user/file.jpg",
+            "https://res.cloudinary.com/cloud/image/authenticated/v1/pawly/post-photos/user/file.jpg",
+            "https://example.com/cloud/image/upload/v1/pawly/photo.jpg",
+            asset.secure_url + "?token=private"
+        ] {
+            let url = URL(string: link)!
+            precondition(PawlyImagePreview.url(url, width: 128) == url)
+        }
         let movie = URL(string: "https://res.cloudinary.com/cloud/video/upload/v1/pawly/post-videos/a/clip.mp4")!
         precondition(PawlyVideoPoster.url(for: movie)?.path == "/cloud/video/upload/c_limit,w_640,q_auto/v1/pawly/post-videos/a/clip.jpg")
         precondition(PawlyVideoPoster.url(for: URL(string: "https://res.cloudinary.com/cloud/video/upload/s--private--/clip.mp4")!) == nil)

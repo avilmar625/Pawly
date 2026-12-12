@@ -93,6 +93,23 @@ struct PawlyUploadContract {
     }
 }
 
+enum PawlyImagePreview {
+    static func url(_ original: URL, width: Int) -> URL {
+        guard var parts = URLComponents(url: original, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", parts.host == "res.cloudinary.com",
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              parts.query == nil, parts.fragment == nil, (1...1600).contains(width) else { return original }
+        var path = parts.percentEncodedPath.split(separator: "/").map(String.init)
+        guard path.count >= 6, path[1] == "image", path[2] == "upload" else { return original }
+        let version = path[3]
+        let versioned = version.hasPrefix("v") && version.count > 1 && version.dropFirst().allSatisfy(\.isNumber)
+        guard path[versioned ? 4 : 3] == "pawly" else { return original }
+        path.insert("c_limit,w_\(width),q_auto", at: 3)
+        parts.percentEncodedPath = "/" + path.joined(separator: "/")
+        return parts.url ?? original
+    }
+}
+
 enum PawlyVideoPoster {
     static func url(for video: URL) -> URL? {
         guard var components = URLComponents(url: video, resolvingAgainstBaseURL: false),

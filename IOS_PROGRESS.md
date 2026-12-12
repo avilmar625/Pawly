@@ -218,3 +218,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Primer uso y listas.** Hoy ofrece crear la primera mascota al terminar la carga. La prueba de alta pasó desde el nuevo acceso. La cámara, la ubicación, el micrófono y los avisos se solicitan al usar cada función. Se añadieron avisos de desconexión y estados de carga, error y vacío en las listas de salud, agenda, gastos, invitaciones, bloqueos, favoritos, colecciones y avisos. Nuevos textos en siete idiomas.
 
 **Comunidad.** El muro conserva las 50 publicaciones en tiempo real y continúa desde ese cursor para consultar las anteriores. Solo aparece «Cargar más» cuando existe otra página. Se mantienen los bloqueos en ambas direcciones y se permite reintentar una consulta fallida.
+
+**Imágenes.** Se piden miniaturas de Cloudinary según su uso en muro, galería, conversación y cabecera de mascota. El visor usa el original. Pasaron los contratos de URL y la prueba de publicación con foto en el simulador. La entrega de imágenes por el proveedor requiere staging.
