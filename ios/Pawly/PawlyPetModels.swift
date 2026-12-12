@@ -120,7 +120,7 @@ enum PawlyStoreError: LocalizedError {
         case .invalidTask: return "Revisa los datos de la rutina."
         case .invalidDiary: return "El recuerdo debe tener entre 1 y 12 000 caracteres."
         case .diaryLimit: return "Has alcanzado el límite de 500 recuerdos."
-        case .verifyEmail: return "Verifica tu correo electrónico para activar la sincronización del diario."
+        case .verifyEmail: return "Verifica tu correo electrónico para sincronizar los datos de tu mascota."
         case .noSharedAccess: return "No tienes acceso a este perfil compartido."
         case .petNotFound: return "No se ha encontrado el perfil de mascota que intentas editar."
         case .tooManyLegacyCareRecords: return "Hay demasiados registros antiguos para migrarlos en una sola operación. Se han conservado sin cambios; contacta con soporte."

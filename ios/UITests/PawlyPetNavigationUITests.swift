@@ -112,6 +112,11 @@ final class PawlyPetNavigationUITests: XCTestCase {
 
     @MainActor func testMainNavigationAdaptsToDevice() async throws {
         let (app, header) = try await launchSignedIn()
+        // This account has not verified its email. All three reads fail for the same reason.
+        let notices = app.descendants(matching: .any).matching(identifier: "home.sync.error")
+        XCTAssertTrue(notices.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertEqual(notices.count, 1)
+        XCTAssertTrue(app.buttons["home.sync.retry"].exists)
         if UIDevice.current.userInterfaceIdiom == .pad {
             let sidebar = app.descendants(matching: .any)
             let community = sidebar["sidebar.community"].firstMatch

@@ -24,8 +24,14 @@ struct PawlyHomeCareSection: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date()
     @State private var activeDay = Date()
-    @State private var logRetry = 0
+    @State private var loadRetry = 0
     @State private var logError: String?
+    @State private var routineError: String?
+    private var requestID: String { scope + "." + String(loadRetry) }
+    private var notices: [String] {
+        var seen = Set<String>()
+        return [routineError, logError, readError, writeError].compactMap { $0 }.filter { seen.insert($0).inserted }
+    }
     @State private var tasks: [PawlyCareTask] = []
     @State private var passport: [PawlyPassportEntry] = []
     @State private var diaryEntries: [PawlyDiaryEntry] = []
@@ -40,7 +46,8 @@ struct PawlyHomeCareSection: View {
     @State private var addRoutine = false
     @State private var showQuickCareLog = false
     @State private var quickCareAction = "Paseo"
-    @State private var error: String?
+    @State private var readError: String?
+    @State private var writeError: String?
 
     private var scope: String {
         "\(Auth.auth().currentUser?.uid ?? "guest").\(pet.ownerUID ?? "owner").\(pet.id)"
@@ -220,9 +227,6 @@ struct PawlyHomeCareSection: View {
                 PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
                                                storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true)
                 {
-                    if let logError { Text(LocalizedStringKey(logError)).foregroundStyle(.red)
-                        Button("Reintentar") { logRetry += 1 }
-                    }
                     if careLogs.isEmpty {
                         Button { quickCareAction = "Paseo"
                             showQuickCareLog = true
@@ -318,26 +322,39 @@ struct PawlyHomeCareSection: View {
                 .buttonStyle(.plain)
             }
 
-            if let error {
-                Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
+            ForEach(notices, id: \.self) { message in
+                Label {
+                    Text(LocalizedStringKey(message))
+                } icon: {
+                    Image(systemName: "exclamationmark.circle")
+                }
+                .font(.callout)
+                .foregroundStyle(PawlyColors.ink)
+                .accessibilityIdentifier("home.sync.error")
+            }
+            if logError != nil || routineError != nil || readError != nil {
+                Button("Reintentar") { loadRetry += 1 }
+                    .disabled(isLoading)
+                    .accessibilityIdentifier("home.sync.retry")
             }
         }
-        .task(id: pet) {
+        .task(id: requestID) {
             do {
                 for try await updated in try await pets.taskChanges(pet) {
                     if Task.isCancelled { return }
+                    routineError = nil
                     tasks = updated
                 }
             } catch {
-                if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
+                if !Task.isCancelled { routineError = PawlyServiceMessage.key(for: error) }
             }
         }
-        .task(id: scope) { await load() }
+        .task(id: requestID) { await load() }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
         .onChange(of: scenePhase) { phase in if phase == .active { activeDay = Date() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in activeDay = Date() }
         .task(id: scope + String(Calendar.current.startOfDay(for: activeDay).timeIntervalSince1970) +
-            String(logRetry))
+            String(loadRetry))
         {
             do {
                 guard let interval = Calendar.current.dateInterval(of: .day, for: activeDay) else { return }
@@ -379,7 +396,7 @@ struct PawlyHomeCareSection: View {
                 guard selected.id == pet.id, selected.ownerUID == pet.ownerUID else { return }
                 if !careLogs.contains(where: { $0.id == saved.id }) { careLogs.insert(saved, at: 0) }
                 activeDay = Date()
-                if logError != nil { logRetry += 1 }
+                if logError != nil { loadRetry += 1 }
             }
         }
         .alert(
@@ -503,9 +520,9 @@ struct PawlyHomeCareSection: View {
             tasks = try await loadedTasks
             passport = (try? await loadedPassport) ?? []
             diaryEntries = (try? await loadedDiary) ?? []
-            error = nil
+            readError = nil
         } catch {
-            self.error = PawlyServiceMessage.key(for: error)
+            if !Task.isCancelled { readError = PawlyServiceMessage.key(for: error) }
         }
     }
 
@@ -567,10 +584,11 @@ struct PawlyHomeCareSection: View {
         pendingTaskIDs.insert(task.id)
         defer { pendingTaskIDs.remove(task.id) }
         do {
+            writeError = nil
             try await pets.setRoutine(task, completed: checked, day: todayKey, pet: pet)
             await load()
         } catch {
-            self.error = PawlyServiceMessage.key(for: error)
+            writeError = PawlyServiceMessage.key(for: error)
         }
     }
 }
