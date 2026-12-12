@@ -192,8 +192,17 @@ final class PawlyPetNavigationUITests: XCTestCase {
         app.tabBars.buttons.element(boundBy: 2).tap()
         let sections = app.buttons["explore.sections.large"]
         XCTAssertTrue(sections.waitForExistence(timeout: 10))
-        sections.tap()
-        app.buttons["explore.section.1"].tap()
+        XCTAssertFalse(sections.label.isEmpty)
+        XCTAssertTrue(sections.isHittable)
+        // The fixed header is outside the scrolling list. Tap its actual centre without asking
+        // XCTest to scroll the menu into view on iOS 18.
+        let frame = sections.frame
+        XCTAssertTrue(app.frame.contains(frame))
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX - app.frame.minX, dy: frame.midY - app.frame.minY)).tap()
+        let search = app.buttons["explore.section.1"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
         XCTAssertTrue(app.textFields["explore.area"].exists)
         let map = app.buttons["explore.map"]
         XCTAssertTrue(map.isHittable)

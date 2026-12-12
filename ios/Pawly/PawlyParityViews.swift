@@ -344,9 +344,15 @@ struct PawlyExploreView:View{
          else { Text(LocalizedStringKey(pages[index])) }
         }.accessibilityIdentifier("explore.section."+String(index))
        }
-      } label:{ Label(LocalizedStringKey(pages[page]),systemImage:"list.bullet").fixedSize(horizontal:false,vertical:true) }
-       .accessibilityIdentifier("explore.sections.large")
-      Spacer()
+      } label:{
+       Label(LocalizedStringKey(pages[page]),systemImage:"list.bullet")
+        .fixedSize(horizontal:false,vertical:true)
+        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+        .contentShape(Rectangle())
+      }
+      .accessibilityIdentifier("explore.sections.large")
+      .padding(.leading,10)
+      .padding(.vertical,6)
      } else {
       ForEach(pages.indices,id:\.self){index in
        Button { page=index } label:{
