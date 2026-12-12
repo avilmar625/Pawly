@@ -208,3 +208,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Recurrencia iOS/Android.** Los dos clientes usan los mismos nueve casos de calendario. Una rutina diaria creada como `Diario` en Android solo aparecía en la fecha actual en el calendario iOS. Se reprodujo el fallo y se corrigió la lectura de ese valor. Pasaron el contrato Swift y `SharedCareScheduleTest` con Gradle.
 
 **Cobertura.** xccov midió 8.150 de 30.084 líneas ejecutables de Pawly.app (27,09 %) en la ejecución de integración y presentación. CI exige un mínimo inicial del 25 % y rechaza informes sin el binario de la app.
+
+**Flujos de interfaz.** Pasaron alta de mascota, guardar recordatorio, publicación con foto, envío de chat, exportación y restauración y encolado de borrado. Se corrigió el usuario de prueba incompleto que impedía guardar la primera mascota. Solo en simulador Debug y con el proyecto demo se inyectan imagen, transporte de subida y archivo de restauración. Se verificó también la lectura de historial mixto y diario en el emulador.

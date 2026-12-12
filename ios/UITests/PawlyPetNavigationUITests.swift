@@ -15,7 +15,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
-    @MainActor private func launchSignedIn(large: Bool = false) async throws -> (XCUIApplication, XCUIElement) {
+    @MainActor func launchSignedIn(large: Bool = false, verified: Bool = false, chat: Bool = false, empty: Bool = false, fixtures: Bool = false) async throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
         let email = "ui-\(UUID().uuidString)@example.test"
         let password = "local-fixture-123"
@@ -23,11 +23,26 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let account = try await send(to: signup, method: "POST", body: ["email": email, "password": password, "returnSecureToken": true])
         let uid = try XCTUnwrap(account["localId"] as? String)
         let profile = URL(string: "http://127.0.0.1:8080/v1/projects/demo-pawly/databases/(default)/documents/users/" + uid)!
-        let pets = ["Uma", "Nora"].map { name in
+        if verified {
+            let update = URL(string: "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local")!
+            _ = try await send(to: update, method: "POST", body: ["localId": uid, "emailVerified": true], token: "owner")
+        }
+        if chat {
+            let conversation = profile.deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("conversations/" + uid + "_other")
+            _ = try await send(to: conversation, method: "PATCH", body: ["fields": [
+                "participants": ["arrayValue": ["values": [["stringValue": uid], ["stringValue": "other"]]]],
+                "participantNames": ["mapValue": ["fields": ["other": ["stringValue": "Ada"]]]],
+                "lastMessage": ["stringValue": "Hola"]
+            ]], token: "owner")
+        }
+        let pets = (empty ? [] : ["Uma", "Nora"]).map { name in
             ["mapValue": ["fields": ["id": ["stringValue": name], "name": ["stringValue": name]]]]
         }
         _ = try await send(to: profile, method: "PATCH", body: ["fields": [
-            "uid": ["stringValue": uid], "dogProfiles": ["arrayValue": ["values": pets]]
+            "uid": ["stringValue": uid], "username": ["stringValue": "tester"], "usernameLower": ["stringValue": "tester"],
+            "displayName": ["stringValue": "Tester"], "photoUrl": ["stringValue": ""], "isPublic": ["booleanValue": false],
+            "dogProfiles": ["arrayValue": ["values": pets]]
         ]], token: "owner")
         if large {
             for name in ["Uma", "Nora"] {
@@ -54,11 +69,13 @@ final class PawlyPetNavigationUITests: XCTestCase {
         // Reopen the authenticated session to test persistence and dismiss the OS credential sheet.
         app.terminate()
         app.launchArguments = ["-PawlyLocalEmulators"]
+        if fixtures { app.launchArguments.append("-PawlyFixtureFiles") }
         if large {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-pawly.language", "es"]
         }
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20))
+        if empty { return (app, header) }
         let loaded = NSPredicate(format: "value == %@ OR value == %@", "Uma", "Nora")
         let petReady = XCTNSPredicateExpectation(predicate: loaded, object: header)
         XCTAssertEqual(XCTWaiter.wait(for: [petReady], timeout: 12), .completed)

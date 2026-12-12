@@ -65,7 +65,7 @@ struct MessagesView:View {
                         .background(unread > 0 ? PawlyColors.mint.opacity(0.45) : Color.clear,in:RoundedRectangle(cornerRadius:12))
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).accessibilityIdentifier("chat.row")
                 }
             }.navigationTitle("Mensajes").toolbar{ToolbarItem(placement:.topBarTrailing){Button{newChat=true} label:{Label("Nuevo mensaje",systemImage:"square.and.pencil").labelStyle(.iconOnly)}.accessibilityIdentifier("chat.new")}}
                 .onAppear {

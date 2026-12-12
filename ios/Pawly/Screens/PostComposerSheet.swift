@@ -35,6 +35,17 @@ struct PostComposerSheet:View {
                 Picker("Tipo",selection:$category){Text("Historia").tag("STORY");Text("Adopción").tag("ADOPTION");Text("Perdido").tag("LOST");Text("Encontrado").tag("FOUND");Text("Acogida").tag("FOSTER")}
                 TextField("¿Qué queréis compartir?",text:$text,axis:.vertical).lineLimit(5...10)
                 Section("Archivo adjunto") {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if PawlyApp.usesFixtureFiles {
+                        Button {
+                            let data = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).pngData { context in
+                                UIColor.green.setFill()
+                                context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+                            }
+                            attachment.capture(data, kind: .photo)
+                        } label: { Text(verbatim: "Fixture") }.accessibilityIdentifier("post.fixturePhoto")
+                    }
+                    #endif
                     PawlyMediaActions { PawlyDraftButtons(draft:attachment,video:false); PawlyDraftButtons(draft:clip,video:true) }
                     PawlyDraftPreview(draft:attachment); PawlyDraftPreview(draft:clip)
                 }

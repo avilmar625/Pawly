@@ -42,6 +42,10 @@ struct PawlyApp: App {
     }
 
     #if DEBUG && targetEnvironment(simulator)
+    static var usesFixtureFiles: Bool {
+        usesLocalEmulators && ProcessInfo.processInfo.arguments.contains("-PawlyFixtureFiles")
+    }
+
     static var usesLocalEmulators: Bool {
         ProcessInfo.processInfo.arguments.contains("-PawlyLocalEmulators")
     }

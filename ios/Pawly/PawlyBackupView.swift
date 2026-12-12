@@ -370,6 +370,12 @@ struct PawlyBackupView: View {
             }
             Section("Restaurar") {
                 Button {
+                    #if DEBUG && targetEnvironment(simulator)
+                    if PawlyApp.usesFixtureFiles, let exportURL {
+                        Task { await restoreBackup(exportURL) }
+                        return
+                    }
+                    #endif
                     importing = true
                 } label: {
                     Label("Seleccionar archivo de copia", systemImage: "square.and.arrow.down")
@@ -384,7 +390,7 @@ struct PawlyBackupView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let message {
-                Section { Text(LocalizedStringKey(message)).foregroundStyle(isError ? .red : PawlyColors.primary) }
+                Section { Text(LocalizedStringKey(message)).foregroundStyle(isError ? .red : PawlyColors.primary).accessibilityIdentifier(isError ? "backup.error" : "backup.result") }
             }
         }
         .navigationTitle("Copias de seguridad")

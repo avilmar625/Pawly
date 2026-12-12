@@ -155,7 +155,7 @@ struct ChatView:View {
             if let issue = voice.error { Text(LocalizedStringKey(issue)).font(.caption) }
             if let mapLink { HStack { Label("Ubicación",systemImage:"map"); Spacer(); Link("Ver detalle",destination:mapLink); Button("Quitar") { self.mapLink=nil } } }
             HStack {
-                TextField("Mensaje", text: $draft, axis: .vertical).focused($typing).lineLimit(1...4).textFieldStyle(.roundedBorder)
+                TextField("Mensaje", text: $draft, axis: .vertical).accessibilityIdentifier("chat.draft").focused($typing).lineLimit(1...4).textFieldStyle(.roundedBorder)
                 if sending { ProgressView() }
                 else {
                     Button(action: send) { Label("Enviar", systemImage: "arrow.up.circle.fill").labelStyle(.iconOnly).font(.title) }
