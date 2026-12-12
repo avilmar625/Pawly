@@ -1,31 +1,51 @@
 import XCTest
 
 final class PawlyPetNavigationUITests: XCTestCase {
-    private func send(to url: URL, method: String, body: [String: Any], token: String? = nil) async throws -> [String: Any] {
+    private func send(to url: URL, method: String, body: [String: Any],
+                      token: String? = nil) async throws -> [String: Any]
+    {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (bytes, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
+        guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode),
+              let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else
+        {
             throw NSError(domain: "Pawly.localFixture", code: (response as? HTTPURLResponse)?.statusCode ?? -1)
         }
         return result
     }
 
-    @MainActor func launchSignedIn(large: Bool = false, verified: Bool = false, chat: Bool = false, empty: Bool = false, fixtures: Bool = false) async throws -> (XCUIApplication, XCUIElement) {
+    @MainActor func launchSignedIn(
+        large: Bool = false,
+        verified: Bool = false,
+        chat: Bool = false,
+        empty: Bool = false,
+        fixtures: Bool = false
+    ) async throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
         let email = "ui-\(UUID().uuidString)@example.test"
         let password = "local-fixture-123"
         let signup = URL(string: "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=local")!
-        let account = try await send(to: signup, method: "POST", body: ["email": email, "password": password, "returnSecureToken": true])
+        let account = try await send(
+            to: signup,
+            method: "POST",
+            body: ["email": email, "password": password, "returnSecureToken": true]
+        )
         let uid = try XCTUnwrap(account["localId"] as? String)
-        let profile = URL(string: "http://127.0.0.1:8080/v1/projects/demo-pawly/databases/(default)/documents/users/" + uid)!
+        let profile =
+            URL(string: "http://127.0.0.1:8080/v1/projects/demo-pawly/databases/(default)/documents/users/" + uid)!
         if verified {
-            let update = URL(string: "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local")!
-            _ = try await send(to: update, method: "POST", body: ["localId": uid, "emailVerified": true], token: "owner")
+            let update =
+                URL(string: "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local")!
+            _ = try await send(
+                to: update,
+                method: "POST",
+                body: ["localId": uid, "emailVerified": true],
+                token: "owner"
+            )
         }
         if chat {
             let conversation = profile.deletingLastPathComponent().deletingLastPathComponent()
@@ -40,13 +60,15 @@ final class PawlyPetNavigationUITests: XCTestCase {
             ["mapValue": ["fields": ["id": ["stringValue": name], "name": ["stringValue": name]]]]
         }
         _ = try await send(to: profile, method: "PATCH", body: ["fields": [
-            "uid": ["stringValue": uid], "username": ["stringValue": "tester"], "usernameLower": ["stringValue": "tester"],
-            "displayName": ["stringValue": "Tester"], "photoUrl": ["stringValue": ""], "isPublic": ["booleanValue": false],
+            "uid": ["stringValue": uid], "username": ["stringValue": "tester"],
+            "usernameLower": ["stringValue": "tester"],
+            "displayName": ["stringValue": "Tester"], "photoUrl": ["stringValue": ""],
+            "isPublic": ["booleanValue": false],
             "dogProfiles": ["arrayValue": ["values": pets]]
         ]], token: "owner")
         if large {
             for name in ["Uma", "Nora"] {
-                let routine = profile.appendingPathComponent("petCare/"+name+"/tasks/walk")
+                let routine = profile.appendingPathComponent("petCare/" + name + "/tasks/walk")
                 _ = try await send(to: routine, method: "PATCH", body: ["fields": [
                     "title": ["stringValue": "Paseo de la mañana"], "time": ["stringValue": "09:00"],
                     "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
@@ -71,7 +93,12 @@ final class PawlyPetNavigationUITests: XCTestCase {
         app.launchArguments = ["-PawlyLocalEmulators"]
         if fixtures { app.launchArguments.append("-PawlyFixtureFiles") }
         if large {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-pawly.language", "es"]
+            app.launchArguments += [
+                "-UIPreferredContentSizeCategoryName",
+                "UICTContentSizeCategoryAccessibilityXXXL",
+                "-pawly.language",
+                "es"
+            ]
         }
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20))
@@ -87,14 +114,14 @@ final class PawlyPetNavigationUITests: XCTestCase {
         app.tabBars.buttons.element(boundBy: 3).tap()
         let lost = app.buttons["more.lostPet"]
         let people = app.buttons["more.people"]
-        for _ in 0..<4 where !people.isHittable { app.swipeUp() }
+        for _ in 0 ..< 4 where !people.isHittable { app.swipeUp() }
         XCTAssertTrue(people.isHittable)
         people.tap()
-        for _ in 0..<4 where !lost.isHittable { app.swipeUp() }
+        for _ in 0 ..< 4 where !lost.isHittable { app.swipeUp() }
         XCTAssertTrue(lost.isHittable)
         lost.tap()
         let area = app.buttons["lost.selectArea"]
-        for _ in 0..<4 where !area.isHittable { app.swipeUp() }
+        for _ in 0 ..< 4 where !area.isHittable { app.swipeUp() }
         XCTAssertTrue(area.isHittable)
         area.tap()
         let address = app.textFields["map.address"]
@@ -102,10 +129,16 @@ final class PawlyPetNavigationUITests: XCTestCase {
         address.tap()
         address.typeText("41.3874, 2.1686\n")
         let confirm = app.buttons["map.confirm"]
-        let valid = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true AND isHittable == true"), object: confirm)
+        let valid = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "isEnabled == true AND isHittable == true"),
+            object: confirm
+        )
         XCTAssertEqual(XCTWaiter.wait(for: [valid], timeout: 8), .completed)
         confirm.tap()
-        let rounded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "41.39, 2.17"), object: area)
+        let rounded = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "41.39, 2.17"),
+            object: area
+        )
         XCTAssertEqual(XCTWaiter.wait(for: [rounded], timeout: 6), .completed)
     }
 
@@ -134,7 +167,10 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.buttons["settings.close"].tap()
         XCTAssertEqual(header.value as? String, target)
-        XCTAssertTrue(nextMonth.waitForExistence(timeout: 6), "The calendar must remain visible after changing language")
+        XCTAssertTrue(
+            nextMonth.waitForExistence(timeout: 6),
+            "The calendar must remain visible after changing language"
+        )
         XCTAssertTrue(app.buttons["pet.section.1"].label.contains("Health"))
     }
 
@@ -151,12 +187,11 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(calendar.waitForExistence(timeout: 10))
         XCTAssertFalse(calendar.label.isEmpty)
         capture("Hoy", app)
-        for _ in 0..<8 where !calendar.isHittable { app.swipeUp() }
+        for _ in 0 ..< 8 where !calendar.isHittable { app.swipeUp() }
         XCTAssertTrue(calendar.isHittable)
         calendar.tap()
         XCTAssertTrue(app.buttons["calendar.nextMonth"].waitForExistence(timeout: 10))
     }
-
 
     @MainActor func testLargeTypeAgenda() async throws {
         let (app, _) = try await launchSignedIn(large: true)
@@ -173,7 +208,6 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(identifier: "calendar.day.large").firstMatch.exists)
     }
 
-
     @MainActor func testLargeTypePetSelection() async throws {
         let (app, header) = try await launchSignedIn(large: true)
         let old = try XCTUnwrap(header.value as? String)
@@ -186,7 +220,6 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pet.share"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["pet.share"].label.isEmpty)
     }
-
 
     @MainActor func testLargeTypeCommunity() async throws {
         let (app, _) = try await launchSignedIn(large: true)
@@ -203,7 +236,6 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Nuevo mensaje"].waitForExistence(timeout: 8))
     }
 
-
     @MainActor func testLargeTypeExplore() async throws {
         let (app, _) = try await launchSignedIn(large: true)
         app.tabBars.buttons.element(boundBy: 2).tap()
@@ -219,7 +251,6 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["map.layers"].waitForExistence(timeout: 8))
     }
 
-
     @MainActor func testLargeTypeSettingsInDarkMode() async throws {
         let (app, _) = try await launchSignedIn(large: true)
         app.buttons["pet.settings"].tap()
@@ -231,7 +262,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: dark)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 4), .completed)
         let ocean = app.buttons["settings.accent.large.ocean"]
-        for _ in 0..<4 where !ocean.isHittable { app.swipeUp() }
+        for _ in 0 ..< 4 where !ocean.isHittable { app.swipeUp() }
         XCTAssertTrue(ocean.isHittable)
         ocean.tap()
         XCTAssertTrue(ocean.isSelected)
@@ -242,14 +273,15 @@ final class PawlyPetNavigationUITests: XCTestCase {
         var pixel = [UInt8](repeating: 0, count: 4)
         try pixel.withUnsafeMutableBytes { buffer in
             let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
-                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+                                                  bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
             context.interpolationQuality = .high
             context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         }
         XCTAssertLessThan(pixel.prefix(3).map(Int.init).reduce(0, +) / 3, 125)
         capture("Ajustes", app)
         let language = app.buttons["settings.language"]
-        for _ in 0..<6 where !language.isHittable { app.swipeUp() }
+        for _ in 0 ..< 6 where !language.isHittable { app.swipeUp() }
         XCTAssertTrue(language.isHittable)
     }
 

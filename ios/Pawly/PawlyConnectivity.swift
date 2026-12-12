@@ -10,7 +10,9 @@ final class PawlyConnectivity: ObservableObject {
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             let offline = path.status != .satisfied
-            Task { @MainActor in self?.offline = offline }
+            Task { @MainActor in
+                self?.offline = offline
+            }
         }
         monitor.start(queue: DispatchQueue(label: "Pawly.Connectivity"))
     }

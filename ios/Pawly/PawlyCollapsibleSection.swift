@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Native DisclosureGroup with a per-section expansion preference.
 struct PawlyPersistentDisclosureGroup<Content: View>: View {
-    let indent:CGFloat
+    let indent: CGFloat
     let title: String
     let subtitle: String?
     let icon: String?
@@ -18,7 +18,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         title: String,
         subtitle: String? = nil,
         icon: String? = nil,
-        indent:CGFloat = 0,
+        indent: CGFloat = 0,
         storageKey: String,
         headerIdentifier: String? = nil,
         defaultExpanded: Bool = true,
@@ -27,7 +27,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
         onAdd: (() -> Void)? = nil,
         @ViewBuilder content: () -> Content
     ) {
-        self.indent=indent
+        self.indent = indent
         self.title = title
         self.subtitle = subtitle
         self.icon = icon
@@ -48,45 +48,46 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
                 Button { isExpanded.toggle() } label: {
                     header
                 }.buttonStyle(.borderless)
-                .accessibilityIdentifier(headerIdentifier)
-                .accessibilityValue(Text(isExpanded ? "Contraer" : "Expandir"))
+                    .accessibilityIdentifier(headerIdentifier)
+                    .accessibilityValue(Text(isExpanded ? "Contraer" : "Expandir"))
                 if let onAdd {
                     Button(action: onAdd) {
                         Image(systemName: "plus.circle.fill").font(.title3).frame(width: 44, height: 44)
-                    }.buttonStyle(.borderless).accessibilityLabel("Añadir registro").accessibilityHint(Text(LocalizedStringKey(title)))
+                    }.buttonStyle(.borderless).accessibilityLabel("Añadir registro")
+                        .accessibilityHint(Text(LocalizedStringKey(title)))
                 }
             }
-            .padding(.top,indent > 0 ? 5 : 0)
-            if isExpanded { if indent > 0 { content.padding(.leading,indent) } else { content } }
+            .padding(.top, indent > 0 ? 5 : 0)
+            if isExpanded { if indent > 0 { content.padding(.leading, indent) } else { content } }
         }.tint(tint)
-         .onChange(of: isExpanded) { UserDefaults.standard.set($0, forKey: storageKey) }
+            .onChange(of: isExpanded) { UserDefaults.standard.set($0, forKey: storageKey) }
     }
 
     private var header: some View {
-            HStack(spacing: 11) {
-                if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .frame(width: 36, height: 36)
-                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(LocalizedStringKey(title)).font(.headline).foregroundStyle(PawlyColors.ink)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(LocalizedStringKey(subtitle)).font(.caption).foregroundStyle(PawlyColors.muted)
-                    }
-                }
-                Spacer(minLength: 4)
-                Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(tint)
+        HStack(spacing: 11) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
             }
-            .padding(highlighted ? 12 : 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if highlighted {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous).fill(PawlyColors.mint)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(LocalizedStringKey(title)).font(.headline).foregroundStyle(PawlyColors.ink)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(LocalizedStringKey(subtitle)).font(.caption).foregroundStyle(PawlyColors.muted)
                 }
             }
-            .contentShape(Rectangle())
+            Spacer(minLength: 4)
+            Image(systemName: isExpanded ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(tint)
+        }
+        .padding(highlighted ? 12 : 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if highlighted {
+                RoundedRectangle(cornerRadius: 15, style: .continuous).fill(PawlyColors.mint)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }

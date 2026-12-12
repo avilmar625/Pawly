@@ -35,7 +35,7 @@ final class PawlyChatIntegrationTests: XCTestCase {
         }
         try await seed([(path, ["participants": ["arrayValue": ["values": [
             ["stringValue": uid], ["stringValue": "other-fixture"]
-        ]]]])] + (1...3).map(message))
+        ]]]])] + (1 ... 3).map(message))
         let store = PawlyCommunityStore()
         defer { store.stopMessages() }
         let first = expectation(description: "Only the two latest messages are shown")

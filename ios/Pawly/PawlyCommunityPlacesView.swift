@@ -35,7 +35,7 @@ final class PawlyCommunityPlacesStore: ObservableObject {
                 .whereField("status", isEqualTo: "approved").limit(to: 100).getDocuments()
             async let ownSnapshot = db.collection("communityPlaces")
                 .whereField("authorUid", isEqualTo: uid).limit(to: 100).getDocuments()
-            let (approvedResult, ownResult) = try await (approvedSnapshot, ownSnapshot)
+            let (approvedResult, ownResult) = try await(approvedSnapshot, ownSnapshot)
             approved = approvedResult.documents.compactMap(Self.mapPlace)
                 .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
             mine = ownResult.documents.compactMap(Self.mapPlace)
@@ -64,8 +64,8 @@ final class PawlyCommunityPlacesStore: ObservableObject {
             cleanLocation.count >= 3, cleanLocation.count <= 120,
             cleanDescription.count >= 10, cleanDescription.count <= 500,
             categories.contains(category),
-            (-90...90).contains(coordinate.latitude),
-            (-180...180).contains(coordinate.longitude)
+            (-90 ... 90).contains(coordinate.latitude),
+            (-180 ... 180).contains(coordinate.longitude)
         else { throw PawlyCommunityPlaceError.invalidPlace }
 
         _ = try await PawlyBackendClient.postJSON(
@@ -103,8 +103,8 @@ final class PawlyCommunityPlacesStore: ObservableObject {
             cleanLocation.count >= 3, cleanLocation.count <= 120,
             cleanDescription.count >= 10, cleanDescription.count <= 500,
             categories.contains(category),
-            (-90...90).contains(coordinate.latitude),
-            (-180...180).contains(coordinate.longitude)
+            (-90 ... 90).contains(coordinate.latitude),
+            (-180 ... 180).contains(coordinate.longitude)
         else { throw PawlyCommunityPlaceError.invalidPlace }
 
         try await db.collection("communityPlaces").document(place.id).updateData([
@@ -175,14 +175,14 @@ struct PawlyCommunityPlacesView: View {
 
     var body: some View {
         List {
-            let pins=store.approved.compactMap { place -> PawlyDirectoryPin? in
-                guard let lat=place.latitude, let lon=place.longitude else {return nil}
-                let point=CLLocationCoordinate2D(latitude:lat,longitude:lon)
-                guard CLLocationCoordinate2DIsValid(point) else {return nil}
-                return PawlyDirectoryPin(id:place.id,name:place.name,coordinate:point)
+            let pins = store.approved.compactMap { place -> PawlyDirectoryPin? in
+                guard let lat = place.latitude, let lon = place.longitude else { return nil }
+                let point = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+                guard CLLocationCoordinate2DIsValid(point) else { return nil }
+                return PawlyDirectoryPin(id: place.id, name: place.name, coordinate: point)
             }
             if !pins.isEmpty {
-                PawlyDirectoryMap(pins:pins) { id in selectedPlace=store.approved.first(where:{$0.id==id}) }
+                PawlyDirectoryMap(pins: pins) { id in selectedPlace = store.approved.first(where: { $0.id == id }) }
             }
             Section {
                 Button { showCreate = true } label: {
@@ -226,8 +226,12 @@ struct PawlyCommunityPlacesView: View {
                             .tint(PawlyColors.primary)
                         Button(role: .destructive) {
                             Task {
-                                do { try await store.deleteOwn(place) }
-                                catch { actionError = PawlyServiceMessage.key(for: error) }
+                                do {
+                                    try await store.deleteOwn(place)
+                                }
+                                catch {
+                                    actionError = PawlyServiceMessage.key(for: error)
+                                }
                             }
                         } label: { Label("Eliminar", systemImage: "trash") }
                     }
@@ -240,7 +244,9 @@ struct PawlyCommunityPlacesView: View {
         .navigationTitle("Lugares de la comunidad")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showCreate = true } label: { Label("Proponer un lugar",systemImage:"plus").labelStyle(.iconOnly) }
+                Button { showCreate = true } label: {
+                    Label("Proponer un lugar", systemImage: "plus").labelStyle(.iconOnly)
+                }
             }
         }
         .task { await store.load() }
@@ -300,7 +306,8 @@ struct PawlyCommunityPlaceDetailView: View {
             List {
                 Section {
                     Text(place.name).font(.title2.bold())
-                    Text(LocalizedStringKey(place.category)).font(.caption.weight(.semibold)).foregroundStyle(PawlyColors.primary)
+                    Text(LocalizedStringKey(place.category)).font(.caption.weight(.semibold))
+                        .foregroundStyle(PawlyColors.primary)
                     Text(place.description)
                     Label(place.location, systemImage: "mappin.and.ellipse")
                     if let latitude = place.latitude, let longitude = place.longitude {
@@ -324,13 +331,18 @@ struct PawlyCommunityPlaceDetailView: View {
                 ForEach(["Contenido inapropiado", "Spam o fraude", "Información falsa"], id: \.self) { reason in
                     Button(LocalizedStringKey(reason)) {
                         Task {
-                            guard let user = Auth.auth().currentUser, user.isEmailVerified else { reportMessage = "Verifica tu correo electrónico."; return }
+                            guard let user = Auth.auth().currentUser, user.isEmailVerified else { reportMessage = "Verifica tu correo electrónico."
+                                return
+                            }
                             do {
                                 try await Firestore.firestore().collection("reports").addDocument(data: [
-                                    "reporterId":user.uid, "targetType":"place", "targetId":place.id, "reason":reason, "status":"open", "createdAt":FieldValue.serverTimestamp()
+                                    "reporterId": user.uid, "targetType": "place", "targetId": place.id,
+                                    "reason": reason, "status": "open", "createdAt": FieldValue.serverTimestamp()
                                 ])
                                 reportMessage = "Denuncia enviada."
-                            } catch { reportMessage = PawlyServiceMessage.key(for: error) }
+                            } catch {
+                                reportMessage = PawlyServiceMessage.key(for: error)
+                            }
                         }
                     }
                 }
@@ -362,7 +374,8 @@ private struct PawlyCommunityPlaceForm: View {
     @State private var error: String?
 
     init(place: PawlyCommunityPlace? = nil,
-         onSave: @escaping (String, String, String, String, CLLocationCoordinate2D) async throws -> Void) {
+         onSave: @escaping (String, String, String, String, CLLocationCoordinate2D) async throws -> Void)
+    {
         self.existing = place
         self.onSave = onSave
         _name = State(initialValue: place?.name ?? "")
@@ -381,17 +394,23 @@ private struct PawlyCommunityPlaceForm: View {
                 Section("Datos del lugar") {
                     TextField("Nombre", text: $name).onChange(of: name) { name = String($0.prefix(80)) }
                     Picker("Categoría", selection: $category) {
-                        ForEach(["Parque", "Playa", "Restaurante", "Alojamiento", "Ruta", "Veterinario", "Otro"], id: \.self) {
+                        ForEach(
+                            ["Parque", "Playa", "Restaurante", "Alojamiento", "Ruta", "Veterinario", "Otro"],
+                            id: \.self
+                        ) {
                             Text(LocalizedStringKey($0))
                         }
                     }
                     TextField("Dirección o municipio", text: $location)
                         .onChange(of: location) { if $0 != locatedAddress { coordinate = nil } }
                     TextField("Qué lo hace recomendable", text: $description, axis: .vertical)
-                        .lineLimit(3...6)
+                        .lineLimit(3 ... 6)
                         .onChange(of: description) { description = String($0.prefix(500)) }
                     Button { choosingPoint = true } label: {
-                        Label(coordinate == nil ? "Localizar dirección" : "Cambiar ubicación en el mapa", systemImage: "mappin.and.ellipse")
+                        Label(
+                            coordinate == nil ? "Localizar dirección" : "Cambiar ubicación en el mapa",
+                            systemImage: "mappin.and.ellipse"
+                        )
                     }
                     if let coordinate {
                         Text(String(format: "Coordenadas: %.5f, %.5f", coordinate.latitude, coordinate.longitude))
@@ -400,22 +419,32 @@ private struct PawlyCommunityPlaceForm: View {
                 }
                 if let error { Section { Text(LocalizedStringKey(error)).foregroundStyle(.red) } }
             }.listStyle(.plain)
-            .navigationBarTitleDisplayMode(.inline)
-            .interactiveDismissDisabled(saving)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(saving) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button { Task { await saveProposal() } } label: {
-                        if saving { ProgressView() } else { Text(existing == nil ? "Publicar" : "Guardar") }
-                    }.disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || coordinate == nil || description.trimmingCharacters(in: .whitespacesAndNewlines).count < 10)
+                .navigationBarTitleDisplayMode(.inline)
+                .interactiveDismissDisabled(saving)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(saving) }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { Task {
+                            await saveProposal()
+                        } } label: {
+                            if saving { ProgressView() } else { Text(existing == nil ? "Publicar" : "Guardar") }
+                        }
+                        .disabled(saving || name.trimmingCharacters(in: .whitespacesAndNewlines)
+                            .count < 3 || coordinate == nil || description
+                            .trimmingCharacters(in: .whitespacesAndNewlines).count < 10)
+                    }
                 }
-            }
-            .sheet(isPresented: $choosingPoint) {
-                PawlyMapPointPicker(query: location, point: coordinate, title: "Localizar dirección") { label, point in
-                    locatedAddress = label; location = label; coordinate = point; error = nil
+                .sheet(isPresented: $choosingPoint) {
+                    PawlyMapPointPicker(query: location, point: coordinate,
+                                        title: "Localizar dirección")
+                    { label, point in
+                        locatedAddress = label
+                        location = label
+                        coordinate = point
+                        error = nil
+                    }
                 }
-            }
-            .navigationTitle(existing == nil ? "Proponer un lugar" : "Editar propuesta")
+                .navigationTitle(existing == nil ? "Proponer un lugar" : "Editar propuesta")
         }
     }
 
@@ -433,6 +462,5 @@ private struct PawlyCommunityPlaceForm: View {
             self.error = saveError.localizedDescription
         }
     }
-
 
 }

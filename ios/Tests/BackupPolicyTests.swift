@@ -4,8 +4,11 @@ import Foundation
     static func main() throws {
         let profile = ["id": "pet", "name": "Lua"]
         let envelope: [String: Any] = ["format": PawlyBackupPolicy.format, "version": 2, "uid": "fixture",
-            "pets": [["petId": "pet", "privateCare": ["passport": [["id": "one", "data": ["title": "Weight"]]]]]],
-            "profile": ["dogProfiles": [profile]]]
+                                       "pets": [[
+                                           "petId": "pet",
+                                           "privateCare": ["passport": [["id": "one", "data": ["title": "Weight"]]]]
+                                       ]],
+                                       "profile": ["dogProfiles": [profile]]]
         let data = try PawlyBackupPolicy.encode(envelope)
         let decoded = try PawlyBackupPolicy.decode(data, for: "fixture")
         precondition((decoded["pets"] as? [[String: Any]])?.count == 1)

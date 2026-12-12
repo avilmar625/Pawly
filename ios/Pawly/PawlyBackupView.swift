@@ -15,7 +15,8 @@ enum PawlyBackupManager {
         let rawPets = profile["dogProfiles"] as? [[String: Any]] ?? []
         var pets: [[String: Any]] = []
         for rawPet in rawPets {
-            guard let petID = rawPet["id"] as? String, PawlyBackupPolicy.validID(petID) else { throw PawlyBackupError.invalidFormat }
+            guard let petID = rawPet["id"] as? String,
+                  PawlyBackupPolicy.validID(petID) else { throw PawlyBackupError.invalidFormat }
             let privateRoot = userRef.collection("petCare").document(petID)
             let privateCare: [String: Any] = [
                 "passport": try await exportCollection(privateRoot.collection("passport")),
@@ -82,7 +83,8 @@ enum PawlyBackupManager {
         guard let uid = Auth.auth().currentUser?.uid else { throw PawlyBackupError.notSignedIn }
         let payload = try PawlyBackupPolicy.decode(data, for: uid)
         let reminders = try localValues(PawlyLocalReminder.self, key: "localRemindersBase64", in: payload)
-        guard reminders.count <= 500, reminders.allSatisfy({ PawlyBackupPolicy.validID($0.id) }) else { throw PawlyBackupError.invalidFormat }
+        guard reminders.count <= 500,
+              reminders.allSatisfy({ PawlyBackupPolicy.validID($0.id) }) else { throw PawlyBackupError.invalidFormat }
         let localPlaces = try localValues(PawlySavedPlace.self, key: "localSavedPlacesBase64", in: payload)
         let collections = payload["exploreCollections"] as? [[String: Any]] ?? []
         let legacy = collections.first { $0["id"] as? String == "ios-favourites" }?["data"] as? [String: Any]
@@ -97,7 +99,8 @@ enum PawlyBackupManager {
                 do {
                     let current = try transaction.getDocument(userRef)
                     guard let fields = current.data() else { throw PawlyBackupError.profileMissing }
-                    var changes = source.filter { PawlyBackupPolicy.profileFields.contains($0.key) && fields[$0.key] == nil }
+                    var changes = source
+                        .filter { PawlyBackupPolicy.profileFields.contains($0.key) && fields[$0.key] == nil }
                     if let imported = source["dogProfiles"] as? [[String: Any]] {
                         let existing = fields["dogProfiles"] as? [[String: Any]] ?? []
                         guard fields["dogProfiles"] == nil || fields["dogProfiles"] is [[String: Any]] else {
@@ -107,15 +110,21 @@ enum PawlyBackupManager {
                         if merged.count > existing.count { changes["dogProfiles"] = merged }
                     }
                     if !changes.isEmpty { transaction.updateData(changes, forDocument: userRef) }
-                } catch { failure?.pointee = error as NSError }
+                } catch {
+                    failure?.pointee = error as NSError
+                }
                 return nil
             }
         }
         if let contact = payload["privateProfessionalContact"] as? String, !contact.isEmpty {
-            _ = try await insertMissing([(userRef.collection("privateData").document("professionalContact"), ["value": String(contact.prefix(120))])])
+            _ = try await insertMissing([(
+                userRef.collection("privateData").document("professionalContact"),
+                ["value": String(contact.prefix(120))]
+            )])
         }
         if let home = payload["privateHome"] as? [String: Any], !home.isEmpty,
-           var fields = restoreValue(home) as? [String: Any] {
+           var fields = restoreValue(home) as? [String: Any]
+        {
             fields["updatedAt"] = FieldValue.serverTimestamp()
             _ = try await insertMissing([(userRef.collection("privateData").document("home"), fields)])
         }
@@ -127,8 +136,14 @@ enum PawlyBackupManager {
             guard let petID = item["petId"] as? String, !petID.isEmpty else { continue }
             let privateRoot = userRef.collection("petCare").document(petID)
             if let privateCare = item["privateCare"] as? [String: Any] {
-                restoredDocuments += try await restoreCollection(privateCare["passport"], to: privateRoot.collection("passport"))
-                restoredDocuments += try await restoreCollection(privateCare["tasks"], to: privateRoot.collection("tasks"))
+                restoredDocuments += try await restoreCollection(
+                    privateCare["passport"],
+                    to: privateRoot.collection("passport")
+                )
+                restoredDocuments += try await restoreCollection(
+                    privateCare["tasks"],
+                    to: privateRoot.collection("tasks")
+                )
                 // Care logs are immutable audit records whose rules require a new
                 // server timestamp and the original acting user. They are exported
                 // for safekeeping but not forged or re-created by another account.
@@ -142,9 +157,17 @@ enum PawlyBackupManager {
 
             restoredDocuments += try await restoreCollection(shared["passport"], to: sharedRoot.collection("passport"))
             restoredDocuments += try await restoreCollection(shared["tasks"], to: sharedRoot.collection("tasks"))
-            restoredDocuments += try await restoreAgenda(shared["agenda"], to: sharedRoot.collection("agenda"), uid: uid)
+            restoredDocuments += try await restoreAgenda(
+                shared["agenda"],
+                to: sharedRoot.collection("agenda"),
+                uid: uid
+            )
             restoredDocuments += try await restoreDiary(shared["diary"], to: sharedRoot.collection("diary"))
-            restoredDocuments += try await restoreExpenses(shared["expenses"], to: sharedRoot.collection("expenses"), uid: uid)
+            restoredDocuments += try await restoreExpenses(
+                shared["expenses"],
+                to: sharedRoot.collection("expenses"),
+                uid: uid
+            )
             skippedCareLogs += (shared["careLogs"] as? [[String: Any]])?.count ?? 0
 
             if let rawProfile = shared["profile"] as? [String: Any] {
@@ -201,7 +224,9 @@ enum PawlyBackupManager {
         return try await insertMissing(writes)
     }
 
-    private static func restoreAgenda(_ raw: Any?, to collection: CollectionReference, uid: String) async throws -> Int {
+    private static func restoreAgenda(_ raw: Any?, to collection: CollectionReference,
+                                      uid: String) async throws -> Int
+    {
         let records = raw as? [[String: Any]] ?? []
         var writes: [(DocumentReference, [String: Any])] = []
         for record in records {
@@ -257,7 +282,9 @@ enum PawlyBackupManager {
         return try await insertMissing(writes)
     }
 
-    private static func restoreExpenses(_ raw: Any?, to collection: CollectionReference, uid: String) async throws -> Int {
+    private static func restoreExpenses(_ raw: Any?, to collection: CollectionReference,
+                                        uid: String) async throws -> Int
+    {
         let records = raw as? [[String: Any]] ?? []
         var writes: [(DocumentReference, [String: Any])] = []
         for record in records {
@@ -277,7 +304,9 @@ enum PawlyBackupManager {
         return try await insertMissing(writes)
     }
 
-    private static func localValues<T: Decodable>(_ type: T.Type, key: String, in payload: [String: Any]) throws -> [T] {
+    private static func localValues<T: Decodable>(_ type: T.Type, key: String,
+                                                  in payload: [String: Any]) throws -> [T]
+    {
         guard let raw = payload[key] else { return [] }
         guard let encoded = raw as? String else { throw PawlyBackupError.invalidFormat }
         if encoded.isEmpty { return [] }
@@ -289,13 +318,16 @@ enum PawlyBackupManager {
         var count = 0
         // Read the whole group before queuing writes. Firestore retries if a device creates a record concurrently.
         for start in stride(from: 0, to: writes.count, by: 20) {
-            let group = Array(writes[start..<min(start + 20, writes.count)])
+            let group = Array(writes[start ..< min(start + 20, writes.count)])
             let result = try await Firestore.firestore().runTransaction { transaction, failure -> Any? in
                 do {
                     let missing = try group.filter { try !transaction.getDocument($0.0).exists }
                     for (ref, data) in missing { transaction.setData(data, forDocument: ref) }
                     return missing.count
-                } catch { failure?.pointee = error as NSError; return nil }
+                } catch {
+                    failure?.pointee = error as NSError
+                    return nil
+                }
             }
             count += result as? Int ?? 0
         }
@@ -352,10 +384,14 @@ struct PawlyBackupView: View {
     var body: some View {
         Form {
             Section("Copia de seguridad") {
-                Text("Exporta los datos de tu cuenta y de las mascotas que administras. El archivo incluye perfiles, pasaporte, rutinas, agenda, diario, gastos, favoritos y recordatorios locales.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                Text(
+                    "Exporta los datos de tu cuenta y de las mascotas que administras. El archivo incluye perfiles, pasaporte, rutinas, agenda, diario, gastos, favoritos y recordatorios locales."
+                )
+                .font(.subheadline).foregroundStyle(.secondary)
                 Button {
-                    Task { await createBackup() }
+                    Task {
+                        await createBackup()
+                    }
                 } label: {
                     HStack {
                         if busy { ProgressView() }
@@ -371,26 +407,35 @@ struct PawlyBackupView: View {
             Section("Restaurar") {
                 Button {
                     #if DEBUG && targetEnvironment(simulator)
-                    if PawlyApp.usesFixtureFiles, let exportURL {
-                        Task { await restoreBackup(exportURL) }
-                        return
-                    }
+                        if PawlyApp.usesFixtureFiles, let exportURL {
+                            Task {
+                                await restoreBackup(exportURL)
+                            }
+                            return
+                        }
                     #endif
                     importing = true
                 } label: {
                     Label("Seleccionar archivo de copia", systemImage: "square.and.arrow.down")
                 }.disabled(busy)
-                Text("La restauración solo acepta copias de esta misma cuenta y combina los datos recuperables sin borrar registros que ya existan.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "La restauración solo acepta copias de esta misma cuenta y combina los datos recuperables sin borrar registros que ya existan."
+                )
+                .font(.caption).foregroundStyle(.secondary)
             }
             Section("Qué debes saber") {
-                Text("Las fotografías y vídeos se conservan como enlaces de Cloudinary, no se descargan dentro del archivo. Los registros de actividad de cuidados se incluyen para consulta, pero no se recrean porque las reglas de seguridad exigen conservar la autoría original.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Las fotografías y vídeos se conservan como enlaces de Cloudinary, no se descargan dentro del archivo. Los registros de actividad de cuidados se incluyen para consulta, pero no se recrean porque las reglas de seguridad exigen conservar la autoría original."
+                )
+                .font(.caption).foregroundStyle(.secondary)
                 Text("La copia no incluye credenciales, contraseñas ni el archivo de configuración de Firebase.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let message {
-                Section { Text(LocalizedStringKey(message)).foregroundStyle(isError ? .red : PawlyColors.primary).accessibilityIdentifier(isError ? "backup.error" : "backup.result") }
+                Section {
+                    Text(LocalizedStringKey(message)).foregroundStyle(isError ? .red : PawlyColors.primary)
+                        .accessibilityIdentifier(isError ? "backup.error" : "backup.result")
+                }
             }
         }
         .navigationTitle("Copias de seguridad")
@@ -398,7 +443,9 @@ struct PawlyBackupView: View {
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                Task { await restoreBackup(url) }
+                Task {
+                    await restoreBackup(url)
+                }
             case .failure(let error):
                 message = PawlyServiceMessage.key(for: error)
                 isError = true

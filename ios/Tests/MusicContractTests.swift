@@ -10,7 +10,8 @@ struct MusicContractTests {
         precondition(body == caption && decoded?.url == song.url && decoded?.title == song.title)
         for raw in ["http://music.apple.com/es/song/1", "https://music.apple.com.example.org/song/1",
                     "https://other@music.apple.com/song/1", "https://music.apple.com:444/song/1",
-                    "https://music.apple.com/song/1#test", "https://music.apple.com/es/artist/1"] {
+                    "https://music.apple.com/song/1#test", "https://music.apple.com/es/artist/1"]
+        {
             let text = caption + "\n🎵 Test\n" + raw
             precondition(PawlySong.split(text).0 == text && PawlySong.split(text).1 == nil)
         }

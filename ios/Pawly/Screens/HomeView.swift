@@ -39,7 +39,9 @@ struct HomeView: View {
                         Text(LocalizedStringKey(error))
                             .font(.caption)
                             .foregroundStyle(.red)
-                        Button("Reintentar") { Task { await pets.loadPets() } }
+                        Button("Reintentar") { Task {
+                            await pets.loadPets()
+                        } }
                     }
                 }
                 .padding(18)

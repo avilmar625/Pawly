@@ -27,7 +27,8 @@ private struct PawlyMediaLink: ViewModifier {
         if let item, item.url.scheme == "https" || item.url.isFileURL {
             Button { showing = true } label: { content.contentShape(Rectangle()) }
                 .buttonStyle(.borderless).accessibilityLabel(item.isVideo ? "Reproducir vídeo" : "Abrir fotografía")
-                .accessibilityValue(items.count > 1 ? Text("\((items.firstIndex(of: item) ?? 0) + 1)/\(items.count)") : Text(verbatim: ""))
+                .accessibilityValue(items
+                    .count > 1 ? Text("\((items.firstIndex(of: item) ?? 0) + 1)/\(items.count)") : Text(verbatim: ""))
                 .fullScreenCover(isPresented: $showing) {
                     PawlyMediaViewer(items: items.contains(item) ? items : [item], initial: item)
                 }
@@ -36,7 +37,9 @@ private struct PawlyMediaLink: ViewModifier {
 }
 
 private extension PawlyMediaItem {
-    var isVideo: Bool { if case .video = self { return true }; return false }
+    var isVideo: Bool { if case .video = self { return true }
+        return false
+    }
 }
 
 struct PawlyVideoPreview: View {
@@ -49,8 +52,13 @@ struct PawlyVideoPreview: View {
         Group {
             if playing && inline {
                 PawlyFullVideo(url: url).overlay(alignment: .topTrailing) {
-                    Button { playing = false; full = true } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right").padding(12).background(.black.opacity(0.6), in: Circle()).foregroundStyle(.white)
+                    Button { playing = false
+                        full = true
+                    } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").padding(12).background(
+                            .black.opacity(0.6),
+                            in: Circle()
+                        ).foregroundStyle(.white)
                     }.accessibilityLabel("Pantalla completa").buttonStyle(.borderless)
                 }
             } else {
@@ -58,7 +66,7 @@ struct PawlyVideoPreview: View {
                     .buttonStyle(.borderless).accessibilityLabel("Reproducir vídeo")
             }
         }.fullScreenCover(isPresented: $full) { PawlyMediaViewer(items: [.video(url)], initial: .video(url)) }
-         .onDisappear { playing = false }
+            .onDisappear { playing = false }
     }
 
     var poster: some View {
@@ -67,15 +75,15 @@ struct PawlyVideoPreview: View {
             if url.isFileURL {
                 GeometryReader { geometry in
                     if let privatePoster {
-                        Image(uiImage:privatePoster).resizable().scaledToFill()
-                            .frame(width:geometry.size.width,height:geometry.size.height).clipped()
+                        Image(uiImage: privatePoster).resizable().scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                     }
-                }.task(id:url) {
-                    let generator = AVAssetImageGenerator(asset:AVURLAsset(url:url))
+                }.task(id: url) {
+                    let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
                     generator.appliesPreferredTrackTransform = true
-                    generator.maximumSize = CGSize(width:320,height:240)
-                    if let frame = try? await generator.image(at:.zero), !Task.isCancelled {
-                        privatePoster = UIImage(cgImage:frame.image)
+                    generator.maximumSize = CGSize(width: 320, height: 240)
+                    if let frame = try? await generator.image(at: .zero), !Task.isCancelled {
+                        privatePoster = UIImage(cgImage: frame.image)
                     }
                 }
             } else if let poster = PawlyVideoPoster.url(for: url) {
@@ -143,7 +151,10 @@ private struct PawlyFullVideo: View {
             } else { ProgressView() }
         }
         .onAppear { start() }
-        .onDisappear { player?.pause(); player?.replaceCurrentItem(with: nil); player = nil }
+        .onDisappear { player?.pause()
+            player?.replaceCurrentItem(with: nil)
+            player = nil
+        }
     }
 
     private func start() {
@@ -171,7 +182,7 @@ private struct PawlyFullPhoto: View {
                 if url.isFileURL { file = url }
                 else {
                     let (download, response) = try await URLSession.shared.download(from: url)
-                    guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
+                    guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode)
                     else { throw URLError(.badServerResponse) }
                     file = download
                 }
@@ -180,16 +191,18 @@ private struct PawlyFullPhoto: View {
                 try Task.checkCancellation()
                 image = decoded
                 failed = decoded == nil
-            } catch { if !Task.isCancelled { failed = true } }
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
         }
     }
 
     nonisolated private static func decode(_ file: URL) async -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
               let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 3000
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 3000
               ] as CFDictionary) else { return nil }
         return UIImage(cgImage: cg)
     }
@@ -240,7 +253,8 @@ struct PawlyDiaryGallery: View {
     let videos: [String]
     var order: [Int] = []
     var body: some View {
-        let stored = PawlyMediaItem.photos(photos) + videos.compactMap(URL.init(string:)).filter { $0.scheme == "https" }.map(PawlyMediaItem.video)
+        let stored = PawlyMediaItem.photos(photos) + videos.compactMap(URL.init(string:))
+            .filter { $0.scheme == "https" }.map(PawlyMediaItem.video)
         let validOrder = order.count == stored.count && Set(order) == Set(stored.indices)
         let items = validOrder ? order.map { stored[$0] } : stored
         if !items.isEmpty {
@@ -254,7 +268,7 @@ struct PawlyDiaryGallery: View {
                             case .video(let url): PawlyVideoPreview(url: url).poster
                             }
                         }.frame(width: 150, height: 115).clipShape(RoundedRectangle(cornerRadius: 12))
-                         .modifier(PawlyMediaLink(item: item, items: items))
+                            .modifier(PawlyMediaLink(item: item, items: items))
                     }
                 }
             }
@@ -263,100 +277,142 @@ struct PawlyDiaryGallery: View {
 }
 
 struct PawlyPetGallery: View {
-    let pet:PawlyPet
-    @EnvironmentObject private var pets:PawlyPetStore
-    @State private var dates:[PawlyMediaItem:Date]=[:]
-    @State private var filter=0
-    @State private var newest=true
-    @State private var cursor:DocumentSnapshot?
-    @State private var more=false
-    @State private var adding=false
-    @State private var busy=false
-    @State private var error:String?
-    @StateObject private var image=PawlyAttachmentDraft()
-    @StateObject private var clip=PawlyAttachmentDraft(maximumDuration:60)
+    let pet: PawlyPet
+    @EnvironmentObject private var pets: PawlyPetStore
+    @State private var dates: [PawlyMediaItem: Date] = [:]
+    @State private var filter = 0
+    @State private var newest = true
+    @State private var cursor: DocumentSnapshot?
+    @State private var more = false
+    @State private var adding = false
+    @State private var busy = false
+    @State private var error: String?
+    @StateObject private var image = PawlyAttachmentDraft()
+    @StateObject private var clip = PawlyAttachmentDraft(maximumDuration: 60)
 
-    private var visible:[PawlyMediaItem] {
-        dates.keys.filter { filter==0 || ($0.isVideo ? filter==2 : filter==1) }.sorted {
-            let a=dates[$0] ?? .distantPast, b=dates[$1] ?? .distantPast
-            if a==b { return $0.url.absoluteString < $1.url.absoluteString }
-            return newest ? a>b : a<b
+    private var visible: [PawlyMediaItem] {
+        dates.keys.filter { filter == 0 || ($0.isVideo ? filter == 2 : filter == 1) }.sorted {
+            let a = dates[$0] ?? .distantPast, b = dates[$1] ?? .distantPast
+            if a == b { return $0.url.absoluteString < $1.url.absoluteString }
+            return newest ? a > b : a < b
         }
     }
 
-    var body:some View {
+    var body: some View {
         ScrollView {
             HStack {
-                Picker("Filtrar",selection:$filter) { Text("Todos").tag(0); Text("Fotografía").tag(1); Text("Vídeo").tag(2) }.pickerStyle(.menu)
+                Picker("Filtrar", selection: $filter) { Text("Todos").tag(0)
+                    Text("Fotografía").tag(1)
+                    Text("Vídeo").tag(2)
+                }.pickerStyle(.menu)
                 Spacer()
-                Button { newest.toggle(); Task { await load() } } label:{ Label(newest ? "Más recientes":"Más antiguos",systemImage:"arrow.up.arrow.down") }.disabled(busy)
+                Button { newest.toggle()
+                    Task {
+                        await load()
+                    }
+                } label: { Label(
+                    newest ? "Más recientes" : "Más antiguos",
+                    systemImage: "arrow.up.arrow.down"
+                ) }.disabled(busy)
             }
             if adding {
-                PawlyMediaActions { PawlyDraftButtons(draft:image,video:false); PawlyDraftButtons(draft:clip,video:true) }
-                PawlyDraftPreview(draft:image); PawlyDraftPreview(draft:clip)
-                Button("Guardar") { Task { await save() } }.disabled(busy || image.loading || clip.loading || (!image.hasAttachment && !clip.hasAttachment))
+                PawlyMediaActions { PawlyDraftButtons(draft: image, video: false)
+                    PawlyDraftButtons(draft: clip, video: true)
+                }
+                PawlyDraftPreview(draft: image)
+                PawlyDraftPreview(draft: clip)
+                Button("Guardar") { Task {
+                    await save()
+                } }
+                .disabled(busy || image.loading || clip.loading || (!image.hasAttachment && !clip.hasAttachment))
             }
-            if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red); Button("Reintentar") { Task { await load() } }.disabled(busy) }
+            if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red)
+                Button("Reintentar") { Task {
+                    await load()
+                } }.disabled(busy)
+            }
             if busy { ProgressView() }
-            let items=visible
+            let items = visible
             if !busy && error == nil && items.isEmpty && !more {
                 Text("gallery.empty").foregroundStyle(.secondary).padding()
             }
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:92),spacing:3)],spacing:3) {
-                ForEach(items,id:\.self) { item in
-                    Color.clear.aspectRatio(1,contentMode:.fit).overlay {
-                        if item.isVideo { PawlyVideoPreview(url:item.url).poster }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 3)], spacing: 3) {
+                ForEach(items, id: \.self) { item in
+                    Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+                        if item.isVideo { PawlyVideoPreview(url: item.url).poster }
                         else { PawlyThumbnail(url: item.url, width: 360) }
-                    }.clipped().modifier(PawlyMediaLink(item:item,items:items))
+                    }.clipped().modifier(PawlyMediaLink(item: item, items: items))
                 }
             }
-            if more { Button("Cargar más") { Task { await load(next:true) } }.disabled(busy) }
+            if more { Button("Cargar más") { Task {
+                await load(next: true)
+            } }.disabled(busy) }
         }.padding(.horizontal).navigationTitle("Galería").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button { adding.toggle() } label: {Label("Añadir",systemImage:"plus")} }
-        .task(id:pet) { await load() }
+            .toolbar { Button { adding.toggle() } label: { Label("Añadir", systemImage: "plus") } }
+            .task(id: pet) { await load() }
     }
 
-    @MainActor private func load(next:Bool=false) async {
-        busy=true; defer { busy=false }
+    @MainActor private func load(next: Bool = false) async {
+        busy = true
+        defer { busy = false }
         do {
             try await pets.ensureSharedPet(pet)
             var found = next ? dates : [:]
             if !next {
-                let diary=try await pets.loadDiary(pet)
-                let care=try await pets.loadCareLogs(pet,limit:100)
+                let diary = try await pets.loadDiary(pet)
+                let care = try await pets.loadCareLogs(pet, limit: 100)
                 for entry in diary {
-                    for media in PawlyMediaItem.photos(entry.photos) + entry.videoURLs.compactMap(URL.init(string:)).map(PawlyMediaItem.video) {
-                        found[media]=entry.date ?? entry.updatedAt ?? .distantPast
+                    for media in PawlyMediaItem.photos(entry.photos) + entry.videoURLs.compactMap(URL.init(string:))
+                        .map(PawlyMediaItem.video)
+                    {
+                        found[media] = entry.date ?? entry.updatedAt ?? .distantPast
                     }
                 }
                 for entry in care {
-                    for media in PawlyMediaItem.photos(entry.photoURLs) { found[media]=entry.occurredAt ?? .distantPast }
-                    if !entry.videoURL.isEmpty,let url=URL(string:entry.videoURL) { found[.video(url)]=entry.occurredAt ?? .distantPast }
+                    for media in PawlyMediaItem
+                        .photos(entry.photoURLs) { found[media] = entry.occurredAt ?? .distantPast }
+                    if !entry.videoURL.isEmpty,
+                       let url = URL(string: entry.videoURL) { found[.video(url)] = entry.occurredAt ?? .distantPast }
                 }
                 try Task.checkCancellation()
-                dates=found;cursor=nil;more=false
+                dates = found
+                cursor = nil
+                more = false
             }
-            var query=try pets.galleryRoot(pet).order(by:"createdAt",descending:newest).limit(to:60)
-            if next,let cursor { query=query.start(afterDocument:cursor) }
-            let page=try await query.getDocuments()
+            var query = try pets.galleryRoot(pet).order(by: "createdAt", descending: newest).limit(to: 60)
+            if next, let cursor { query = query.start(afterDocument: cursor) }
+            let page = try await query.getDocuments()
             for doc in page.documents {
-                guard let raw=doc.get("url") as? String,let url=URL(string:raw),url.scheme=="https" else { continue }
-                found[doc.get("kind") as? String == "video" ? .video(url):.photo(url)]=(doc.get("createdAt") as? Timestamp)?.dateValue() ?? .distantPast
+                guard let raw = doc.get("url") as? String, let url = URL(string: raw),
+                      url.scheme == "https" else { continue }
+                found[doc.get("kind") as? String == "video" ? .video(url) : .photo(url)] = (doc
+                    .get("createdAt") as? Timestamp)?.dateValue() ?? .distantPast
             }
             try Task.checkCancellation()
-            dates=found;cursor=page.documents.last;more=page.documents.count==60;error=nil
-        } catch { if !Task.isCancelled { self.error=PawlyServiceMessage.key(for:error) } }
+            dates = found
+            cursor = page.documents.last
+            more = page.documents.count == 60
+            error = nil
+        } catch {
+            if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
+        }
     }
 
     @MainActor private func save() async {
-        guard !busy,let uid=Auth.auth().currentUser?.uid else { return }
-        busy=true; defer { busy=false }
+        guard !busy, let uid = Auth.auth().currentUser?.uid else { return }
+        busy = true
+        defer { busy = false }
         do {
-            let picture=try await image.upload(owner:uid,prefix:"pet").image
-            let video=try await clip.upload(owner:uid,prefix:"pet").video
-            try await pets.addGalleryMedia(pet,image:picture,video:video)
-            image.clear();clip.clear();adding=false;await load()
-        } catch { self.error=PawlyServiceMessage.key(for:error) }
+            let picture = try await image.upload(owner: uid, prefix: "pet").image
+            let video = try await clip.upload(owner: uid, prefix: "pet").video
+            try await pets.addGalleryMedia(pet, image: picture, video: video)
+            image.clear()
+            clip.clear()
+            adding = false
+            await load()
+        } catch {
+            self.error = PawlyServiceMessage.key(for: error)
+        }
     }
 }
 

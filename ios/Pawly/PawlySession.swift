@@ -45,7 +45,8 @@ final class PawlySession: ObservableObject {
             .replacingOccurrences(of: "@", with: "")
             .lowercased()
         guard !cleanName.isEmpty, cleanName.count <= 50,
-              cleanUsername.range(of: "^[a-z0-9_.]{3,24}$", options: .regularExpression) != nil else {
+              cleanUsername.range(of: "^[a-z0-9_.]{3,24}$", options: .regularExpression) != nil else
+        {
             throw PawlyAuthError.invalidUsername
         }
 
@@ -66,7 +67,9 @@ final class PawlySession: ObservableObject {
         do {
             result = try await Auth.auth().createUser(withEmail: cleanEmail, password: password)
             created = true
-        } catch let conflict as NSError where conflict.domain == AuthErrorDomain && conflict.code == AuthErrorCode.emailAlreadyInUse.rawValue {
+        } catch let conflict as NSError
+            where conflict.domain == AuthErrorDomain && conflict.code == AuthErrorCode.emailAlreadyInUse.rawValue
+        {
             // Resume interrupted setup only after proving ownership with the supplied password.
             result = try await Auth.auth().signIn(withEmail: cleanEmail, password: password)
             authenticatedUID = result.user.uid
@@ -118,7 +121,8 @@ final class PawlySession: ObservableObject {
             // Roll back only after a definitive write rejection and a server-confirmed absence.
             let writeError = error as NSError
             let rejected = writeError.domain == FirestoreErrorDomain &&
-                [FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.alreadyExists.rawValue].contains(writeError.code)
+                [FirestoreErrorCode.permissionDenied.rawValue, FirestoreErrorCode.alreadyExists.rawValue]
+                .contains(writeError.code)
             let profile = try await userRef.getDocument(source: .server)
             if !profile.exists {
                 if rejected, created {

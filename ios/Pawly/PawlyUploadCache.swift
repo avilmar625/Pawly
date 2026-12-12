@@ -12,7 +12,8 @@ actor PawlyUploadCache {
     private var pending: [String: Task<String, Error>] = [:]
 
     func resolve(key: String, upload: @escaping () async throws -> PawlyUploadContract.Asset,
-                 index: @escaping (PawlyUploadContract.Asset) async throws -> Void) async throws -> String {
+                 index: @escaping (PawlyUploadContract.Asset) async throws -> Void) async throws -> String
+    {
         if let task = pending[key] { return try await task.value }
         let cutoff = Date().addingTimeInterval(-900)
         entries = entries.filter { $0.value.created > cutoff }

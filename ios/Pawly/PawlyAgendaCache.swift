@@ -17,10 +17,26 @@ struct PawlyLocalReminder: Identifiable, Codable {
         petScope.map { $0 == scope } ?? (petName == name)
     }
 
-    private enum CodingKeys: String, CodingKey { case id, title, petName, date, notes, repeatRule, completed, category, petScope, synced }
-    init(id: String, title: String, petName: String, date: Date, notes: String = "", repeatRule: String = "Nunca", completed: Bool = false, category: String = "Personal") {
-        self.id = id; self.title = title; self.petName = petName; self.date = date
-        self.notes = notes; self.repeatRule = repeatRule; self.completed = completed; self.category = category
+    private enum CodingKeys: String,
+        CodingKey { case id, title, petName, date, notes, repeatRule, completed, category, petScope, synced }
+    init(
+        id: String,
+        title: String,
+        petName: String,
+        date: Date,
+        notes: String = "",
+        repeatRule: String = "Nunca",
+        completed: Bool = false,
+        category: String = "Personal"
+    ) {
+        self.id = id
+        self.title = title
+        self.petName = petName
+        self.date = date
+        self.notes = notes
+        self.repeatRule = repeatRule
+        self.completed = completed
+        self.category = category
     }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -37,7 +53,6 @@ struct PawlyLocalReminder: Identifiable, Codable {
     }
 }
 
-
 enum PawlyAgendaCache {
     static func occurs(_ reminder: PawlyLocalReminder, on day: Date, calendar: Calendar) -> Bool {
         let first = calendar.startOfDay(for: reminder.date)
@@ -46,12 +61,17 @@ enum PawlyAgendaCache {
         case "Cada día": return true
         case "Cada semana": return calendar.component(.weekday, from: day) == calendar.component(.weekday, from: first)
         case "Cada mes": return calendar.component(.day, from: day) == calendar.component(.day, from: first)
-        case "Cada año": return calendar.dateComponents([.month, .day], from: day) == calendar.dateComponents([.month, .day], from: first)
+        case "Cada año": return calendar.dateComponents([.month, .day], from: day) == calendar.dateComponents(
+                [.month, .day],
+                from: first
+            )
         default: return calendar.isDate(day, inSameDayAs: first)
         }
     }
 
-    static func merge(local: [PawlyLocalReminder], remote: [PawlyLocalReminder], scope: String, name: String) -> [PawlyLocalReminder] {
+    static func merge(local: [PawlyLocalReminder], remote: [PawlyLocalReminder], scope: String,
+                      name: String) -> [PawlyLocalReminder]
+    {
         let samePet = local.filter { $0.belongs(to: scope, name: name) }
         let ids = Set(remote.map(\.id))
         let retained = local.filter {
@@ -105,17 +125,22 @@ enum PawlyNotificationSchedule {
         return calendar.nextDate(after: now, matching: pattern, matchingPolicy: .strict)
     }
 
-    static func requests(for items: [PawlyLocalReminder], after now: Date, calendar: Calendar, limit: Int = 64) -> [PawlyNotificationOccurrence] {
+    static func requests(for items: [PawlyLocalReminder], after now: Date, calendar: Calendar,
+                         limit: Int = 64) -> [PawlyNotificationOccurrence]
+    {
         var candidates = items.compactMap { item -> PawlyNotificationOccurrence? in
             guard let date = next(item, after: now, calendar: calendar) else { return nil }
             if let pattern = pattern(item, calendar: calendar),
-               calendar.nextDate(after: now, matching: pattern, matchingPolicy: .strict) == date {
+               calendar.nextDate(after: now, matching: pattern, matchingPolicy: .strict) == date
+            {
                 return PawlyNotificationOccurrence(reminder: item, date: date, components: pattern, repeats: true)
             }
             return dated(item, date, calendar)
         }
         var result: [PawlyNotificationOccurrence] = []
-        while result.count < limit, let index = candidates.indices.min(by: { candidates[$0].date < candidates[$1].date }) {
+        while result.count < limit,
+              let index = candidates.indices.min(by: { candidates[$0].date < candidates[$1].date })
+        {
             let event = candidates.remove(at: index)
             result.append(event)
             if !event.repeats, let next = next(event.reminder, after: event.date, calendar: calendar) {
@@ -125,7 +150,9 @@ enum PawlyNotificationSchedule {
         return result
     }
 
-    private static func dated(_ item: PawlyLocalReminder, _ date: Date, _ calendar: Calendar) -> PawlyNotificationOccurrence {
+    private static func dated(_ item: PawlyLocalReminder, _ date: Date,
+                              _ calendar: Calendar) -> PawlyNotificationOccurrence
+    {
         let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         return PawlyNotificationOccurrence(reminder: item, date: date, components: components, repeats: false)
     }

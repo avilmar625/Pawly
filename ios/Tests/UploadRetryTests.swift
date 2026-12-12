@@ -5,7 +5,11 @@ private actor Attempt {
     var indexes = 0
     func upload() -> PawlyUploadContract.Asset {
         uploads += 1
-        return .init(public_id: "pawly/post-photos/test/file", secure_url: "https://example.org/photo", resource_type: "image")
+        return .init(
+            public_id: "pawly/post-photos/test/file",
+            secure_url: "https://example.org/photo",
+            resource_type: "image"
+        )
     }
     func index() throws {
         indexes += 1
@@ -24,7 +28,7 @@ private actor Attempt {
         let first = try? await resolve()
         precondition(first == nil)
         async let a = resolve(), b = resolve()
-        let urls = try await [a, b]
+        let urls = try await[a, b]
         precondition(Set(urls) == ["https://example.org/photo"])
         await attempt.verify()
         print("A failed ownership write and concurrent retries reused one upload")

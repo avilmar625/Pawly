@@ -102,8 +102,12 @@ struct PawlyLostPetPoster: View {
     @ViewBuilder private func detailLine(_ label: String, _ value: String) -> some View {
         if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(label)).font(.system(size: 9, weight: .bold)).tracking(0.7).foregroundStyle(muted)
-                Text(verbatim: value).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(label)).font(.system(size: 9, weight: .bold)).tracking(0.7)
+                    .foregroundStyle(muted)
+                Text(verbatim: value).font(.system(size: 13, weight: .medium)).foregroundStyle(ink).fixedSize(
+                    horizontal: false,
+                    vertical: true
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

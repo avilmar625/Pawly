@@ -22,7 +22,10 @@ struct PawlyMyPetView: View {
                     Menu {
                         ForEach(sections.indices, id: \.self) { index in
                             Button { section = index } label: {
-                                if section == index { Label(LocalizedStringKey(sections[index]), systemImage: "checkmark") }
+                                if section == index { Label(
+                                    LocalizedStringKey(sections[index]),
+                                    systemImage: "checkmark"
+                                ) }
                                 else { Text(LocalizedStringKey(sections[index])) }
                             }.accessibilityIdentifier("pet.section." + String(index))
                         }
@@ -40,7 +43,10 @@ struct PawlyMyPetView: View {
                                     .frame(maxWidth: .infinity, minHeight: 44)
                                     .contentShape(Rectangle())
                                     .foregroundStyle(section == index ? PawlyColors.primary : PawlyColors.ink)
-                                    .background(section == index ? PawlyColors.mint : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                                    .background(
+                                        section == index ? PawlyColors.mint : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 12)
+                                    )
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("pet.section." + String(index))
@@ -65,8 +71,12 @@ struct PawlyMyPetView: View {
                 }
             case 4:
                 NavigationStack {
-                    if let pet = pets.selectedPet { PawlyPetGallery(pet:pet).id(pet) }
-                    else { PawlyEmptyState(icon:"pawprint",title:"Selecciona una mascota",detail:"Añade una mascota") }
+                    if let pet = pets.selectedPet { PawlyPetGallery(pet: pet).id(pet) }
+                    else { PawlyEmptyState(
+                        icon: "pawprint",
+                        title: "Selecciona una mascota",
+                        detail: "Añade una mascota"
+                    ) }
                 }
             default: HomeView()
             }

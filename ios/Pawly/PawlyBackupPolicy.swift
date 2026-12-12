@@ -33,7 +33,8 @@ enum PawlyBackupPolicy {
         guard data.count <= maximumBytes else { throw PawlyBackupError.tooLarge }
         guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               payload["format"] as? String == format, payload["version"] as? Int == version,
-              let profile = payload["profile"] as? [String: Any], let pets = payload["pets"] as? [[String: Any]] else {
+              let profile = payload["profile"] as? [String: Any], let pets = payload["pets"] as? [[String: Any]] else
+        {
             throw PawlyBackupError.invalidFormat
         }
         guard payload["uid"] as? String == uid else { throw PawlyBackupError.accountMismatch }

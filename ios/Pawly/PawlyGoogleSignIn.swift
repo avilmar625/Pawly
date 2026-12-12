@@ -13,18 +13,20 @@ enum PawlyGoogleSignIn {
     @MainActor
     static func signIn() async throws {
         let configuredID = Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String
-        let clientID = [configuredID, FirebaseApp.app()?.options.clientID].compactMap { $0 }.first { !$0.isEmpty && !$0.contains("$(") }
+        let clientID = [configuredID, FirebaseApp.app()?.options.clientID].compactMap { $0 }
+            .first { !$0.isEmpty && !$0.contains("$(") }
         guard let clientID else {
             throw PawlyGoogleError.missingClientID
         }
-        let reversedID=clientID.split(separator:".").reversed().joined(separator:".")
-        let urlTypes=Bundle.main.object(forInfoDictionaryKey:"CFBundleURLTypes") as? [[String:Any]] ?? []
-        let schemes=urlTypes.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+        let reversedID = clientID.split(separator: ".").reversed().joined(separator: ".")
+        let urlTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+        let schemes = urlTypes.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
         guard schemes.contains(reversedID) else { throw PawlyGoogleError.missingReversedClientID }
         guard let presenter = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .flatMap({ $0.windows })
-            .first(where: \.isKeyWindow)?.rootViewController else {
+            .first(where: \.isKeyWindow)?.rootViewController else
+        {
             throw PawlyGoogleError.noPresenter
         }
 

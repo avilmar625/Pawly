@@ -15,23 +15,29 @@ enum PawlyMapPoint {
         guard parts.count == 2,
               let lat = Double(parts[0].trimmingCharacters(in: .whitespaces)),
               let lon = Double(parts[1].trimmingCharacters(in: .whitespaces)),
-              lat.isFinite, lon.isFinite, (-90...90).contains(lat), (-180...180).contains(lon) else { return nil }
+              lat.isFinite, lon.isFinite, (-90 ... 90).contains(lat), (-180 ... 180).contains(lon) else { return nil }
         return .init(latitude: lat, longitude: lon)
     }
 
     static func shareURL(_ point: CLLocationCoordinate2D, name: String) -> URL? {
         var url = URLComponents(string: "https://maps.apple.com/")
-        url?.queryItems = [URLQueryItem(name:"ll",value:label(point,approximate:false).replacingOccurrences(of:" ",with:"")),URLQueryItem(name:"q",value:String(name.prefix(120)))]
+        url?.queryItems = [
+            URLQueryItem(name: "ll", value: label(point, approximate: false).replacingOccurrences(of: " ", with: "")),
+            URLQueryItem(name: "q", value: String(name.prefix(120)))
+        ]
         return url?.url
     }
-    static func sharedURL(in text:String) -> URL? {
-        guard let line=text.components(separatedBy:.newlines).last, let url=URL(string:line), url.scheme=="https", url.host=="maps.apple.com", url.user==nil, url.password==nil,
-              URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.contains(where:{$0.name=="ll"}) == true else { return nil }
+    static func sharedURL(in text: String) -> URL? {
+        guard let line = text.components(separatedBy: .newlines).last, let url = URL(string: line),
+              url.scheme == "https",
+              url.host == "maps.apple.com", url.user == nil, url.password == nil,
+              URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+                  .contains(where: { $0.name == "ll" }) == true else { return nil }
         return url
     }
 
     static func approximate(_ point: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
-        .init(latitude: (point.latitude * 100).rounded()/100, longitude: (point.longitude * 100).rounded()/100)
+        .init(latitude: (point.latitude * 100).rounded() / 100, longitude: (point.longitude * 100).rounded() / 100)
     }
 
     static func label(_ point: CLLocationCoordinate2D, approximate: Bool) -> String {
@@ -44,7 +50,8 @@ enum PawlyMapPoint {
 enum PawlyLostNoticeText {
     static func area(in text: String) -> String {
         guard let line = text.components(separatedBy: "\n").first(where: isAreaLine) else { return "" }
-        return String(line.trimmingCharacters(in: .whitespaces).dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(line.trimmingCharacters(in: .whitespaces).dropFirst(5))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func replacingArea(in text: String, with label: String) -> String {

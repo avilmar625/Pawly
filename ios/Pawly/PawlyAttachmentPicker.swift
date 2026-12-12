@@ -37,10 +37,12 @@ struct PickedMovie: Transferable {
         let kind: PawlyCameraKind = item.supportedContentTypes.contains { $0.conforms(to: .movie) } ? .video : .photo
         prepare(kind) {
             if kind == .video {
-                guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw PawlyMediaError.unsupportedVideo }
+                guard let movie = try await item.loadTransferable(type: PickedMovie.self)
+                else { throw PawlyMediaError.unsupportedVideo }
                 return movie.data
             }
-            guard let bytes = try await item.loadTransferable(type: Data.self) else { throw PawlyMediaError.invalidImage }
+            guard let bytes = try await item.loadTransferable(type: Data.self)
+            else { throw PawlyMediaError.invalidImage }
             return bytes
         }
     }
@@ -80,15 +82,21 @@ struct PickedMovie: Transferable {
         }
     }
 
-    nonisolated private static func preview(_ bytes: Data, kind: PawlyCameraKind, maximumDuration: Double?) async throws -> UIImage {
+    nonisolated private static func preview(_ bytes: Data, kind: PawlyCameraKind,
+                                            maximumDuration: Double?) async throws -> UIImage
+    {
         if kind == .photo {
-            guard let image = UIImage(data: bytes), let preview = await image.byPreparingThumbnail(ofSize: CGSize(width: 420, height: 300)) else {
+            guard let image = UIImage(data: bytes), let preview = await image.byPreparingThumbnail(ofSize: CGSize(
+                width: 420,
+                height: 300
+            )) else {
                 throw PawlyMediaError.invalidImage
             }
             return preview
         }
         let format = try PawlyUploadContract.videoFormat(bytes)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension(format.ext)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension(format.ext)
         try bytes.write(to: file, options: .atomic)
         defer { try? FileManager.default.removeItem(at: file) }
         let asset = AVURLAsset(url: file)
@@ -106,7 +114,8 @@ struct PickedMovie: Transferable {
     func privateFile() throws -> (kind: String, data: Data)? {
         guard let data else { return nil }
         if kind == .video { return (try PawlyUploadContract.videoFormat(data).ext, data) }
-        guard let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.78), jpeg.count <= 8*1024*1024 else { throw PawlyMediaError.imageTooLarge }
+        guard let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.78),
+              jpeg.count <= 8 * 1024 * 1024 else { throw PawlyMediaError.imageTooLarge }
         return ("jpg", jpeg)
     }
 
@@ -122,24 +131,33 @@ struct PickedMovie: Transferable {
         } else {
             let uploader: PawlyCloudinaryUploader
             #if DEBUG && targetEnvironment(simulator)
-            if PawlyApp.usesFixtureFiles {
-                uploader = PawlyCloudinaryUploader(setting: { $0 == "PAWLY_BACKEND_URL" ? "https://worker.invalid" : "fixture" }) { request in
-                    guard let endpoint = request.url, endpoint.lastPathComponent == "post-photos",
-                          request.httpBody?.starts(with: [0xff, 0xd8]) == true,
-                          let response = HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: nil)
-                    else { throw PawlyMediaError.invalidResponse }
-                    let path = "pawly/post-photos/" + owner + "/test"
-                    let url = "https://res.cloudinary.com/fixture/image/upload/v1/" + path + ".jpg"
-                    let body = try JSONSerialization.data(withJSONObject: [
-                        "public_id": path, "secure_url": url, "resource_type": "image"
-                    ])
-                    return (body, response)
-                }
-            } else { uploader = PawlyCloudinaryUploader() }
+                if PawlyApp.usesFixtureFiles {
+                    uploader =
+                        PawlyCloudinaryUploader(setting: {
+                            $0 == "PAWLY_BACKEND_URL" ? "https://worker.invalid" : "fixture"
+                        }) { request in
+                            guard let endpoint = request.url, endpoint.lastPathComponent == "post-photos",
+                                  request.httpBody?.starts(with: [0xff, 0xd8]) == true,
+                                  let response = HTTPURLResponse(
+                                      url: endpoint,
+                                      statusCode: 200,
+                                      httpVersion: nil,
+                                      headerFields: nil
+                                  )
+                            else { throw PawlyMediaError.invalidResponse }
+                            let path = "pawly/post-photos/" + owner + "/test"
+                            let url = "https://res.cloudinary.com/fixture/image/upload/v1/" + path + ".jpg"
+                            let body = try JSONSerialization.data(withJSONObject: [
+                                "public_id": path, "secure_url": url, "resource_type": "image"
+                            ])
+                            return (body, response)
+                        }
+                } else { uploader = PawlyCloudinaryUploader() }
             #else
-            uploader = PawlyCloudinaryUploader()
+                uploader = PawlyCloudinaryUploader()
             #endif
-            if kind == .photo { url = try await uploader.uploadImage(data, folder: prefix + "-photos", ownerUID: owner) }
+            if kind ==
+                .photo { url = try await uploader.uploadImage(data, folder: prefix + "-photos", ownerUID: owner) }
             else { url = try await uploader.uploadVideo(data, folder: prefix + "-videos", ownerUID: owner) }
             uploadedURL = url
             uploadedScope = scope
@@ -157,11 +175,19 @@ struct PawlyAttachmentPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                PhotosPicker(selection: $item, matching: videoOnly ? .videos : (allowsVideo ? .any(of: [.images, .videos]) : .images)) {
-                    Label(videoOnly ? "Elegir vídeo" : "Elegir de la galería", systemImage: videoOnly ? "film" : "photo.on.rectangle")
+                PhotosPicker(
+                    selection: $item,
+                    matching: videoOnly ? .videos : (allowsVideo ? .any(of: [.images, .videos]) : .images)
+                ) {
+                    Label(
+                        videoOnly ? "Elegir vídeo" : "Elegir de la galería",
+                        systemImage: videoOnly ? "film" : "photo.on.rectangle"
+                    )
                 }
                 if !videoOnly { PawlyCameraButton { draft.capture($0, kind: .photo) } }
-                if allowsVideo { PawlyCameraButton(kind: .video, label: "Grabar vídeo") { draft.capture($0, kind: .video) } }
+                if allowsVideo {
+                    PawlyCameraButton(kind: .video, label: "Grabar vídeo") { draft.capture($0, kind: .video) }
+                }
                 if draft.loading { ProgressView() }
                 if draft.hasAttachment || draft.loading || draft.error != nil {
                     Spacer()
@@ -170,44 +196,54 @@ struct PawlyAttachmentPicker: View {
             }
             .labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
             if let image = draft.thumbnail {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 110).accessibilityLabel("Archivo adjunto")
+                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 110)
+                    .accessibilityLabel("Archivo adjunto")
             }
             if let error = draft.error { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red) }
         }
         .onChange(of: item) { selection in
-            if let selection { draft.select(selection); item = nil }
+            if let selection { draft.select(selection)
+                item = nil
+            }
         }
     }
 }
 
-struct PawlyMediaActions<Controls:View>:View {
+struct PawlyMediaActions<Controls: View>: View {
     @ViewBuilder var controls: () -> Controls
-    var body:some View {
-        HStack(spacing:16) { controls() }.labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
+    var body: some View {
+        HStack(spacing: 16) { controls() }.labelStyle(.iconOnly).buttonStyle(.borderless).controlSize(.large)
     }
 }
 
-struct PawlyDraftButtons:View {
-    @ObservedObject var draft:PawlyAttachmentDraft
-    var video:Bool
-    @State private var item:PhotosPickerItem?
-    var body:some View {
-        PhotosPicker(selection:$item,matching:video ? .videos : .images) {
-            Label(video ? "Elegir vídeo":"Elegir de la galería",systemImage:video ? "film":"photo")
-        }.onChange(of:item) { if let value=$0 { draft.select(value); item=nil } }
-        PawlyCameraButton(kind:video ? .video:.photo,label:video ? "Grabar vídeo":"Hacer foto") { draft.capture($0,kind:video ? .video:.photo) }
+struct PawlyDraftButtons: View {
+    @ObservedObject var draft: PawlyAttachmentDraft
+    var video: Bool
+    @State private var item: PhotosPickerItem?
+    var body: some View {
+        PhotosPicker(selection: $item, matching: video ? .videos : .images) {
+            Label(video ? "Elegir vídeo" : "Elegir de la galería", systemImage: video ? "film" : "photo")
+        }.onChange(of: item) { if let value = $0 { draft.select(value)
+            item = nil
+        } }
+        PawlyCameraButton(kind: video ? .video : .photo, label: video ? "Grabar vídeo" : "Hacer foto") { draft.capture(
+            $0,
+            kind: video ? .video : .photo
+        ) }
     }
 }
 
-struct PawlyDraftPreview:View {
-    @ObservedObject var draft:PawlyAttachmentDraft
-    var body:some View {
+struct PawlyDraftPreview: View {
+    @ObservedObject var draft: PawlyAttachmentDraft
+    var body: some View {
         if draft.loading { ProgressView() }
-        if let image=draft.thumbnail { HStack {
-            Image(uiImage:image).resizable().scaledToFit().frame(height:72)
+        if let image = draft.thumbnail { HStack {
+            Image(uiImage: image).resizable().scaledToFit().frame(height: 72)
             Button("Quitar") { draft.clear() }.buttonStyle(.borderless)
         } }
-        if let error=draft.error { HStack { Text(LocalizedStringKey(error)); Button("Quitar") { draft.clear() } } }
+        if let error = draft.error { HStack { Text(LocalizedStringKey(error))
+            Button("Quitar") { draft.clear() }
+        } }
     }
 }
 
@@ -224,19 +260,26 @@ struct PawlyPhotoSelection: View {
                     }.id(item)
                 }
                 ForEach(Array(camera.enumerated()), id: \.offset) { index, bytes in
-                    thumbnail(position: gallery.count + index + 1) { bytes } remove: { if camera.indices.contains(index) { camera.remove(at: index) } }
-                        .id(bytes)
+                    thumbnail(position: gallery.count + index + 1) { bytes } remove: {
+                        if camera.indices.contains(index) { camera.remove(at: index) }
+                    }
+                    .id(bytes)
                 }
             }
         }
     }
 
-    private func thumbnail(position: Int, load: @escaping () async throws -> Data?, remove: @escaping () -> Void) -> some View {
+    private func thumbnail(position: Int, load: @escaping () async throws -> Data?,
+                           remove: @escaping () -> Void) -> some View
+    {
         ZStack(alignment: .topTrailing) {
             PawlyPhotoThumbnail(load: load)
             Button(action: remove) {
-                Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.72))
-                    .frame(width: 44, height: 44, alignment: .topTrailing)
+                Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(
+                    .white,
+                    .black.opacity(0.72)
+                )
+                .frame(width: 44, height: 44, alignment: .topTrailing)
             }.buttonStyle(.borderless).accessibilityLabel("Quitar foto")
                 .accessibilityValue(Text("\(position)/\(camera.count + gallery.count)"))
         }
@@ -263,9 +306,9 @@ private struct PawlyPhotoThumbnail: View {
     nonisolated private static func image(from data: Data) async -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 144
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 144
               ] as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
     }
@@ -277,7 +320,8 @@ final class PawlyRecordedClip: Identifiable {
 
     init(data: Data) throws {
         let format = try PawlyUploadContract.videoFormat(data)
-        url = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString).appendingPathExtension(format.ext)
+        url = FileManager.default.temporaryDirectory.appendingPathComponent(id.uuidString)
+            .appendingPathExtension(format.ext)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
     }
 

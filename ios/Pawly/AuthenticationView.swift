@@ -16,8 +16,8 @@ struct AuthenticationView: View {
 
     private var passwordContentType: UITextContentType {
         #if DEBUG && targetEnvironment(simulator)
-        // Keep synthetic credentials out of the simulator user's Passwords keychain.
-        if PawlyApp.usesLocalEmulators { return .oneTimeCode }
+            // Keep synthetic credentials out of the simulator user's Passwords keychain.
+            if PawlyApp.usesLocalEmulators { return .oneTimeCode }
         #endif
         return isRegistering ? .newPassword : .password
     }
@@ -27,13 +27,17 @@ struct AuthenticationView: View {
             PawlyColors.canvas.ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack { Spacer(); PawlyLogo(); Spacer() }
-                        .padding(.top, 42)
+                    HStack { Spacer()
+                        PawlyLogo()
+                        Spacer()
+                    }
+                    .padding(.top, 42)
                     VStack(alignment: .leading, spacing: 7) {
                         Text(isRegistering ? "Crea tu cuenta" : "Qué alegría verte")
                             .font(.system(size: 31, weight: .bold, design: .rounded))
                             .foregroundStyle(PawlyColors.ink)
-                        Text(isRegistering ? "Empieza a cuidar, recordar y compartir cada aventura." : "Entra en tu espacio y sigue las aventuras de tu compañero.")
+                        Text(isRegistering ? "Empieza a cuidar, recordar y compartir cada aventura." :
+                            "Entra en tu espacio y sigue las aventuras de tu compañero.")
                             .font(.subheadline).foregroundStyle(PawlyColors.muted)
                     }
                     VStack(spacing: 14) {
@@ -64,17 +68,20 @@ struct AuthenticationView: View {
                                 Image(systemName: showPassword ? "eye.slash" : "eye")
                                     .foregroundStyle(PawlyColors.muted)
                             }.frame(minWidth: 44, minHeight: 44).buttonStyle(.plain)
-                            .accessibilityIdentifier("auth.showPassword")
-                            .accessibilityLabel(showPassword ? "Ocultar contraseña" : "Mostrar contraseña")
+                                .accessibilityIdentifier("auth.showPassword")
+                                .accessibilityLabel(showPassword ? "Ocultar contraseña" : "Mostrar contraseña")
                         }
                         .padding(16)
                         .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 15))
                     }
                     if let message {
-                        Text(LocalizedStringKey(message)).font(.footnote).foregroundStyle(isError ? .red : PawlyColors.primary)
+                        Text(LocalizedStringKey(message)).font(.footnote)
+                            .foregroundStyle(isError ? .red : PawlyColors.primary)
                     }
                     Button {
-                        Task { await submit() }
+                        Task {
+                            await submit()
+                        }
                     } label: {
                         HStack {
                             if isWorking { ProgressView().tint(.white) }
@@ -87,7 +94,7 @@ struct AuthenticationView: View {
                     }
                     .accessibilityIdentifier("auth.submit")
                     .disabled(isWorking || email.isEmpty || password.count < 6 ||
-                              (isRegistering && (name.trimmingCharacters(in: .whitespaces).isEmpty || username.isEmpty)))
+                        (isRegistering && (name.trimmingCharacters(in: .whitespaces).isEmpty || username.isEmpty)))
                     .opacity(isWorking ? 0.7 : 1)
                     if !isRegistering && PawlyAppleSignIn.enabled {
                         PawlyAppleButton {
@@ -95,9 +102,15 @@ struct AuthenticationView: View {
                                 guard !isWorking, !isGoogleWorking else { return }
                                 isWorking = true
                                 defer { isWorking = false }
-                                do { try await PawlyAppleSignIn.shared.authenticate(); message = nil }
+                                do {
+                                    try await PawlyAppleSignIn.shared.authenticate()
+                                    message = nil
+                                }
                                 catch let failure as ASAuthorizationError where failure.code == .canceled { }
-                                catch { message = PawlyServiceMessage.key(for: error); isError = true }
+                                catch {
+                                    message = PawlyServiceMessage.key(for: error)
+                                    isError = true
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity).frame(height: 50)
@@ -107,21 +120,32 @@ struct AuthenticationView: View {
                         Button {
                             Task {
                                 isGoogleWorking = true
-                                do { try await PawlyGoogleSignIn.signIn(); message = nil }
-                                catch { message = PawlyServiceMessage.key(for: error); isError = true }
+                                do {
+                                    try await PawlyGoogleSignIn.signIn()
+                                    message = nil
+                                }
+                                catch {
+                                    message = PawlyServiceMessage.key(for: error)
+                                    isError = true
+                                }
                                 isGoogleWorking = false
                             }
                         } label: {
-                            HStack { if isGoogleWorking { ProgressView() }; Image(systemName: "g.circle.fill"); Text("Continuar con Google") }
-                                .fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 15)
-                                .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).stroke(PawlyColors.muted.opacity(0.25)))
-                                .foregroundStyle(PawlyColors.ink)
+                            HStack { if isGoogleWorking { ProgressView() }
+                                Image(systemName: "g.circle.fill")
+                                Text("Continuar con Google")
+                            }
+                            .fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 15)
+                            .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 15))
+                            .overlay(RoundedRectangle(cornerRadius: 15).stroke(PawlyColors.muted.opacity(0.25)))
+                            .foregroundStyle(PawlyColors.ink)
                         }.disabled(isWorking || isGoogleWorking)
                     }
                     if !isRegistering {
                         Button("He olvidado mi contraseña") {
-                            Task { await resetPassword() }
+                            Task {
+                                await resetPassword()
+                            }
                         }
                         .font(.footnote.weight(.semibold)).foregroundStyle(PawlyColors.primary)
                         .frame(maxWidth: .infinity)

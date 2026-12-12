@@ -28,7 +28,16 @@ final class PawlyPagingTests: XCTestCase {
         try auth.signOut()
         _ = try await auth.signIn(withEmail: email, password: password)
         let store = PawlyPetStore()
-        let pet = PawlyPet(id: "uma", name: "Uma", breed: "", age: "", description: "", photoURL: "", species: "Perro", isShared: true)
+        let pet = PawlyPet(
+            id: "uma",
+            name: "Uma",
+            breed: "",
+            age: "",
+            description: "",
+            photoURL: "",
+            species: "Perro",
+            isShared: true
+        )
         let base = "projects/demo-pawly/databases/(default)/documents"
         let shared = base + "/sharedPets/" + uid + "_uma"
         let owned = base + "/users/" + uid + "/petCare/uma"
@@ -38,11 +47,17 @@ final class PawlyPagingTests: XCTestCase {
         }
         seed(shared, ["ownerUid": ["stringValue": uid], "petId": ["stringValue": "uma"]])
         seed(shared + "/members/" + uid, ["uid": ["stringValue": uid], "role": ["stringValue": "owner"]])
-        for i in 1...7 {
-            let fields = ["taskTitle": ["stringValue": "Walk"], "occurredAt": ["timestampValue": "2026-03-10T09:00:00Z"]]
+        for i in 1 ... 7 {
+            let fields = [
+                "taskTitle": ["stringValue": "Walk"],
+                "occurredAt": ["timestampValue": "2026-03-10T09:00:00Z"]
+            ]
             seed((i % 2 == 0 ? shared : owned) + "/careLogs/c\(i)", fields)
             if i == 2 { seed(owned + "/careLogs/c2", fields) }
-            seed(shared + "/diary/d\(i)", ["position": ["integerValue": String(i / 2)], "text": ["stringValue": "Day \(i)"]])
+            seed(
+                shared + "/diary/d\(i)",
+                ["position": ["integerValue": String(i / 2)], "text": ["stringValue": "Day \(i)"]]
+            )
         }
         try await request("http://127.0.0.1:8080/v1/" + base + ":commit", ["writes": writes])
         let logs = try await store.loadCareLogs(pet)
@@ -54,7 +69,7 @@ final class PawlyPagingTests: XCTestCase {
         var diaryCursor: DocumentSnapshot?
         var careIDs = [String]()
         var diaryIDs = [String]()
-        for index in 0..<4 {
+        for index in 0 ..< 4 {
             let care = try await store.carePage(pet, after: careCursor, limit: 2)
             let memories = try await store.diaryPage(pet, after: diaryCursor, limit: 2)
             careIDs += care.rows.map(\.id)
@@ -64,7 +79,7 @@ final class PawlyPagingTests: XCTestCase {
             XCTAssertEqual(careCursor == nil, index == 3)
             XCTAssertEqual(diaryCursor == nil, index == 3)
         }
-        XCTAssertEqual(careIDs, (1...7).reversed().map { "c" + String($0) })
-        XCTAssertEqual(diaryIDs, (1...7).reversed().map { "d" + String($0) })
+        XCTAssertEqual(careIDs, (1 ... 7).reversed().map { "c" + String($0) })
+        XCTAssertEqual(diaryIDs, (1 ... 7).reversed().map { "d" + String($0) })
     }
 }

@@ -29,7 +29,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         #if DEBUG && targetEnvironment(simulator)
-        if PawlyApp.usesLocalEmulators { return true }
+            if PawlyApp.usesLocalEmulators { return true }
         #endif
         PawlyAppCheck.configureFirebase()
 
@@ -42,7 +42,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         if Self.pushNotificationsEnabled {
             UNUserNotificationCenter.current().getNotificationSettings { settings in
                 guard settings.authorizationStatus == .authorized ||
-                      settings.authorizationStatus == .provisional else { return }
+                    settings.authorizationStatus == .provisional else { return }
                 DispatchQueue.main.async {
                     application.registerForRemoteNotifications()
                 }
@@ -67,7 +67,8 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let previousToken = defaults.string(forKey: Self.registeredTokenKey)
 
         if let previousUID, let previousToken,
-           previousUID != user?.uid || !Self.pushNotificationsEnabled {
+           previousUID != user?.uid || !Self.pushNotificationsEnabled
+        {
             Self.delete(token: previousToken, uid: previousUID)
         }
 
@@ -112,7 +113,8 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let previousToken = defaults.string(forKey: registeredTokenKey)
 
         if let previousUID, let previousToken,
-           previousUID != uid || previousToken != token {
+           previousUID != uid || previousToken != token
+        {
             delete(token: previousToken, uid: previousUID)
         }
 
@@ -152,7 +154,8 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
                 let defaults = UserDefaults.standard
                 // Do not erase a newer token that may have replaced this one meanwhile.
                 if defaults.string(forKey: registeredUIDKey) == uid,
-                   defaults.string(forKey: registeredTokenKey) == token {
+                   defaults.string(forKey: registeredTokenKey) == token
+                {
                     defaults.removeObject(forKey: registeredUIDKey)
                     defaults.removeObject(forKey: registeredTokenKey)
                 }

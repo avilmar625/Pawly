@@ -8,15 +8,15 @@ import MapKit
 import FirebaseAuth
 import Combine
 
-struct CommentsView:View {
+struct CommentsView: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var store:PawlyCommunityStore
-    let post:PawlyFeedPost
-    var highlightedCommentID:String? = nil
-    @State private var comments:[PawlyFeedComment]=[]
-    @State private var draft=""
-    @State private var listener:ListenerRegistration?
-    @State private var error:String?
+    @ObservedObject var store: PawlyCommunityStore
+    let post: PawlyFeedPost
+    var highlightedCommentID: String? = nil
+    @State private var comments: [PawlyFeedComment] = []
+    @State private var draft = ""
+    @State private var listener: ListenerRegistration?
+    @State private var error: String?
     @State private var limit = 40
     @State private var more = false
     @State private var loading = true
@@ -32,27 +32,31 @@ struct CommentsView:View {
         return ((focused.map { [$0.threadID ?? $0.id] } ?? []) + ids).filter { seen.insert($0).inserted }
     }
 
-    var body:some View {
+    var body: some View {
         NavigationStack {
             VStack {
                 List {
                     Section {
-                        VStack(alignment:.leading,spacing:8) {
-                            HStack(spacing:8) {
-                                NavigationLink { PawlyPublicProfile(userID: post.authorId) } label: { Text(verbatim: post.authorName).font(.subheadline.weight(.semibold)) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                NavigationLink { PawlyPublicProfile(userID: post.authorId) } label: {
+                                    Text(verbatim: post.authorName).font(.subheadline.weight(.semibold))
+                                }
                                 Spacer()
                                 post.categoryCaption
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                            PawlyPostBody(post:post)
-                            if !post.imageURL.isEmpty,let url=URL(string:post.imageURL) {
+                            PawlyPostBody(post: post)
+                            if !post.imageURL.isEmpty, let url = URL(string: post.imageURL) {
                                 PawlyThumbnail(url: url, width: 1080)
-                                    .frame(maxWidth:.infinity).frame(height:190).clipShape(RoundedRectangle(cornerRadius:12)).pawlyPhoto(url)
+                                    .frame(maxWidth: .infinity).frame(height: 190)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12)).pawlyPhoto(url)
                             }
-                            if !post.videoURL.isEmpty,let url=URL(string:post.videoURL) {
-                                PawlyVideoPreview(url: url).frame(height:190).clipShape(RoundedRectangle(cornerRadius:12))
+                            if !post.videoURL.isEmpty, let url = URL(string: post.videoURL) {
+                                PawlyVideoPreview(url: url).frame(height: 190)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
-                        }.padding(.vertical,5)
+                        }.padding(.vertical, 5)
                     } header: { Text("Publicación") }
                     Section("Comentarios") {
                         if loading { ProgressView() }
@@ -60,7 +64,9 @@ struct CommentsView:View {
                         ForEach(roots, id: \.self) { id in
                             thread(id)
                         }
-                        if more { Button("Cargar más") { limit += 40; listen() } }
+                        if more { Button("Cargar más") { limit += 40
+                            listen()
+                        } }
                     }
                 }
                 if let target {
@@ -74,19 +80,24 @@ struct CommentsView:View {
                 HStack {
                     TextField("Escribe un comentario", text: $draft).textFieldStyle(.roundedBorder).focused($composing)
                     if sending { ProgressView() } else {
-                        Button("Enviar") { Task { await send() } }
-                            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Enviar") { Task {
+                            await send()
+                        } }
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }.padding().disabled(sending)
-                if let error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)}
-            }.navigationTitle("Comentarios").toolbar{ToolbarItem(placement:.confirmationAction){Button("Cerrar"){dismiss()}}}
+                if let error { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red) }
+            }.navigationTitle("Comentarios")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Cerrar") { dismiss() }}}
                 .onAppear { listen() }.onDisappear { listener?.remove() }
                 .task(id: highlightedCommentID) {
                     guard let id = highlightedCommentID else { return }
                     do {
                         focused = try await store.comment(postID: post.id, id: id)
                         if let root = focused?.threadID { expanded.insert(root) }
-                    } catch { self.error = PawlyServiceMessage.key(for: error) }
+                    } catch {
+                        self.error = PawlyServiceMessage.key(for: error)
+                    }
                 }
         }
     }
@@ -100,7 +111,9 @@ struct CommentsView:View {
                     if !expanded.insert(id).inserted { expanded.remove(id) }
                 } label: {
                     HStack { Image(systemName: expanded.contains(id) ? "chevron.up" : "chevron.down")
-                        Text("Respuestas"); Text(verbatim: String(count)) }
+                        Text("Respuestas")
+                        Text(verbatim: String(count))
+                    }
                 }.font(.caption).buttonStyle(.borderless)
                 if expanded.contains(id) {
                     PawlyThreadReplies(store: store, postID: post.id, threadID: id,
@@ -120,8 +133,10 @@ struct CommentsView:View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(verbatim: comment.text)
-            Button("Responder") { target = comment; composing = true }
-                .font(.caption).buttonStyle(.borderless).disabled(sending)
+            Button("Responder") { target = comment
+                composing = true
+            }
+            .font(.caption).buttonStyle(.borderless).disabled(sending)
         }.padding(4).background(comment.id == highlightedCommentID ? PawlyColors.mint : .clear,
                                 in: RoundedRectangle(cornerRadius: 8))
     }
@@ -130,19 +145,27 @@ struct CommentsView:View {
         listener = store.listenComments(postID: post.id, limit: limit) { result in
             loading = false
             switch result {
-            case .success(let page): comments = page.0; more = page.1; error = nil
+            case .success(let page): comments = page.0
+                more = page.1
+                error = nil
             case .failure(let failure): error = PawlyServiceMessage.key(for: failure)
             }
         }
     }
     @MainActor private func send() async {
         guard !sending else { return }
-        sending = true; defer { sending = false }
+        sending = true
+        defer { sending = false }
         do {
             try await store.addComment(postID: post.id, text: draft, replyingTo: target)
             if let target { expanded.insert(target.threadID ?? target.id) }
-            draft = ""; target = nil; error = nil; composing = false
-        } catch { self.error = PawlyServiceMessage.key(for: error) }
+            draft = ""
+            target = nil
+            error = nil
+            composing = false
+        } catch {
+            self.error = PawlyServiceMessage.key(for: error)
+        }
     }
 }
 
@@ -161,7 +184,9 @@ private struct PawlyThreadReplies<Row: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let focused, !replies.contains(where: { $0.id == focused.id }) { row(focused) }
             ForEach(replies) { row($0) }
-            if more { Button("Cargar más") { limit += 30; listen() }.buttonStyle(.borderless) }
+            if more { Button("Cargar más") { limit += 30
+                listen()
+            }.buttonStyle(.borderless) }
             if let error { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.secondary) }
         }.onAppear { listen() }.onDisappear { listener?.remove() }
     }
@@ -169,7 +194,9 @@ private struct PawlyThreadReplies<Row: View>: View {
         listener?.remove()
         listener = store.listenComments(postID: postID, threadID: threadID, limit: limit) { result in
             switch result {
-            case .success(let page): replies = page.0; more = page.1; error = nil
+            case .success(let page): replies = page.0
+                more = page.1
+                error = nil
             case .failure(let failure): error = PawlyServiceMessage.key(for: failure)
             }
         }

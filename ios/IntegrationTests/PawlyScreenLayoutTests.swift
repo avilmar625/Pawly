@@ -7,7 +7,8 @@ import XCTest
 @MainActor
 final class PawlyScreenLayoutTests: XCTestCase {
     private func render<Screen: View>(_ screen: @autoclosure () -> Screen,
-                                      file: StaticString = #filePath, line: UInt = #line) throws {
+                                      file: StaticString = #filePath, line: UInt = #line) throws
+    {
         guard PawlyApp.usesLocalEmulators, FirebaseApp.app()?.options.projectID == "demo-pawly" else {
             throw XCTSkip("Screen fixtures require the local demo project")
         }
@@ -41,7 +42,10 @@ final class PawlyScreenLayoutTests: XCTestCase {
     func testCommentsView() throws { try render(CommentsView(store: PawlyCommunityStore(), post: post)) }
     func testMessagesView() throws { try render(MessagesView()) }
     func testNewChatSheet() throws { try render(NewChatSheet { _ in }) }
-    func testChatView() throws { try render(ChatView(store: PawlyCommunityStore(), chat: .init(id: "chat", otherUserID: "other", otherUserName: "Alex", lastMessage: "", updatedAt: nil))) }
+    func testChatView() throws { try render(ChatView(
+        store: PawlyCommunityStore(),
+        chat: .init(id: "chat", otherUserID: "other", otherUserName: "Alex", lastMessage: "", updatedAt: nil)
+    )) }
     func testAccountView() throws { try render(AccountView()) }
     func testPawlyMoreHubView() throws { try render(PawlyMoreHubView()) }
     func testPawlySettingsView() throws { try render(PawlySettingsView()) }
@@ -50,7 +54,12 @@ final class PawlyScreenLayoutTests: XCTestCase {
     func testPawlyExploreView() throws { try render(PawlyExploreView()) }
     func testPawlySavedPlacesView() throws { try render(PawlySavedPlacesView()) }
     func testPawlyLearningHubView() throws { try render(PawlyLearningHubView()) }
-    func testPawlyGuideDetailView() throws { try render(PawlyGuideDetailView(title: "Guía", subtitle: "Resumen", icon: "pawprint", content: "Texto")) }
+    func testPawlyGuideDetailView() throws { try render(PawlyGuideDetailView(
+        title: "Guía",
+        subtitle: "Resumen",
+        icon: "pawprint",
+        content: "Texto"
+    )) }
     func testPawlyMarketView() throws { try render(PawlyMarketView()) }
     func testPawlyProfessionalDirectoryView() throws { try render(PawlyProfessionalDirectoryView()) }
     func testPawlyLostPetView() throws { try render(PawlyLostPetView()) }

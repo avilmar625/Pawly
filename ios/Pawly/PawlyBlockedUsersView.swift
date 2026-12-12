@@ -30,7 +30,9 @@ struct PawlyBlockedUsersView: View {
                         }
                         Spacer()
                         Button("Desbloquear") {
-                            Task { await unblock(user) }
+                            Task {
+                                await unblock(user)
+                            }
                         }
                         .font(.caption.weight(.semibold))
                         .buttonStyle(.bordered)
@@ -40,7 +42,9 @@ struct PawlyBlockedUsersView: View {
             }
             if let error {
                 Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
-                Button("Reintentar") { Task { await load() } }
+                Button("Reintentar") { Task {
+                    await load()
+                } }
             }
         }
         .navigationTitle("Usuarios bloqueados")

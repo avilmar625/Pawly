@@ -12,13 +12,17 @@ enum PawlyPushDispatcher {
             let user = Auth.auth().currentUser,
             !recipientUID.isEmpty,
             let rawURL = Bundle.main.object(forInfoDictionaryKey: "PAWLY_BACKEND_URL") as? String,
-            let baseURL = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
+            let baseURL = URL(string: rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))),
             ["https"].contains(baseURL.scheme?.lowercased() ?? ""),
             let url = URL(string: "/v1/activity-notifications", relativeTo: baseURL)
         else { return }
 
         do {
-            let token = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
+            let token = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<
+                String,
+                Error
+            >) in
                 user.getIDToken { value, error in
                     if let error { continuation.resume(throwing: error) }
                     else if let value { continuation.resume(returning: value) }
@@ -40,7 +44,7 @@ enum PawlyPushDispatcher {
 
             try await PawlyAppCheck.attach(to: &request)
             let (_, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
                 throw PawlyPushError.requestRejected
             }
         } catch {

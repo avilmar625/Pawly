@@ -21,7 +21,9 @@ final class PawlyExpensesStore: ObservableObject {
     private var activePath: String?
 
     func listen(pet: PawlyPet, pets: PawlyPetStore) async {
-        guard let uid = Auth.auth().currentUser?.uid else { stop(); return }
+        guard let uid = Auth.auth().currentUser?.uid else { stop()
+            return
+        }
         let path = "sharedPets/\(pet.ownerUID ?? uid)_\(pet.id)/expenses"
         guard path != activePath || listener == nil else { return }
         stop()
@@ -97,8 +99,13 @@ final class PawlyExpensesStore: ObservableObject {
         _ = try await db.runTransaction { transaction, failure -> Any? in
             do {
                 if try transaction.getDocument(ref).exists { transaction.updateData(fields, forDocument: ref) }
-                else { transaction.setData(fields.merging(["createdBy": uid, "id": entry.id]) { existing, _ in existing }, forDocument: ref) }
-            } catch { failure?.pointee = error as NSError }
+                else { transaction.setData(
+                    fields.merging(["createdBy": uid, "id": entry.id]) { existing, _ in existing },
+                    forDocument: ref
+                ) }
+            } catch {
+                failure?.pointee = error as NSError
+            }
             return nil
         }
     }
@@ -149,20 +156,32 @@ struct PawlyExpensesView: View {
                     if store.loading { ProgressView() }
                     Section {
                         HStack {
-                            Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(width:44,height:44) }.buttonStyle(.borderless).accessibilityLabel("Mes anterior")
+                            Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(
+                                width: 44,
+                                height: 44
+                            ) }.buttonStyle(.borderless).accessibilityLabel("Mes anterior")
                             Spacer()
                             Button { showMonthPicker.toggle() } label: {
-                                Label(selectedMonth.formatted(.dateTime.month(.wide).year().locale(locale)), systemImage: "calendar")
-                                    .font(.headline)
+                                Label(
+                                    selectedMonth.formatted(.dateTime.month(.wide).year().locale(locale)),
+                                    systemImage: "calendar"
+                                )
+                                .font(.headline)
                             }.buttonStyle(.borderless)
                             Spacer()
-                            Button { moveMonth(1) } label: { Image(systemName: "chevron.right").frame(width:44,height:44) }.buttonStyle(.borderless).accessibilityLabel("Mes siguiente")
+                            Button { moveMonth(1) } label: { Image(systemName: "chevron.right").frame(
+                                width: 44,
+                                height: 44
+                            ) }.buttonStyle(.borderless).accessibilityLabel("Mes siguiente")
                         }
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Total del mes").font(.caption).foregroundStyle(.secondary)
-                                Text(monthlyTotal, format: .currency(code: Locale.current.currency?.identifier ?? "EUR"))
-                                    .font(.title2.bold()).foregroundStyle(PawlyColors.primary)
+                                Text(
+                                    monthlyTotal,
+                                    format: .currency(code: Locale.current.currency?.identifier ?? "EUR")
+                                )
+                                .font(.title2.bold()).foregroundStyle(PawlyColors.primary)
                             }
                             Spacer()
                             Button { showAdd = true } label: {
@@ -179,8 +198,11 @@ struct PawlyExpensesView: View {
                                     HStack {
                                         Text(category)
                                         Spacer()
-                                        Text(total, format: .currency(code: Locale.current.currency?.identifier ?? "EUR"))
-                                            .fontWeight(.semibold)
+                                        Text(
+                                            total,
+                                            format: .currency(code: Locale.current.currency?.identifier ?? "EUR")
+                                        )
+                                        .fontWeight(.semibold)
                                     }
                                     ProgressView(value: total, total: max(monthlyTotal, 0.01))
                                         .tint(PawlyColors.primary)
@@ -210,12 +232,17 @@ struct PawlyExpensesView: View {
                                     }
                                 }
                                 Spacer()
-                                Text(entry.amount, format: .currency(code: Locale.current.currency?.identifier ?? "EUR"))
-                                    .font(.subheadline.weight(.semibold))
+                                Text(
+                                    entry.amount,
+                                    format: .currency(code: Locale.current.currency?.identifier ?? "EUR")
+                                )
+                                .font(.subheadline.weight(.semibold))
                             }
                             .swipeActions {
                                 Button(role: .destructive) {
-                                    Task { try? await store.remove(entry, pet: pet) }
+                                    Task {
+                                        try? await store.remove(entry, pet: pet)
+                                    }
                                 } label: { Label("Eliminar", systemImage: "trash") }
                             }
                         }
@@ -223,7 +250,9 @@ struct PawlyExpensesView: View {
                     if let error = store.errorMessage {
                         Section {
                             Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
-                            Button("Reintentar") { Task { store.stop(); await store.listen(pet: pet, pets: pets) } }
+                            Button("Reintentar") { Task { store.stop()
+                                await store.listen(pet: pet, pets: pets)
+                            } }
                         }
                     }
                 }
@@ -232,25 +261,48 @@ struct PawlyExpensesView: View {
                     NavigationStack {
                         Form {
                             DatePicker("Elige una fecha del mes", selection: $selectedMonth, displayedComponents: .date)
-                            Button("Mes actual") { selectedMonth = Date(); showMonthPicker = false }
+                            Button("Mes actual") { selectedMonth = Date()
+                                showMonthPicker = false
+                            }
                         }
                         .navigationTitle("Elegir mes")
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Aceptar") { selectedMonth = Calendar.current.dateInterval(of: .month, for: selectedMonth)?.start ?? selectedMonth; showMonthPicker = false } } }
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Aceptar") { selectedMonth = Calendar.current.dateInterval(
+                                    of: .month,
+                                    for: selectedMonth
+                                )?.start ?? selectedMonth
+                                showMonthPicker = false
+                                }
+                            }
+                        }
                     }.presentationDetents([.medium])
                 }
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAdd = true } label: { Label("Añadir gasto", systemImage: "plus").labelStyle(.iconOnly) } } }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAdd = true } label: { Label(
+                    "Añadir gasto",
+                    systemImage: "plus"
+                ).labelStyle(.iconOnly) } } }
                 .sheet(isPresented: $showAdd) {
                     PawlyExpenseForm { entry in
                         Task {
-                            do { try await store.add(entry, pet: pet); showAdd = false }
-                            catch { store.errorMessage = PawlyServiceMessage.key(for: error) }
+                            do {
+                                try await store.add(entry, pet: pet)
+                                showAdd = false
+                            }
+                            catch {
+                                store.errorMessage = PawlyServiceMessage.key(for: error)
+                            }
                         }
                     }
                 }
                 .task(id: pet) { await store.listen(pet: pet, pets: pets) }
                 .onDisappear { store.stop() }
             } else {
-                PawlyEmptyState(icon: "receipt", title: "Añade una mascota", detail: "Aquí podrás registrar y consultar sus gastos.")
+                PawlyEmptyState(
+                    icon: "receipt",
+                    title: "Añade una mascota",
+                    detail: "Aquí podrás registrar y consultar sus gastos."
+                )
             }
         }
     }
@@ -284,12 +336,14 @@ private struct PawlyExpenseForm: View {
         NavigationStack {
             Form {
                 Picker("Categoría", selection: $kind) {
-                    ForEach(["Alimentación", "Higiene", "Gasto veterinario", "Accesorios", "Otros"], id: \.self) { Text(LocalizedStringKey($0)) }
+                    ForEach(["Alimentación", "Higiene", "Gasto veterinario", "Accesorios", "Otros"], id: \.self) {
+                        Text(LocalizedStringKey($0))
+                    }
                 }
                 TextField("Concepto", text: $title)
                 TextField("Importe (€)", text: $amount).keyboardType(.decimalPad)
                 DatePicker("Fecha", selection: $date, displayedComponents: .date)
-                TextField("Detalles (opcional)", text: $detail, axis: .vertical).lineLimit(2...4)
+                TextField("Detalles (opcional)", text: $detail, axis: .vertical).lineLimit(2 ... 4)
                 if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
             }
             .navigationTitle("Nuevo gasto")
@@ -297,7 +351,10 @@ private struct PawlyExpenseForm: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
-                        let raw = amount.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+                        let raw = amount.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(
+                            of: ",",
+                            with: "."
+                        )
                         guard let value = Double(raw), value > 0, value <= 100_000 else {
                             error = "Introduce un importe válido."
                             return

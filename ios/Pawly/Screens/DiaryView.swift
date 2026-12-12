@@ -12,11 +12,11 @@ private enum DiaryDraftAttachment: Equatable {
     case photo(PhotosPickerItem), camera(Data), video(PhotosPickerItem), recording(URL)
 }
 
-struct DiaryView:View {
+struct DiaryView: View {
     @State private var attachmentOrder: [DiaryDraftAttachment] = []
     private var attachments: [DiaryDraftAttachment] {
         selectedPhotos.map(DiaryDraftAttachment.photo) + cameraPhotos.map(DiaryDraftAttachment.camera)
-        + pickedClips.map(DiaryDraftAttachment.video) + recordedClips.map { .recording($0.url) }
+            + pickedClips.map(DiaryDraftAttachment.video) + recordedClips.map { .recording($0.url) }
     }
 
     private let openPhotoPickerOnEnter: Bool
@@ -25,51 +25,62 @@ struct DiaryView:View {
         self.openPhotoPickerOnEnter = openPhotoPickerOnEnter
     }
 
-    @EnvironmentObject private var pets:PawlyPetStore
+    @EnvironmentObject private var pets: PawlyPetStore
     @State private var cursor: DocumentSnapshot?
     @State private var loadingPage = false
     @State private var pageRequest = UUID()
-    @State private var entries:[PawlyDiaryEntry]=[]
-    @State private var title=""
-    @State private var note=""
-    @State private var category="Paseos"
-    @State private var date=Date()
-    @State private var selectedPhotos:[PhotosPickerItem]=[]
-    @State private var cameraPhotos:[Data]=[]
+    @State private var entries: [PawlyDiaryEntry] = []
+    @State private var title = ""
+    @State private var note = ""
+    @State private var category = "Paseos"
+    @State private var date = Date()
+    @State private var selectedPhotos: [PhotosPickerItem] = []
+    @State private var cameraPhotos: [Data] = []
     @State private var editorExpanded = false
-    @State private var showPhotoSources=false
-    @State private var launchCamera=false
-    @State private var showPhotoPicker=false
-    @State private var diaryFilter="Todos"
+    @State private var showPhotoSources = false
+    @State private var launchCamera = false
+    @State private var showPhotoPicker = false
+    @State private var diaryFilter = "Todos"
     @State private var pickedClips: [PhotosPickerItem] = []
     @State private var recordedClips: [PawlyRecordedClip] = []
     @State private var searchOpen = false
     @State private var search = ""
-    @State private var newestFirst=true
-    @State private var busy=false
-    @State private var error:String?
+    @State private var newestFirst = true
+    @State private var busy = false
+    @State private var error: String?
 
-    private var preferenceScope:String { "\(Auth.auth().currentUser?.uid ?? "guest").\(pets.selectedPetID ?? "no-pet")" }
-    private var editorStorageKey:String { "pawly.diary.\(preferenceScope).newMemory" }
-    private var diaryCategories:[String] { ["Todos"] + Set(entries.map(\.category)).sorted() }
+    private var preferenceScope: String {
+        "\(Auth.auth().currentUser?.uid ?? "guest").\(pets.selectedPetID ?? "no-pet")"
+    }
+    private var editorStorageKey: String { "pawly.diary.\(preferenceScope).newMemory" }
+    private var diaryCategories: [String] { ["Todos"] + Set(entries.map(\.category)).sorted() }
     private var needsCompleteDiary: Bool {
         searchOpen || diaryFilter != "Todos" || !newestFirst
     }
 
-    private var filteredEntries:[PawlyDiaryEntry] {
-        let matching=entries.filter { entry in (diaryFilter == "Todos" || entry.category == diaryFilter) && (search.isEmpty || [entry.title,entry.text,entry.category].contains { $0.localizedStandardContains(search) }) }
+    private var filteredEntries: [PawlyDiaryEntry] {
+        let matching = entries
+            .filter { entry in (diaryFilter == "Todos" || entry.category == diaryFilter) && (search.isEmpty || [
+                entry.title,
+                entry.text,
+                entry.category
+            ].contains { $0.localizedStandardContains(search) }) }
         return matching.sorted {
-            let left=$0.date ?? $0.updatedAt ?? .distantPast
-            let right=$1.date ?? $1.updatedAt ?? .distantPast
+            let left = $0.date ?? $0.updatedAt ?? .distantPast
+            let right = $1.date ?? $1.updatedAt ?? .distantPast
             return newestFirst ? left > right : left < right
         }
     }
 
-    var body:some View {
+    var body: some View {
         NavigationStack {
             Group {
                 if pets.pets.isEmpty {
-                    PawlyEmptyState(icon:"book.closed",title:"Tu diario empieza aquí",detail:"Añade una mascota para guardar recuerdos.")
+                    PawlyEmptyState(
+                        icon: "book.closed",
+                        title: "Tu diario empieza aquí",
+                        detail: "Añade una mascota para guardar recuerdos."
+                    )
                 } else {
                     List {
                         Section {
@@ -84,56 +95,94 @@ struct DiaryView:View {
                                 }
                             }.buttonStyle(.borderless)
                             if editorExpanded {
-                                    TextField("Título del recuerdo",text:$title)
-                                        .textInputAutocapitalization(.sentences).textFieldStyle(.roundedBorder)
-                                    TextField("Cuenta qué habéis hecho y qué lo hizo especial…",text:$note,axis:.vertical)
-                                        .lineLimit(3...7).textFieldStyle(.roundedBorder)
-                                    Picker("Categoría",selection:$category) {
-                                        ForEach(["Paseos","Viajes","Juegos","Amigos","Celebraciones","Otros"],id:\.self){Text(LocalizedStringKey($0))}
-                                    }
-                                    .pickerStyle(.menu).buttonStyle(.borderless)
-                                    DatePicker("Fecha del recuerdo",selection:$date,displayedComponents:.date)
-                                    PawlyMediaActions {
-                                    PhotosPicker(selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),selectionBehavior:.ordered,matching:.images) {
-                                        Label("Elegir de la galería",systemImage:"photo")
+                                TextField("Título del recuerdo", text: $title)
+                                    .textInputAutocapitalization(.sentences).textFieldStyle(.roundedBorder)
+                                TextField(
+                                    "Cuenta qué habéis hecho y qué lo hizo especial…",
+                                    text: $note,
+                                    axis: .vertical
+                                )
+                                .lineLimit(3 ... 7).textFieldStyle(.roundedBorder)
+                                Picker("Categoría", selection: $category) {
+                                    ForEach(
+                                        ["Paseos", "Viajes", "Juegos", "Amigos", "Celebraciones", "Otros"],
+                                        id: \.self
+                                    ) { Text(LocalizedStringKey($0)) }
+                                }
+                                .pickerStyle(.menu).buttonStyle(.borderless)
+                                DatePicker("Fecha del recuerdo", selection: $date, displayedComponents: .date)
+                                PawlyMediaActions {
+                                    PhotosPicker(
+                                        selection: $selectedPhotos,
+                                        maxSelectionCount: max(1, 8 - cameraPhotos.count),
+                                        selectionBehavior: .ordered,
+                                        matching: .images
+                                    ) {
+                                        Label("Elegir de la galería", systemImage: "photo")
                                     }.buttonStyle(.borderless).disabled(cameraPhotos.count >= 8)
-                                    PawlyCameraButton(requestCapture:$launchCamera) { data in if selectedPhotos.count+cameraPhotos.count < 8 { cameraPhotos.append(data) } }
-                                        .disabled(selectedPhotos.count+cameraPhotos.count >= 8)
-                                        PhotosPicker(selection: $pickedClips, maxSelectionCount: max(1, 8-recordedClips.count), selectionBehavior:.ordered, matching: .videos) {
-                                            Label("Elegir vídeo", systemImage: "film")
-                                        }.disabled(recordedClips.count >= 8)
-                                        PawlyCameraButton(kind: .video, label: "Grabar vídeo") { data in
-                                            guard pickedClips.count + recordedClips.count < 8 else { return }
-                                            do { recordedClips.append(try PawlyRecordedClip(data: data)) }
-                                            catch { self.error = PawlyServiceMessage.key(for: error) }
-                                        }.disabled(pickedClips.count + recordedClips.count >= 8)
-                                    }.disabled(busy)
-                                    if selectedPhotos.count+cameraPhotos.count > 0 {
-                                        PawlyPhotoSelection(gallery: $selectedPhotos, camera: $cameraPhotos)
-                                        LabeledContent("Fotografías seleccionadas",value:"\(selectedPhotos.count+cameraPhotos.count)/8")
-                                        Button("Quitar selección",role:.destructive){selectedPhotos=[];cameraPhotos=[]}.buttonStyle(.borderless)
+                                    PawlyCameraButton(requestCapture: $launchCamera) { data in
+                                        if selectedPhotos.count + cameraPhotos.count < 8 { cameraPhotos.append(data) }
                                     }
+                                    .disabled(selectedPhotos.count + cameraPhotos.count >= 8)
+                                    PhotosPicker(
+                                        selection: $pickedClips,
+                                        maxSelectionCount: max(1, 8 - recordedClips.count),
+                                        selectionBehavior: .ordered,
+                                        matching: .videos
+                                    ) {
+                                        Label("Elegir vídeo", systemImage: "film")
+                                    }.disabled(recordedClips.count >= 8)
+                                    PawlyCameraButton(kind: .video, label: "Grabar vídeo") { data in
+                                        guard pickedClips.count + recordedClips.count < 8 else { return }
+                                        do {
+                                            recordedClips.append(try PawlyRecordedClip(data: data))
+                                        }
+                                        catch {
+                                            self.error = PawlyServiceMessage.key(for: error)
+                                        }
+                                    }.disabled(pickedClips.count + recordedClips.count >= 8)
+                                }.disabled(busy)
+                                if selectedPhotos.count + cameraPhotos.count > 0 {
+                                    PawlyPhotoSelection(gallery: $selectedPhotos, camera: $cameraPhotos)
+                                    LabeledContent(
+                                        "Fotografías seleccionadas",
+                                        value: "\(selectedPhotos.count + cameraPhotos.count)/8"
+                                    )
+                                    Button("Quitar selección", role: .destructive) { selectedPhotos = []
+                                        cameraPhotos = []
+                                    }.buttonStyle(.borderless)
+                                }
 
-                                    if !pickedClips.isEmpty || !recordedClips.isEmpty {
-                                        HStack {
-                                            LabeledContent("Vídeo", value: "\(pickedClips.count + recordedClips.count)/8")
-                                            Button(role: .destructive) { pickedClips = []; recordedClips = [] } label: { Label("Quitar", systemImage: "trash").labelStyle(.iconOnly) }
-                                        }.disabled(busy)
-                                    }
+                                if !pickedClips.isEmpty || !recordedClips.isEmpty {
+                                    HStack {
+                                        LabeledContent("Vídeo", value: "\(pickedClips.count + recordedClips.count)/8")
+                                        Button(role: .destructive) { pickedClips = []
+                                            recordedClips = []
+                                        } label: {
+                                            Label("Quitar", systemImage: "trash").labelStyle(.iconOnly)
+                                        }
+                                    }.disabled(busy)
+                                }
 
                             }
                         }
                         Section {
-                            VStack(alignment:.leading,spacing:10) {
+                            VStack(alignment: .leading, spacing: 10) {
                                 HStack {
-                                    Button { searchOpen.toggle(); if !searchOpen { search = "" } } label: { Image(systemName:"magnifyingglass") }.accessibilityLabel("Buscar").buttonStyle(.borderless)
+                                    Button { searchOpen.toggle()
+                                        if !searchOpen { search = "" }
+                                    } label: { Image(systemName: "magnifyingglass") }
+                                        .accessibilityLabel("Buscar").buttonStyle(.borderless)
                                     if searchOpen { TextField("Buscar", text: $search).textFieldStyle(.roundedBorder) }
-                                    Picker("Filtrar recuerdos",selection:$diaryFilter) {
-                                        ForEach(diaryCategories,id:\.self){Text(LocalizedStringKey($0)).tag($0)}
+                                    Picker("Filtrar recuerdos", selection: $diaryFilter) {
+                                        ForEach(diaryCategories, id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
                                     }.pickerStyle(.menu).labelsHidden().lineLimit(1)
                                     Spacer(minLength: 2)
-                                    Button { newestFirst.toggle() } label:{
-                                        Label(newestFirst ? "Más recientes":"Más antiguos",systemImage:newestFirst ? "arrow.down":"arrow.up").labelStyle(.iconOnly)
+                                    Button { newestFirst.toggle() } label: {
+                                        Label(
+                                            newestFirst ? "Más recientes" : "Más antiguos",
+                                            systemImage: newestFirst ? "arrow.down" : "arrow.up"
+                                        ).labelStyle(.iconOnly)
                                             .font(.caption.weight(.semibold))
                                     }.buttonStyle(.borderless)
                                 }
@@ -141,44 +190,65 @@ struct DiaryView:View {
                         }
                         if filteredEntries.isEmpty && !loadingPage && error == nil && cursor == nil {
                             Section {
-                                VStack(spacing:8) {
-                                    Image(systemName:"book.closed.fill").font(.title2).foregroundStyle(PawlyColors.primary)
-                                    Text(entries.isEmpty ? "Todavía no hay recuerdos. El primero siempre es especial." : "No hay recuerdos de esta categoría.")
+                                VStack(spacing: 8) {
+                                    Image(systemName: "book.closed.fill").font(.title2)
+                                        .foregroundStyle(PawlyColors.primary)
+                                    Text(entries
+                                        .isEmpty ? "Todavía no hay recuerdos. El primero siempre es especial." :
+                                        "No hay recuerdos de esta categoría.")
                                         .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                                }.frame(maxWidth:.infinity).padding(.vertical,18)
+                                }.frame(maxWidth: .infinity).padding(.vertical, 18)
                             }
                         } else {
                             Section {
-                                ForEach(filteredEntries){entry in
-                                    VStack(alignment:.leading,spacing:8) {
+                                ForEach(filteredEntries) { entry in
+                                    VStack(alignment: .leading, spacing: 8) {
                                         HStack {
-                                            VStack(alignment:.leading,spacing:3) {
-                                                Text(entry.title.isEmpty ? "Un recuerdo especial":entry.title).font(.headline)
-                                                Text("\(Text(LocalizedStringKey(entry.category))) · \(entry.date ?? entry.updatedAt ?? Date(), format: .dateTime.day().month(.abbreviated).year())")
-                                                    .font(.caption).foregroundStyle(PawlyColors.primary)
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(entry.title.isEmpty ? "Un recuerdo especial" : entry.title)
+                                                    .font(.headline)
+                                                Text(
+                                                    "\(Text(LocalizedStringKey(entry.category))) · \(entry.date ?? entry.updatedAt ?? Date(), format: .dateTime.day().month(.abbreviated).year())"
+                                                )
+                                                .font(.caption).foregroundStyle(PawlyColors.primary)
                                             }
                                             Spacer()
-                                            Image(systemName:"pawprint.fill").foregroundStyle(PawlyColors.primary)
-                                                .padding(9).background(PawlyColors.mint,in:Circle())
+                                            Image(systemName: "pawprint.fill").foregroundStyle(PawlyColors.primary)
+                                                .padding(9).background(PawlyColors.mint, in: Circle())
                                         }
-                                        if !entry.text.isEmpty { Text(entry.text).font(.subheadline).foregroundStyle(PawlyColors.ink) }
-                                        PawlyDiaryGallery(photos: entry.photos, videos: entry.videoURLs, order: entry.mediaOrder)
+                                        if !entry.text
+                                            .isEmpty
+                                        {
+                                            Text(entry.text).font(.subheadline).foregroundStyle(PawlyColors.ink)
+                                        }
+                                        PawlyDiaryGallery(
+                                            photos: entry.photos,
+                                            videos: entry.videoURLs,
+                                            order: entry.mediaOrder
+                                        )
 
                                     }
-                                    .padding(.vertical,5)
-                                    .swipeActions { Button(role:.destructive){remove(entry)}label:{Label("Eliminar",systemImage:"trash")} }
+                                    .padding(.vertical, 5)
+                                    .swipeActions { Button(role: .destructive) { remove(entry) } label: { Label(
+                                        "Eliminar",
+                                        systemImage: "trash"
+                                    ) } }
                                 }
                             }
                         }
                         if loadingPage { ProgressView() }
                         else if let error {
                             Text(LocalizedStringKey(error)).foregroundStyle(.red)
-                            Button("Reintentar") { Task { await load(more: cursor != nil) } }
+                            Button("Reintentar") { Task {
+                                await load(more: cursor != nil)
+                            } }
                         } else if cursor != nil {
-                            Button("Cargar más") { Task { await load(more: true) } }
+                            Button("Cargar más") { Task {
+                                await load(more: true)
+                            } }
                         }
                     }
-                    .listStyle(.plain).refreshable{await load()}
+                    .listStyle(.plain).refreshable { await load() }
                     .task(id: needsCompleteDiary) {
                         if needsCompleteDiary && cursor != nil { await load() }
                     }
@@ -186,37 +256,59 @@ struct DiaryView:View {
             }
             .toolbar {
                 if editorExpanded && !pets.pets.isEmpty {
-                    ToolbarItem(placement:.cancellationAction) { Button("Cancelar") {
-                        title=""; note=""; selectedPhotos=[]; cameraPhotos=[]; pickedClips=[]; recordedClips=[]; editorExpanded=false
-                        UserDefaults.standard.set(false, forKey:editorStorageKey)
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") {
+                        title = ""
+                        note = ""
+                        selectedPhotos = []
+                        cameraPhotos = []
+                        pickedClips = []
+                        recordedClips = []
+                        editorExpanded = false
+                        UserDefaults.standard.set(false, forKey: editorStorageKey)
                     }.disabled(busy) }
-                    ToolbarItem(placement:.confirmationAction) { Button(busy ? "Guardando…" : "Guardar") { Task { await add() } }
-                        .disabled(busy || (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos.isEmpty && pickedClips.isEmpty && recordedClips.isEmpty)) }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(busy ? "Guardando…" : "Guardar") { Task {
+                            await add()
+                        } }
+                        .disabled(busy ||
+                            (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos
+                                .isEmpty && pickedClips.isEmpty && recordedClips.isEmpty))
+                    }
                 }
             }
             .toolbar(editorExpanded ? .visible : .hidden, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
-            .task(id:pets.selectedPetID) {
-                editorExpanded = openPhotoPickerOnEnter || (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? false)
-                diaryFilter="Todos"
+            .task(id: pets.selectedPetID) {
+                editorExpanded = openPhotoPickerOnEnter ||
+                    (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? false)
+                diaryFilter = "Todos"
                 await load()
                 if openPhotoPickerOnEnter { showPhotoSources = true }
             }
-            .confirmationDialog("Añadir fotografía",isPresented:$showPhotoSources,titleVisibility:.visible) {
-                Button("Elegir de la galería"){showPhotoPicker=true}
-                Button("Hacer foto"){launchCamera=true}
-                Button("Cancelar",role:.cancel){}
-            } message:{Text("Elige la cámara o la galería del dispositivo.")}
+            .confirmationDialog("Añadir fotografía", isPresented: $showPhotoSources, titleVisibility: .visible) {
+                Button("Elegir de la galería") { showPhotoPicker = true }
+                Button("Hacer foto") { launchCamera = true }
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text("Elige la cámara o la galería del dispositivo.") }
             .onChange(of: attachments) { current in
                 attachmentOrder.removeAll { !current.contains($0) }
                 for item in current where !attachmentOrder.contains(item) { attachmentOrder.append(item) }
             }
-            .photosPicker(isPresented:$showPhotoPicker,selection:$selectedPhotos,maxSelectionCount:max(1,8-cameraPhotos.count),selectionBehavior:.ordered,matching:.images)
+            .photosPicker(
+                isPresented: $showPhotoPicker,
+                selection: $selectedPhotos,
+                maxSelectionCount: max(1, 8 - cameraPhotos.count),
+                selectionBehavior: .ordered,
+                matching: .images
+            )
         }
     }
 
     @MainActor private func load(more: Bool = false) async {
-        guard let pet = pets.selectedPet else { entries = []; cursor = nil; return }
+        guard let pet = pets.selectedPet else { entries = []
+            cursor = nil
+            return
+        }
         guard !more || (!loadingPage && cursor != nil) else { return }
         let id = UUID()
         pageRequest = id
@@ -244,50 +336,75 @@ struct DiaryView:View {
     }
 
     @MainActor private func add() async {
-        guard let pet=pets.selectedPet,let uid=Auth.auth().currentUser?.uid else{return}
-        busy=true;defer{busy=false}
+        guard let pet = pets.selectedPet, let uid = Auth.auth().currentUser?.uid else { return }
+        busy = true
+        defer { busy = false }
         do {
-            var urls:[String]=[]
+            var urls: [String] = []
             for item in selectedPhotos {
-                guard let data=try await item.loadTransferable(type:Data.self) else{throw PawlyMediaError.invalidImage}
-                urls.append(try await PawlyCloudinaryUploader().uploadImage(data,folder:"diary-photos",ownerUID:uid))
+                guard let data = try await item.loadTransferable(type: Data.self)
+                else { throw PawlyMediaError.invalidImage }
+                urls.append(try await PawlyCloudinaryUploader().uploadImage(
+                    data,
+                    folder: "diary-photos",
+                    ownerUID: uid
+                ))
             }
             for data in cameraPhotos {
-                urls.append(try await PawlyCloudinaryUploader().uploadImage(data,folder:"diary-photos",ownerUID:uid))
+                urls.append(try await PawlyCloudinaryUploader().uploadImage(
+                    data,
+                    folder: "diary-photos",
+                    ownerUID: uid
+                ))
             }
             var clips: [String] = []
             for item in pickedClips {
-                guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw PawlyMediaError.unsupportedVideo }
+                guard let movie = try await item.loadTransferable(type: PickedMovie.self)
+                else { throw PawlyMediaError.unsupportedVideo }
                 clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(movie.data, owner: uid))
             }
             for recorded in recordedClips {
-                clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(Data(contentsOf: recorded.url, options: .mappedIfSafe), owner: uid))
+                clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(
+                    Data(contentsOf: recorded.url, options: .mappedIfSafe),
+                    owner: uid
+                ))
             }
             let uploaded = urls + clips
             let draft = attachments
-            let order = attachmentOrder.compactMap { draft.firstIndex(of:$0) }
-            let payload:[String:Any] = [
+            let order = attachmentOrder.compactMap { draft.firstIndex(of: $0) }
+            let payload: [String: Any] = [
                 "mediaOrder": order + uploaded.indices.filter { !order.contains($0) },
-                "pawlyDiaryVersion":1,
-                "title":title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? (note.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Un recuerdo especial" : note.trimmingCharacters(in:.whitespacesAndNewlines).prefix(48).description):title.trimmingCharacters(in:.whitespacesAndNewlines),
-                "text":note.trimmingCharacters(in:.whitespacesAndNewlines),
-                "category":category,
-                "date":Int64(date.timeIntervalSince1970*1000),
-                "photos":urls, "videoUrls":clips, "videoUrl":clips.first ?? ""
+                "pawlyDiaryVersion": 1,
+                "title": title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .isEmpty ?
+                    (note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Un recuerdo especial" : note
+                        .trimmingCharacters(in: .whitespacesAndNewlines).prefix(48).description) : title
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                "text": note.trimmingCharacters(in: .whitespacesAndNewlines),
+                "category": category,
+                "date": Int64(date.timeIntervalSince1970 * 1000),
+                "photos": urls, "videoUrls": clips, "videoUrl": clips.first ?? ""
             ]
-            let data=try JSONSerialization.data(withJSONObject:payload,options:[.sortedKeys])
-            guard let raw=String(data:data,encoding:.utf8) else{throw PawlyMediaError.invalidImage}
-            try await pets.addDiaryEntry(raw,pet:pet)
-            title="";note="";category="Paseos";selectedPhotos=[];cameraPhotos=[];pickedClips=[];recordedClips=[];await load()
+            let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
+            guard let raw = String(data: data, encoding: .utf8) else { throw PawlyMediaError.invalidImage }
+            try await pets.addDiaryEntry(raw, pet: pet)
+            title = ""
+            note = ""
+            category = "Paseos"
+            selectedPhotos = []
+            cameraPhotos = []
+            pickedClips = []
+            recordedClips = []
+            await load()
         } catch let saveError {
             self.error = saveError.localizedDescription
         }
     }
-    private func remove(_ entry:PawlyDiaryEntry) {
-        guard let pet=pets.selectedPet else{return}
+    private func remove(_ entry: PawlyDiaryEntry) {
+        guard let pet = pets.selectedPet else { return }
         Task { @MainActor in
             do {
-                try await pets.deleteDiaryEntry(entry.id,pet:pet)
+                try await pets.deleteDiaryEntry(entry.id, pet: pet)
                 await load()
             } catch let deleteError {
                 self.error = deleteError.localizedDescription

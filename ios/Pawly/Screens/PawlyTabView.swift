@@ -24,15 +24,17 @@ struct PawlyTabView: View {
         .safeAreaInset(edge: .top, spacing: 0) { PawlyOfflineNotice() }
         .environmentObject(pets)
         .environmentObject(pushRouter)
-        .toolbarBackground(PawlyColors.surface, for:.tabBar)
-        .toolbarBackground(.visible, for:.tabBar)
+        .toolbarBackground(PawlyColors.surface, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
         .onReceive(pushRouter.$destination.compactMap { $0 }) { _ in
             selectedTab = 3
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { PawlyReminderStore.shared.rescheduleAll() }
         }
-        .task { await pets.loadPets(); pets.startListening() }
+        .task { await pets.loadPets()
+            pets.startListening()
+        }
         .task(id: pets.selectedPet) {
             let reminders = PawlyReminderStore.shared
             reminders.loadForCurrentUser()
@@ -42,8 +44,12 @@ struct PawlyTabView: View {
                 try await pets.ensureSharedPet(pet)
                 try Task.checkCancellation()
                 reminders.listenAgenda(ownerUID: pet.ownerUID ?? user.uid, petID: pet.id, petName: pet.name)
-            } catch { if !Task.isCancelled { reminders.statusMessage = PawlyServiceMessage.key(for: error) } }
+            } catch {
+                if !Task.isCancelled { reminders.statusMessage = PawlyServiceMessage.key(for: error) }
+            }
         }
-        .onDisappear { pets.stopListening(); PawlyReminderStore.shared.stopListening() }
+        .onDisappear { pets.stopListening()
+            PawlyReminderStore.shared.stopListening()
+        }
     }
 }

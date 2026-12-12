@@ -13,7 +13,7 @@ enum PawlyWeight {
                 matched = text.drop { !$0.isNumber }.prefix { $0.isNumber || $0 == "," || $0 == "." }
             } else { continue }
             if let matched, let value = Double(matched.replacingOccurrences(of: ",", with: ".")),
-               (0.1...150).contains(value) { return value }
+               (0.1 ... 150).contains(value) { return value }
         }
         return nil
     }

@@ -34,7 +34,8 @@ final class PawlySavedPlacesStore: ObservableObject {
     }
 
     private static func legacyDocument(_ uid: String) -> DocumentReference {
-        Firestore.firestore().collection("users").document(uid).collection("exploreCollections").document("ios-favourites")
+        Firestore.firestore().collection("users").document(uid).collection("exploreCollections")
+            .document("ios-favourites")
     }
 
     // A present but empty private document is authoritative after the last deletion.
@@ -49,13 +50,19 @@ final class PawlySavedPlacesStore: ObservableObject {
     }
 
     func load() async {
-        guard let uid = Auth.auth().currentUser?.uid else { places = []; return }
+        guard let uid = Auth.auth().currentUser?.uid else { places = []
+            return
+        }
         guard !busy else { return }
         busy = true
         defer { busy = false }
         places = PawlySavedPlace.cached(for: uid)
-        do { try accept(try await Self.snapshot(for: uid), for: uid) }
-        catch { if Auth.auth().currentUser?.uid == uid { message = PawlyServiceMessage.key(for: error) } }
+        do {
+            try accept(try await Self.snapshot(for: uid), for: uid)
+        }
+        catch {
+            if Auth.auth().currentUser?.uid == uid { message = PawlyServiceMessage.key(for: error) }
+        }
     }
 
     func toggle(_ place: PawlySavedPlace) {
@@ -76,7 +83,9 @@ final class PawlySavedPlacesStore: ObservableObject {
                         PawlyBackupPolicy.addingMissing([place], to: existing) { $0.id }
                 }
                 try accept(updated, for: uid)
-            } catch { if Auth.auth().currentUser?.uid == uid { message = PawlyServiceMessage.key(for: error) } }
+            } catch {
+                if Auth.auth().currentUser?.uid == uid { message = PawlyServiceMessage.key(for: error) }
+            }
         }
     }
 
@@ -96,7 +105,10 @@ final class PawlySavedPlacesStore: ObservableObject {
         UserDefaults.standard.set(try JSONEncoder().encode(values), forKey: PawlySavedPlace.cacheKey(uid))
     }
 
-    private static func mutate(uid: String, change: @escaping ([PawlySavedPlace]) -> [PawlySavedPlace]) async throws -> [PawlySavedPlace] {
+    private static func mutate(uid: String,
+                               change: @escaping ([PawlySavedPlace]) -> [PawlySavedPlace]) async throws -> [
+        PawlySavedPlace
+    ] {
         guard Auth.auth().currentUser?.uid == uid else { throw PawlyBackupError.accountMismatch }
         let document = privateDocument(uid)
         let legacy = legacyDocument(uid)
@@ -113,9 +125,15 @@ final class PawlySavedPlacesStore: ObservableObject {
                 let updated = change(places)
                 guard updated.count <= 100 else { throw PawlyExploreError.tooManySavedPlaces }
                 let encoded = try updated.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
-                transaction.setData(["entries": encoded, "updatedAt": FieldValue.serverTimestamp()], forDocument: document)
+                transaction.setData(
+                    ["entries": encoded, "updatedAt": FieldValue.serverTimestamp()],
+                    forDocument: document
+                )
                 return encoded
-            } catch { failure?.pointee = error as NSError; return nil }
+            } catch {
+                failure?.pointee = error as NSError
+                return nil
+            }
         }
         guard let entries = result as? [String] else { throw PawlyBackupError.invalidFormat }
         return try PawlySavedPlace.decodeEntries(entries)

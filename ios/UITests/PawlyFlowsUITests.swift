@@ -2,7 +2,7 @@ import XCTest
 
 extension PawlyPetNavigationUITests {
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<5 where !element.exists || !element.isHittable { app.swipeUp() }
+        for _ in 0 ..< 5 where !element.exists || !element.isHittable { app.swipeUp() }
         XCTAssertTrue(element.isHittable)
     }
 

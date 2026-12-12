@@ -34,13 +34,23 @@ struct PawlyUploadContract {
         self.category = folder
         guard !cloud.isEmpty, !cloud.contains("$(") else { throw PawlyMediaError.notConfigured }
         guard cloud.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
-              let endpoint = URL(string: "https://api.cloudinary.com/v1_1/\(cloud)/\(resource)/upload") else {
+              let endpoint = URL(string: "https://api.cloudinary.com/v1_1/\(cloud)/\(resource)/upload") else
+        {
             throw PawlyMediaError.invalidConfiguration
         }
-        let imageFolders = ["profile-photos", "dog-photos", "pet-photos", "post-photos", "message-photos", "diary-photos"]
+        let imageFolders = [
+            "profile-photos",
+            "dog-photos",
+            "pet-photos",
+            "post-photos",
+            "message-photos",
+            "diary-photos"
+        ]
         let videoFolders = ["post-videos", "message-videos", "pet-videos", "diary-videos"]
-        guard (resource == "image" && imageFolders.contains(folder)) || (resource == "video" && videoFolders.contains(folder)),
-              !owner.isEmpty, !owner.contains("/"), !owner.contains("\r"), !owner.contains("\n") else {
+        guard (resource == "image" && imageFolders.contains(folder)) ||
+            (resource == "video" && videoFolders.contains(folder)),
+            !owner.isEmpty, !owner.contains("/"), !owner.contains("\r"), !owner.contains("\n") else
+        {
             throw PawlyMediaError.invalidFolder
         }
         self.endpoint = endpoint
@@ -54,7 +64,7 @@ struct PawlyUploadContract {
         let url = backend.appendingPathComponent("v1/media/upload").appendingPathComponent(category)
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.setValue("Bearer "+token, forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue(mime, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
         request.timeoutInterval = 360
@@ -74,7 +84,9 @@ struct PawlyUploadContract {
               let url = URL(string: asset.secure_url), url.scheme == "https",
               url.host?.lowercased() == "res.cloudinary.com", url.port == nil, url.user == nil, url.password == nil,
               url.path.hasPrefix("/" + cloudName + "/" + resource + "/upload/"),
-              url.path.hasSuffix("/" + asset.public_id) || url.deletingPathExtension().path.hasSuffix("/" + asset.public_id) else {
+              url.path.hasSuffix("/" + asset.public_id) || url.deletingPathExtension().path
+                  .hasSuffix("/" + asset.public_id) else
+        {
             throw PawlyMediaError.invalidResponse
         }
         return asset
@@ -98,7 +110,7 @@ enum PawlyImagePreview {
         guard var parts = URLComponents(url: original, resolvingAgainstBaseURL: false),
               parts.scheme == "https", parts.host == "res.cloudinary.com",
               parts.user == nil, parts.password == nil, parts.port == nil,
-              parts.query == nil, parts.fragment == nil, (1...1600).contains(width) else { return original }
+              parts.query == nil, parts.fragment == nil, (1 ... 1600).contains(width) else { return original }
         var path = parts.percentEncodedPath.split(separator: "/").map(String.init)
         guard path.count >= 6, path[1] == "image", path[2] == "upload" else { return original }
         let version = path[3]

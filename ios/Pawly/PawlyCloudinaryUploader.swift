@@ -11,7 +11,9 @@ struct PawlyCloudinaryUploader {
     private let send: (URLRequest) async throws -> (Data, URLResponse)
 
     init(setting: @escaping (String) -> String = { Bundle.main.object(forInfoDictionaryKey: $0) as? String ?? "" },
-         send: @escaping (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
+         send: @escaping (URLRequest) async throws
+             -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) })
+    {
         self.setting = setting
         self.send = send
     }
@@ -24,15 +26,19 @@ struct PawlyCloudinaryUploader {
         let contract = try configuration(resource: "image", folder: folder, owner: ownerUID)
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1600
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 1600
               ] as CFDictionary) else { throw PawlyMediaError.invalidImage }
         let bytes = NSMutableData()
         guard let output = CGImageDestinationCreateWithData(bytes, UTType.jpeg.identifier as CFString, 1, nil) else {
             throw PawlyMediaError.invalidImage
         }
-        CGImageDestinationAddImage(output, thumbnail, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
+        CGImageDestinationAddImage(
+            output,
+            thumbnail,
+            [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary
+        )
         guard CGImageDestinationFinalize(output) else { throw PawlyMediaError.invalidImage }
         guard bytes.length <= 8 * 1024 * 1024 else { throw PawlyMediaError.imageTooLarge }
         return try await upload(contract, data: bytes as Data, mime: "image/jpeg", owner: ownerUID)
@@ -49,7 +55,9 @@ struct PawlyCloudinaryUploader {
                                        resource: resource, folder: folder, owner: owner)
     }
 
-    private func upload(_ contract: PawlyUploadContract, data: Data, mime: String, owner: String) async throws -> String {
+    private func upload(_ contract: PawlyUploadContract, data: Data, mime: String,
+                        owner: String) async throws -> String
+    {
         guard Auth.auth().currentUser?.uid == owner else { throw PawlyStoreError.notSignedIn }
         guard let backend = URL(string: setting("PAWLY_BACKEND_URL")) else { throw PawlyMediaError.notConfigured }
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -61,7 +69,7 @@ struct PawlyCloudinaryUploader {
             try await PawlyAppCheck.attach(to: &request)
             let (responseData, response) = try await send(request)
             guard let http = response as? HTTPURLResponse else { throw PawlyMediaError.invalidResponse }
-            guard (200..<300).contains(http.statusCode) else { throw PawlyMediaError.uploadFailed(http.statusCode) }
+            guard (200 ..< 300).contains(http.statusCode) else { throw PawlyMediaError.uploadFailed(http.statusCode) }
             return try contract.asset(from: responseData)
         } index: { asset in
             guard Auth.auth().currentUser?.uid == owner else { throw PawlyStoreError.notSignedIn }
@@ -73,11 +81,19 @@ struct PawlyCloudinaryUploader {
             } catch {
                 // The owner index is create-only. A prior write may have committed before losing its response.
                 let issue = error as NSError
-                Logger(subsystem:"com.alexvilarrubla.pawly", category:"Media").notice("Asset registration failed in \(issue.domain, privacy:.public), code \(issue.code, privacy:.public), type \(contract.resource, privacy:.public)")
-                if issue.domain == FirestoreErrorDomain && [FirestoreErrorCode.unavailable.rawValue, FirestoreErrorCode.unauthenticated.rawValue].contains(issue.code) { throw error }
-                guard let existing = try? await ref.getDocument(source:.server), existing.get("uid") as? String == owner,
+                Logger(subsystem: "com.alexvilarrubla.pawly", category: "Media")
+                    .notice(
+                        "Asset registration failed in \(issue.domain, privacy: .public), code \(issue.code, privacy: .public), type \(contract.resource, privacy: .public)"
+                    )
+                if issue.domain == FirestoreErrorDomain && [
+                    FirestoreErrorCode.unavailable.rawValue,
+                    FirestoreErrorCode.unauthenticated.rawValue
+                ].contains(issue.code) { throw error }
+                guard let existing = try? await ref.getDocument(source: .server),
+                      existing.get("uid") as? String == owner,
                       existing.get("publicId") as? String == asset.public_id,
-                      existing.get("secureUrl") as? String == asset.secure_url else { throw PawlyMediaError.indexFailed }
+                      existing.get("secureUrl") as? String == asset.secure_url
+                else { throw PawlyMediaError.indexFailed }
             }
         }
     }

@@ -11,7 +11,8 @@ struct PawlyChatAvatar: View {
     var body: some View {
         ZStack {
             Circle().fill(PawlyColors.mint)
-            Text(verbatim: name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased())
+            Text(verbatim: name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
+                .uppercased())
                 .font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(PawlyColors.primary)
             if let photo {
                 AsyncImage(url: photo) { phase in

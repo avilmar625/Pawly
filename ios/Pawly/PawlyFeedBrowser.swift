@@ -5,7 +5,9 @@ import SwiftUI
 enum PawlyFeedOrder: String, CaseIterable {
     case recent = "Más recientes", oldest = "Más antiguos", liked = "Más Me gusta", discussed = "Más comentadas"
     var field: String {
-        switch self { case .recent, .oldest: return "createdAt"; case .liked: return "likeCount"; case .discussed: return "commentCount" }
+        switch self { case .recent, .oldest: return "createdAt"
+        case .liked: return "likeCount"
+        case .discussed: return "commentCount" }
     }
 }
 
@@ -50,21 +52,34 @@ struct PawlyFeedBrowser: View {
                             posts[i].likedByMe.toggle()
                             posts[i].likeCount += posts[i].likedByMe ? 1 : -1
                         }
-                    } catch { self.error = PawlyServiceMessage.key(for: error) }
+                    } catch {
+                        self.error = PawlyServiceMessage.key(for: error)
+                    }
                 } }, onComment: { comment(post) }, onEdited: { updated in
                     if let i = posts.firstIndex(where: { $0.id == updated.id }) { posts[i] = updated }
                 })
             }
             if busy { ProgressView() }
-            if let error { Text(LocalizedStringKey(error)); Button("Reintentar") {
-                if cursor == nil { refresh += 1 } else { Task { await page(request) } }
-            } }
-            else if more && !busy { Button("Cargar más") { Task { await page(request) } } }
+            if let error { Text(LocalizedStringKey(error))
+                Button("Reintentar") {
+                    if cursor == nil { refresh += 1 } else { Task {
+                        await page(request)
+                    } }
+                }
+            }
+            else if more && !busy { Button("Cargar más") { Task {
+                await page(request)
+            } } }
             else if !busy && start == nil && visible.isEmpty { Text("No hay publicaciones de este tipo.") }
         }
         .task(id: refresh) {
             let id = UUID()
-            request = id; posts = []; cursor = nil; more = false; busy = true; error = nil
+            request = id
+            posts = []
+            cursor = nil
+            more = false
+            busy = true
+            error = nil
             if let start {
                 cursor = start
                 more = true
@@ -81,17 +96,26 @@ struct PawlyFeedBrowser: View {
                     followed = Set(docs.documents.map(\.documentID))
                 }
                 if filter.query.hasPrefix("@") {
-                    let handle = String(filter.query.dropFirst()).lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !handle.isEmpty, !handle.contains("/") else { busy = false; return }
+                    let handle = String(filter.query.dropFirst()).lowercased()
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !handle.isEmpty, !handle.contains("/") else { busy = false
+                        return
+                    }
                     let result = try await db.collection("usernames").document(handle).getDocument()
                     guard request == id, !Task.isCancelled else { return }
                     author = result.get("uid") as? String
-                    if author == nil { busy = false; return }
+                    if author == nil { busy = false
+                        return
+                    }
                 }
                 try Task.checkCancellation()
                 busy = false
                 await page(id)
-            } catch { if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error); busy = false } }
+            } catch {
+                if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error)
+                    busy = false
+                }
+            }
         }
         .onDisappear { request = UUID() }
     }
@@ -115,16 +139,22 @@ struct PawlyFeedBrowser: View {
             let existing = Set(posts.map(\.id))
             let documents = result.documents.prefix(size)
             let matching = documents.map { PawlyCommunityStore.feedPost($0, uid: uid) }.filter { p in
-                let content = [p.text, p.authorName, p.petName, p.category].map { PawlyFeedFilter.words($0).joined(separator: " ") }
+                let content = [p.text, p.authorName, p.petName, p.category]
+                    .map { PawlyFeedFilter.words($0).joined(separator: " ") }
                 return !existing.contains(p.id) && (filter.category.isEmpty || filter.category == p.category)
                     && (!filter.following || followed.contains(p.authorId))
                     && (filter.media != "image" || !p.imageURL.isEmpty)
                     && (filter.media != "video" || !p.videoURL.isEmpty)
-                    && (author != nil || words.isEmpty || content.contains { $0.contains(words.joined(separator: " ")) })
+                    &&
+                    (author != nil || words.isEmpty || content
+                        .contains { $0.contains(words.joined(separator: " ")) })
             }
             posts += matching
-            cursor = documents.last; more = result.documents.count > size
+            cursor = documents.last
+            more = result.documents.count > size
             error = nil
-        } catch { if request == id { self.error = PawlyServiceMessage.key(for: error) } }
+        } catch {
+            if request == id { self.error = PawlyServiceMessage.key(for: error) }
+        }
     }
 }

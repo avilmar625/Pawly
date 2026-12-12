@@ -2,9 +2,9 @@
 import SwiftUI
 import FirebaseCore
 #if DEBUG && targetEnvironment(simulator)
-import FirebaseAuth
-import FirebaseAppCheck
-import FirebaseFirestore
+    import FirebaseAuth
+    import FirebaseAppCheck
+    import FirebaseFirestore
 #endif
 
 @main
@@ -17,38 +17,41 @@ struct PawlyApp: App {
 
     init() {
         #if DEBUG && targetEnvironment(simulator)
-        if Self.usesLocalEmulators {
-            let options = FirebaseOptions(googleAppID: "1:100000000000:ios:0123456789abcdef", gcmSenderID: "100000000000")
-            options.projectID = "demo-pawly"
-            // Firebase Installations validates the shape before Auth selects its loopback endpoint.
-            options.apiKey = "A" + String(repeating: "0", count: 38)
-            AppCheck.setAppCheckProviderFactory(PawlyDemoAppCheck())
-            FirebaseApp.configure(options: options)
-            Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
-            if ProcessInfo.processInfo.arguments.contains("-PawlyResetTestSession") {
-                try? Auth.auth().signOut()
-                UserDefaults.standard.set("es", forKey: "pawly.language")
+            if Self.usesLocalEmulators {
+                let options = FirebaseOptions(
+                    googleAppID: "1:100000000000:ios:0123456789abcdef",
+                    gcmSenderID: "100000000000"
+                )
+                options.projectID = "demo-pawly"
+                // Firebase Installations validates the shape before Auth selects its loopback endpoint.
+                options.apiKey = "A" + String(repeating: "0", count: 38)
+                AppCheck.setAppCheckProviderFactory(PawlyDemoAppCheck())
+                FirebaseApp.configure(options: options)
+                Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
+                if ProcessInfo.processInfo.arguments.contains("-PawlyResetTestSession") {
+                    try? Auth.auth().signOut()
+                    UserDefaults.standard.set("es", forKey: "pawly.language")
+                }
+                let database = Firestore.firestore()
+                let settings = database.settings
+                settings.host = "127.0.0.1:8080"
+                settings.isSSLEnabled = false
+                settings.cacheSettings = MemoryCacheSettings()
+                database.settings = settings
             }
-            let database = Firestore.firestore()
-            let settings = database.settings
-            settings.host = "127.0.0.1:8080"
-            settings.isSSLEnabled = false
-            settings.cacheSettings = MemoryCacheSettings()
-            database.settings = settings
-        }
         #endif
         PawlyAppCheck.configureFirebase()
         _session = StateObject(wrappedValue: PawlySession())
     }
 
     #if DEBUG && targetEnvironment(simulator)
-    static var usesFixtureFiles: Bool {
-        usesLocalEmulators && ProcessInfo.processInfo.arguments.contains("-PawlyFixtureFiles")
-    }
+        static var usesFixtureFiles: Bool {
+            usesLocalEmulators && ProcessInfo.processInfo.arguments.contains("-PawlyFixtureFiles")
+        }
 
-    static var usesLocalEmulators: Bool {
-        ProcessInfo.processInfo.arguments.contains("-PawlyLocalEmulators")
-    }
+        static var usesLocalEmulators: Bool {
+            ProcessInfo.processInfo.arguments.contains("-PawlyLocalEmulators")
+        }
     #endif
 
     private var calendar: Calendar {
@@ -77,7 +80,9 @@ struct PawlyApp: App {
             .environment(\.locale, Locale(identifier: language))
             .environment(\.calendar, calendar)
             .transaction { transaction in
-                if reduceMotion { transaction.animation = nil; transaction.disablesAnimations = true }
+                if reduceMotion { transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
             }
             .preferredColorScheme(darkMode ? .dark : .light)
             .tint(PawlyColors.accentColor(accent))
@@ -106,9 +111,11 @@ struct FirebaseSetupView: View {
                 PawlyLogo()
                 Text("Conecta Pawly con Firebase")
                     .font(.title2.bold()).foregroundStyle(PawlyColors.ink)
-                Text("Añade GoogleService-Info.plist al proyecto iOS desde Firebase Console para activar el inicio de sesión y la sincronización.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(PawlyColors.muted)
+                Text(
+                    "Añade GoogleService-Info.plist al proyecto iOS desde Firebase Console para activar el inicio de sesión y la sincronización."
+                )
+                .multilineTextAlignment(.center)
+                .foregroundStyle(PawlyColors.muted)
                 Label("Configuración pendiente", systemImage: "wrench.and.screwdriver")
                     .font(.footnote.weight(.semibold)).foregroundStyle(PawlyColors.primary)
             }

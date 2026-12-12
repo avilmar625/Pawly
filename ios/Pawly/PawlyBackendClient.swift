@@ -39,7 +39,7 @@ enum PawlyBackendClient {
             throw PawlyBackendError.invalidResponse
         }
         let result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-        guard (200..<300).contains(http.statusCode) else {
+        guard (200 ..< 300).contains(http.statusCode) else {
             let message = result["error"] as? String ?? "El servicio de Pawly ha respondido con un error."
             throw PawlyBackendError.rejected(message)
         }
@@ -52,7 +52,7 @@ enum PawlyBackendClient {
         var offset = 0
         var delivered = 0
 
-        for _ in 0..<2_000 {
+        for _ in 0 ..< 2_000 {
             var payload: [String: Any] = ["alertId": alertID, "offset": offset]
             if !pageToken.isEmpty { payload["pageToken"] = pageToken }
             let result = try await postJSON(path: "/v1/lost-pet-alerts", body: payload)

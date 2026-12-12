@@ -16,8 +16,12 @@ struct PawlyIdentity: Identifiable {
     var chat: String? = nil
 
     init(id: String, name: String, username: String, photo: String = "", isPublic: Bool = true, chat: String? = nil) {
-        self.id = id; self.name = name; self.username = username
-        self.photo = photo; self.isPublic = isPublic; self.chat = chat
+        self.id = id
+        self.name = name
+        self.username = username
+        self.photo = photo
+        self.isPublic = isPublic
+        self.chat = chat
     }
 
     init?(_ row: [String: Any]) {
@@ -28,7 +32,7 @@ struct PawlyIdentity: Identifiable {
 
     static func page(_ relation: PawlyRelationship, cursor: String) async throws -> ([Self], String, Int?) {
         let response = try await PawlyBackendClient.postJSON(path: "/v1/me/relationships",
-            body: ["relation": relation.rawValue, "pageToken": cursor])
+                                                             body: ["relation": relation.rawValue, "pageToken": cursor])
         return ((response["people"] as? [[String: Any]] ?? []).compactMap(Self.init),
                 response["nextPageToken"] as? String ?? "", response["total"] as? Int)
     }
@@ -47,7 +51,8 @@ struct PawlyIdentityRow: View {
             }.frame(width: 40, height: 40).clipShape(Circle()).accessibilityHidden(true)
             VStack(alignment: .leading) {
                 Text(verbatim: person.name)
-                if !person.username.isEmpty { Text(verbatim: "@" + person.username).font(.caption).foregroundStyle(.secondary) }
+                if !person.username
+                    .isEmpty { Text(verbatim: "@" + person.username).font(.caption).foregroundStyle(.secondary) }
             }
             if !person.isPublic { Image(systemName: "lock.fill").font(.caption).accessibilityLabel("Perfil privado") }
         }
@@ -67,29 +72,43 @@ struct PawlyRelationshipList: View {
         List {
             if let total { LabeledContent("Perfiles visibles", value: "\(users.count) / \(total)") }
             ForEach(users) { user in
-                if user.isPublic { NavigationLink { PawlyPublicProfile(userID: user.id) } label: { PawlyIdentityRow(person: user) } }
+                if user
+                    .isPublic
+                {
+                    NavigationLink { PawlyPublicProfile(userID: user.id) } label: { PawlyIdentityRow(person: user) }
+                }
                 else { PawlyIdentityRow(person: user) }
             }
             if loading { ProgressView() }
-            else if let error { Text(LocalizedStringKey(error)); Button("Reintentar") { Task { await nextPage() } } }
-            else if more { Button("Cargar más") { Task { await nextPage() } } }
+            else if let error { Text(LocalizedStringKey(error))
+                Button("Reintentar") { Task {
+                    await nextPage()
+                } }
+            }
+            else if more { Button("Cargar más") { Task {
+                await nextPage()
+            } } }
             else if users.isEmpty { Text("No hay destinatarios disponibles.") }
         }.navigationTitle(relation.title)
-         .task { if users.isEmpty && more { await nextPage() } }
+            .task { if users.isEmpty && more { await nextPage() } }
     }
 
     @MainActor private func nextPage() async {
         guard !loading else { return }
-        loading = true; defer { loading = false }
+        loading = true
+        defer { loading = false }
         do {
             let (page, next, count) = try await PawlyIdentity.page(relation, cursor: cursor)
             try Task.checkCancellation()
             let previous = Set(users.map(\.id))
             users += page.filter { !previous.contains($0.id) }
-            cursor = next; more = !next.isEmpty
+            cursor = next
+            more = !next.isEmpty
             if let count { total = count }
             error = nil
-        } catch { if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) } }
+        } catch {
+            if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
+        }
     }
 }
 
@@ -109,13 +128,20 @@ struct PawlyPublicProfile: View {
             if let user = person {
                 HStack {
                     if let url = URL(string: user.photoURL), !user.photoURL.isEmpty {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { PawlyAvatarPlaceholder() }
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: { PawlyAvatarPlaceholder() }
                             .frame(width: 48, height: 48).clipShape(Circle()).pawlyPhoto(url)
                     }
-                    VStack(alignment: .leading) { Text(verbatim: user.displayName).font(.headline); Text(verbatim: "@" + user.username) }
+                    VStack(alignment: .leading) { Text(verbatim: user.displayName).font(.headline)
+                        Text(verbatim: "@" + user.username)
+                    }
                 }
                 if !user.bio.isEmpty { Text(verbatim: user.bio) }
-                NavigationLink { PawlyProfileShareView(profileID: user.id) } label: { Label("Compartir perfil", systemImage: "square.and.arrow.up") }
+                NavigationLink { PawlyProfileShareView(profileID: user.id) } label: { Label(
+                    "Compartir perfil",
+                    systemImage: "square.and.arrow.up"
+                ) }
                 if user.id != store.uid {
                     Button(user.following ? "Dejar de seguir" : "Seguir") { act {
                         try await store.setFollowing(user, follow: !user.following)
@@ -133,16 +159,32 @@ struct PawlyPublicProfile: View {
         }
         .disabled(working).navigationTitle("Perfil público")
         .task(id: userID) {
-            do { person = try await store.publicUser(userID); if person == nil { message = "Perfil no disponible." } }
-            catch { message = "No se ha podido abrir este perfil." }
+            do {
+                person = try await store.publicUser(userID)
+                if person == nil { message = "Perfil no disponible." }
+            }
+            catch {
+                message = "No se ha podido abrir este perfil."
+            }
         }
         .sheet(item: $chat) { ChatView(store: store, chat: $0) }
         .confirmationDialog("¿Bloquear esta cuenta?", isPresented: $block) {
-            Button("Bloquear", role: .destructive) { if let person { act { try await store.blockUser(person); dismiss() } } }
+            Button("Bloquear", role: .destructive) { if let person { act { try await store.blockUser(person)
+                dismiss()
+            } } }
         }
         .confirmationDialog("Motivo de la denuncia", isPresented: $report) {
-            ForEach(["Acoso o comportamiento abusivo", "Spam o publicidad", "Contenido inapropiado", "Suplantación de identidad"], id: \.self) { reason in
-                Button(LocalizedStringKey(reason)) { if let person { act { try await store.reportUser(person, reason: reason); message = "Denuncia enviada para revisión." } } }
+            ForEach(
+                ["Acoso o comportamiento abusivo", "Spam o publicidad", "Contenido inapropiado",
+                 "Suplantación de identidad"],
+                id: \.self
+            ) { reason in
+                Button(LocalizedStringKey(reason)) { if let person { act { try await store.reportUser(
+                    person,
+                    reason: reason
+                )
+                message = "Denuncia enviada para revisión."
+                } } }
             }
         }
     }
@@ -152,7 +194,11 @@ struct PawlyPublicProfile: View {
         working = true
         Task { @MainActor in
             defer { working = false }
-            do { try await action() } catch { message = PawlyServiceMessage.key(for: error) }
+            do {
+                try await action()
+            } catch {
+                message = PawlyServiceMessage.key(for: error)
+            }
         }
     }
 }

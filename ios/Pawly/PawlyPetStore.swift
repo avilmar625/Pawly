@@ -58,7 +58,9 @@ final class PawlyPetStore: ObservableObject {
             .collection("privateData").document("home")
             .addSnapshotListener { [weak self] snapshot, error in
                 guard let self, let snapshot, error == nil else { return }
-                Task { @MainActor in self.applyRemoteSelection(snapshot: snapshot) }
+                Task { @MainActor in
+                    self.applyRemoteSelection(snapshot: snapshot)
+                }
             }
 
         invitationListener?.remove()
@@ -146,10 +148,10 @@ final class PawlyPetStore: ObservableObject {
     private func decodeOwnedPets(_ raw: [[String: Any]]) -> [PawlyPet] {
         raw.compactMap { item -> PawlyPet? in
             guard let id = item["id"] as? String, let name = item["name"] as? String else { return nil }
-            return PawlyPet(id:id,name:name,breed:item["breed"] as? String ?? "",
-                age:item["age"] as? String ?? "",description:item["description"] as? String ?? "",
-                photoURL:item["photoUrl"] as? String ?? "",species:item["species"] as? String ?? "Perro",
-                isShared:item["isShared"] as? Bool ?? false)
+            return PawlyPet(id: id, name: name, breed: item["breed"] as? String ?? "",
+                            age: item["age"] as? String ?? "", description: item["description"] as? String ?? "",
+                            photoURL: item["photoUrl"] as? String ?? "", species: item["species"] as? String ?? "Perro",
+                            isShared: item["isShared"] as? Bool ?? false)
         }
     }
 
@@ -186,7 +188,9 @@ final class PawlyPetStore: ObservableObject {
             "selectedPetId": pet.id,
             "updatedAt": FieldValue.serverTimestamp()
         ], merge: true) { [weak self] error in
-            if let error { Task { @MainActor in self?.errorMessage = "No se pudo sincronizar la mascota seleccionada: \(error.localizedDescription)" } }
+            if let error { Task { @MainActor in
+                self?.errorMessage = "No se pudo sincronizar la mascota seleccionada: \(error.localizedDescription)"
+            } }
         }
     }
 
@@ -197,21 +201,30 @@ final class PawlyPetStore: ObservableObject {
         do {
             let snapshot = try await db.collection("users").document(uid).getDocument()
             let ownedPets = decodeOwnedPets(snapshot.data()?["dogProfiles"] as? [[String: Any]] ?? [])
-            var sharedPets:[PawlyPet]=[]
+            var sharedPets: [PawlyPet] = []
             if Auth.auth().currentUser?.isEmailVerified == true {
-                let accepted=try await db.collection("petInvitations").whereField("inviteeUid",isEqualTo:uid)
-                    .whereField("status",isEqualTo:"accepted").limit(to:30).getDocuments()
+                let accepted = try await db.collection("petInvitations").whereField("inviteeUid", isEqualTo: uid)
+                    .whereField("status", isEqualTo: "accepted").limit(to: 30).getDocuments()
                 for invitation in accepted.documents {
-                    guard let sharedID=invitation.get("sharedPetId") as? String else { continue }
-                    let root=try await db.collection("sharedPets").document(sharedID).getDocument()
-                    guard root.exists,let owner=root.get("ownerUid") as? String,let petID=root.get("petId") as? String else { continue }
-                    let profile=try await root.reference.collection("profile").document("current").getDocument()
-                    let name=profile.get("name") as? String ?? root.get("name") as? String ?? "Mascota compartida"
-                    sharedPets.append(PawlyPet(id:petID,name:name,breed:"",age:"",description:"Perfil compartido",
-                        photoURL:profile.get("photoUrl") as? String ?? "",species:"Mascota",ownerUID:owner))
+                    guard let sharedID = invitation.get("sharedPetId") as? String else { continue }
+                    let root = try await db.collection("sharedPets").document(sharedID).getDocument()
+                    guard root.exists, let owner = root.get("ownerUid") as? String,
+                          let petID = root.get("petId") as? String else { continue }
+                    let profile = try await root.reference.collection("profile").document("current").getDocument()
+                    let name = profile.get("name") as? String ?? root.get("name") as? String ?? "Mascota compartida"
+                    sharedPets.append(PawlyPet(
+                        id: petID,
+                        name: name,
+                        breed: "",
+                        age: "",
+                        description: "Perfil compartido",
+                        photoURL: profile.get("photoUrl") as? String ?? "",
+                        species: "Mascota",
+                        ownerUID: owner
+                    ))
                 }
             }
-            pets=ownedPets+sharedPets
+            pets = ownedPets + sharedPets
             if isListening {
                 syncSharedProfileListeners(uid: uid)
             }
@@ -229,7 +242,8 @@ final class PawlyPetStore: ObservableObject {
                 try await enableSharedCareSync(for: ownedPet)
             }
 
-            let home = try? await db.collection("users").document(uid).collection("privateData").document("home").getDocument()
+            let home = try? await db.collection("users").document(uid).collection("privateData").document("home")
+                .getDocument()
             let selectedID = home?.get("selectedPetId") as? String
             let selectedName = home?.get("dogName") as? String
             let remoteSelection = selectedID.flatMap { id in pets.first(where: { $0.id == id }) }
@@ -242,17 +256,32 @@ final class PawlyPetStore: ObservableObject {
                 selectedPetID = pets.first?.id
             }
             errorMessage = nil
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
     func select(_ pet: PawlyPet) { persistSelectedPet(pet) }
 
-    func savePet(name: String, breed: String, age: String, species: String, description: String, photoURL: String = "") async throws {
+    func savePet(
+        name: String,
+        breed: String,
+        age: String,
+        species: String,
+        description: String,
+        photoURL: String = ""
+    ) async throws {
         guard let uid else { throw PawlyStoreError.notSignedIn }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 40 else { throw PawlyStoreError.invalidPetName }
-        let pet = PawlyPet(id: UUID().uuidString, name: clean, breed: breed.trimmingCharacters(in: .whitespacesAndNewlines),
-                           age: age.trimmingCharacters(in: .whitespacesAndNewlines), description: description.trimmingCharacters(in: .whitespacesAndNewlines),
-                           photoURL: photoURL, species: species)
+        let pet = PawlyPet(
+            id: UUID().uuidString,
+            name: clean,
+            breed: breed.trimmingCharacters(in: .whitespacesAndNewlines),
+            age: age.trimmingCharacters(in: .whitespacesAndNewlines),
+            description: description.trimmingCharacters(in: .whitespacesAndNewlines),
+            photoURL: photoURL,
+            species: species
+        )
         try await updateOwnedPetProfiles { current in
             current.filter { ($0["id"] as? String) != pet.id } + [self.encode(pet)]
         }
@@ -260,15 +289,24 @@ final class PawlyPetStore: ObservableObject {
         pets = updatedOwned + pets.filter { $0.ownerUID != nil }
         persistSelectedPet(pet)
     }
-    func updatePet(_ original: PawlyPet, name: String, breed: String, age: String, species: String, description: String, photoURL: String) async throws {
+    func updatePet(
+        _ original: PawlyPet,
+        name: String,
+        breed: String,
+        age: String,
+        species: String,
+        description: String,
+        photoURL: String
+    ) async throws {
         guard let uid else { throw PawlyStoreError.notSignedIn }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 40 else { throw PawlyStoreError.invalidPetName }
         let updated = PawlyPet(id: original.id, name: clean,
-            breed: breed.trimmingCharacters(in: .whitespacesAndNewlines),
-            age: age.trimmingCharacters(in: .whitespacesAndNewlines),
-            description: description.trimmingCharacters(in: .whitespacesAndNewlines),
-            photoURL: photoURL, species: species, ownerUID: original.ownerUID, isShared: original.isShared)
+                               breed: breed.trimmingCharacters(in: .whitespacesAndNewlines),
+                               age: age.trimmingCharacters(in: .whitespacesAndNewlines),
+                               description: description.trimmingCharacters(in: .whitespacesAndNewlines),
+                               photoURL: photoURL, species: species, ownerUID: original.ownerUID,
+                               isShared: original.isShared)
         if let owner = original.ownerUID ?? (original.isShared ? uid : nil) {
             let root = db.collection("sharedPets").document("\(owner)_\(original.id)")
             let member = try await root.collection("members").document(uid).getDocument()
@@ -300,7 +338,11 @@ final class PawlyPetStore: ObservableObject {
                     return updatedProfiles
                 }
             }
-            pets = pets.map { $0.id == original.id && ($0.ownerUID == owner || ($0.ownerUID == nil && owner == uid)) ? updated : $0 }
+            pets = pets
+                .map {
+                    $0.id == original
+                        .id && ($0.ownerUID == owner || ($0.ownerUID == nil && owner == uid)) ? updated : $0
+                }
         } else {
             try await updateOwnedPetProfiles { current in
                 var updatedProfiles = current

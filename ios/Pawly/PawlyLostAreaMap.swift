@@ -9,7 +9,11 @@ struct PawlyLostAreaMap: View {
     init(coordinate: CLLocationCoordinate2D, name: String) {
         self.coordinate = coordinate
         self.name = name
-        _region = State(initialValue: MKCoordinateRegion(center: coordinate, latitudinalMeters: 2600, longitudinalMeters: 2600))
+        _region = State(initialValue: MKCoordinateRegion(
+            center: coordinate,
+            latitudinalMeters: 2600,
+            longitudinalMeters: 2600
+        ))
     }
 
     private struct Pin: Identifiable {

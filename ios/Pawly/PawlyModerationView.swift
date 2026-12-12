@@ -28,9 +28,11 @@ final class PawlyModerationStore: ObservableObject {
         defer { isLoading = false }
         do {
             let user = try await verifiedAdminUser()
-            let (reportSnapshot, placeSnapshot) = try await (
-                db.collection("reports").whereField("status", isEqualTo: "open").order(by: "createdAt").limit(to: 100).getDocuments(),
-                db.collection("communityPlaces").whereField("status", isEqualTo: "pending").limit(to: 100).getDocuments()
+            let (reportSnapshot, placeSnapshot) = try await(
+                db.collection("reports").whereField("status", isEqualTo: "open").order(by: "createdAt").limit(to: 100)
+                    .getDocuments(),
+                db.collection("communityPlaces").whereField("status", isEqualTo: "pending").limit(to: 100)
+                    .getDocuments()
             )
             reports = reportSnapshot.documents.map { document in
                 PawlyModerationReport(
@@ -86,7 +88,8 @@ final class PawlyModerationStore: ObservableObject {
     }
 
     private func finish(_ report: PawlyModerationReport, decision: String,
-                        change: (WriteBatch) -> Void = { _ in }) async throws {
+                        change: (WriteBatch) -> Void = { _ in }) async throws
+    {
         let user = try await verifiedAdminUser()
         let batch = db.batch()
         change(batch)
@@ -108,12 +111,16 @@ final class PawlyModerationStore: ObservableObject {
 
     func removeReportedEvent(_ report: PawlyModerationReport) async throws {
         guard report.targetType == "event" else { throw PawlyModerationError.invalidTarget }
-        try await finish(report, decision: "removeEvent") { $0.deleteDocument(db.collection("events").document(report.targetID)) }
+        try await finish(report, decision: "removeEvent") {
+            $0.deleteDocument(db.collection("events").document(report.targetID))
+        }
     }
 
     func removeReportedPlace(_ report: PawlyModerationReport) async throws {
         guard report.targetType == "place" else { throw PawlyModerationError.invalidTarget }
-        try await finish(report, decision: "removePlace") { $0.deleteDocument(db.collection("communityPlaces").document(report.targetID)) }
+        try await finish(report, decision: "removePlace") {
+            $0.deleteDocument(db.collection("communityPlaces").document(report.targetID))
+        }
     }
 
     func removeReportedPost(_ report: PawlyModerationReport) async throws {
@@ -148,7 +155,10 @@ final class PawlyModerationStore: ObservableObject {
         guard let user = Auth.auth().currentUser, user.isEmailVerified else {
             throw PawlyModerationError.notAuthorized
         }
-        let claims = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[String: Any], Error>) in
+        let claims = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<
+            [String: Any],
+            Error
+        >) in
             user.getIDTokenResult(forcingRefresh: true) { result, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -194,8 +204,10 @@ struct PawlyModerationView: View {
                 )
             } else {
                 Section {
-                    Text("Revisa las denuncias y las propuestas de lugares. Las acciones se registran en Firebase y requieren el claim de administrador.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(
+                        "Revisa las denuncias y las propuestas de lugares. Las acciones se registran en Firebase y requieren el claim de administrador."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                     if let message = store.statusMessage {
                         Text(message).font(.caption).foregroundStyle(PawlyColors.primary)
                     }
@@ -217,11 +229,15 @@ struct PawlyModerationView: View {
                                 .font(.caption2).foregroundStyle(.secondary)
                             HStack {
                                 Button("Aprobar") {
-                                    Task { await runAction { try await store.reviewPlace(place, approve: true) } }
+                                    Task {
+                                        await runAction { try await store.reviewPlace(place, approve: true) }
+                                    }
                                 }
                                 .buttonStyle(.borderedProminent).tint(PawlyColors.accentFill)
                                 Button("Rechazar", role: .destructive) {
-                                    Task { await runAction { try await store.reviewPlace(place, approve: false) } }
+                                    Task {
+                                        await runAction { try await store.reviewPlace(place, approve: false) }
+                                    }
                                 }
                                 .buttonStyle(.bordered)
                             }
@@ -247,23 +263,33 @@ struct PawlyModerationView: View {
                             HStack(spacing: 8) {
                                 if report.targetType == "post" {
                                     Button("Retirar publicación", role: .destructive) {
-                                        Task { await runAction { try await store.removeReportedPost(report) } }
+                                        Task {
+                                            await runAction { try await store.removeReportedPost(report) }
+                                        }
                                     }
                                 } else if report.targetType == "user" {
                                     Button("Restringir perfil", role: .destructive) {
-                                        Task { await runAction { try await store.restrictReportedUser(report) } }
+                                        Task {
+                                            await runAction { try await store.restrictReportedUser(report) }
+                                        }
                                     }
                                 } else if report.targetType == "event" {
                                     Button("Retirar evento", role: .destructive) {
-                                        Task { await runAction { try await store.removeReportedEvent(report) } }
+                                        Task {
+                                            await runAction { try await store.removeReportedEvent(report) }
+                                        }
                                     }
                                 } else if report.targetType == "place" {
                                     Button("Retirar lugar", role: .destructive) {
-                                        Task { await runAction { try await store.removeReportedPlace(report) } }
+                                        Task {
+                                            await runAction { try await store.removeReportedPlace(report) }
+                                        }
                                     }
                                 }
                                 Button("Marcar revisada") {
-                                    Task { await runAction { try await store.markReportReviewed(report) } }
+                                    Task {
+                                        await runAction { try await store.markReportReviewed(report) }
+                                    }
                                 }
                                 .buttonStyle(.bordered)
                             }

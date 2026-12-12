@@ -33,8 +33,15 @@ final class PawlyMediaIntegrationTests: XCTestCase {
             } else {
                 XCTAssertEqual(body, Data("0000ftypisom".utf8))
             }
-            let response = try JSONSerialization.data(withJSONObject: ["public_id": path, "resource_type": kind, "secure_url": url])
-            return (response, try XCTUnwrap(HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: nil)))
+            let response = try JSONSerialization.data(withJSONObject: [
+                "public_id": path,
+                "resource_type": kind,
+                "secure_url": url
+            ])
+            return (
+                response,
+                try XCTUnwrap(HTTPURLResponse(url: endpoint, statusCode: 200, httpVersion: nil, headerFields: nil))
+            )
         }
         let sourceImage = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).pngData { context in
             UIColor.green.setFill()
@@ -43,7 +50,8 @@ final class PawlyMediaIntegrationTests: XCTestCase {
         let image = try await uploader.uploadImage(sourceImage, folder: "post-photos", ownerUID: uid)
         let video = try await uploader.uploadVideo(Data("0000ftypisom".utf8), folder: "message-videos", ownerUID: uid)
         for (url, kind) in [(image, "image"), (video, "video")] {
-            let index = Firestore.firestore().collection("cloudinaryAssets").document(PawlyCloudinaryUploader.indexID(for: url))
+            let index = Firestore.firestore().collection("cloudinaryAssets")
+                .document(PawlyCloudinaryUploader.indexID(for: url))
             let saved = try await index.getDocument(source: .server)
             XCTAssertEqual(saved.get("uid") as? String, uid)
             XCTAssertEqual(saved.get("resourceType") as? String, kind)

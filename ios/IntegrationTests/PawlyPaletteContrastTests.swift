@@ -25,7 +25,13 @@ final class PawlyPaletteContrastTests: XCTestCase {
                 let ratio = (max(left, right) + 0.05) / (min(left, right) + 0.05)
                 XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(description) in appearance \(style.rawValue)")
             }
-            for background in [PawlyColors.canvas, PawlyColors.surface, PawlyColors.raisedSurface, PawlyColors.mint, PawlyColors.peach] {
+            for background in [
+                PawlyColors.canvas,
+                PawlyColors.surface,
+                PawlyColors.raisedSurface,
+                PawlyColors.mint,
+                PawlyColors.peach
+            ] {
                 try check(PawlyColors.ink, on: background, "Body")
                 try check(PawlyColors.muted, on: background, "Secondary text")
                 for accent in ["forest", "ocean", "berry", "sunset"] {

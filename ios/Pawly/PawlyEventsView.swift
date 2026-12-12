@@ -37,11 +37,17 @@ final class PawlyEventsStore: ObservableObject {
     private var followed = Set<String>()
     func load(_ filter: PawlyEventFilter, next: Bool = false) async {
         guard let uid = Auth.auth().currentUser?.uid else {
-            events = []; errorMessage = "Inicia sesión para consultar los eventos."; return
+            events = []
+            errorMessage = "Inicia sesión para consultar los eventos."
+            return
         }
         if next && (loading || !more) { return }
-        let token = UUID(); request = token
-        if !next { events = []; cursor = nil; more = false }
+        let token = UUID()
+        request = token
+        if !next { events = []
+            cursor = nil
+            more = false
+        }
         loading = true
         defer { if request == token { loading = false } }
         do {
@@ -56,7 +62,10 @@ final class PawlyEventsStore: ObservableObject {
             case .recent: query = query.order(by: "createdAt", descending: true)
             case .participation: query = query.order(by: "interestedCount", descending: true)
             case .date, .distance:
-                if let start = filter.bounds.0 { query = query.whereField("startAt", isGreaterThanOrEqualTo: Timestamp(date: start)) }
+                if let start = filter.bounds.0 { query = query.whereField(
+                    "startAt",
+                    isGreaterThanOrEqualTo: Timestamp(date: start)
+                ) }
                 if let end = filter.bounds.1 { query = query.whereField("startAt", isLessThan: Timestamp(date: end)) }
                 query = query.order(by: "startAt", descending: filter.period == .past)
             }
@@ -68,7 +77,8 @@ final class PawlyEventsStore: ObservableObject {
                 if filter.following && !followed.contains(document.get("organizerUid") as? String ?? "") { continue }
                 var interested = false
                 if filter.interested {
-                    interested = try await document.reference.collection("interested").document(uid).getDocument().exists
+                    interested = try await document.reference.collection("interested").document(uid).getDocument()
+                        .exists
                     if !interested { continue }
                 }
 
@@ -86,30 +96,30 @@ final class PawlyEventsStore: ObservableObject {
     }
 
     static func event(_ document: DocumentSnapshot, interested: Bool = false) -> PawlyEventItem? {
-                guard
-                    let startAt = (document.get("startAt") as? Timestamp)?.dateValue(),
-                    let title = document.get("title") as? String,
-                    let description = document.get("description") as? String,
-                    let location = document.get("location") as? String
-                else { return nil }
+        guard
+            let startAt = (document.get("startAt") as? Timestamp)?.dateValue(),
+            let title = document.get("title") as? String,
+            let description = document.get("description") as? String,
+            let location = document.get("location") as? String
+        else { return nil }
 
-                return PawlyEventItem(
-                    id: document.documentID,
-                    title: title,
-                    description: description,
-                    category: document.get("category") as? String ?? "Quedada",
-                    location: location,
-                    dateText: document.get("dateText") as? String ?? "",
-                    startAt: startAt,
-                    timeZoneID: document.get("timeZoneId") as? String ?? TimeZone.current.identifier,
-                    latitude: (document.get("latitude") as? NSNumber)?.doubleValue,
-                    longitude: (document.get("longitude") as? NSNumber)?.doubleValue,
-                    organizerName: document.get("organizerName") as? String ?? "Comunidad Pawly",
-                    organizerUID: document.get("organizerUid") as? String ?? "",
-                    interestedCount: document.get("interestedCount") as? Int ?? 0,
-                    interestedByMe: interested, photoURL: document.get("photoUrl") as? String ?? "",
-                    videoURL: document.get("videoUrl") as? String ?? ""
-                )
+        return PawlyEventItem(
+            id: document.documentID,
+            title: title,
+            description: description,
+            category: document.get("category") as? String ?? "Quedada",
+            location: location,
+            dateText: document.get("dateText") as? String ?? "",
+            startAt: startAt,
+            timeZoneID: document.get("timeZoneId") as? String ?? TimeZone.current.identifier,
+            latitude: (document.get("latitude") as? NSNumber)?.doubleValue,
+            longitude: (document.get("longitude") as? NSNumber)?.doubleValue,
+            organizerName: document.get("organizerName") as? String ?? "Comunidad Pawly",
+            organizerUID: document.get("organizerUid") as? String ?? "",
+            interestedCount: document.get("interestedCount") as? Int ?? 0,
+            interestedByMe: interested, photoURL: document.get("photoUrl") as? String ?? "",
+            videoURL: document.get("videoUrl") as? String ?? ""
+        )
     }
 
     func save(
@@ -131,12 +141,14 @@ final class PawlyEventsStore: ObservableObject {
         guard cleanTitle.count >= 4, cleanTitle.count <= 90,
               cleanDescription.count >= 10, cleanDescription.count <= 1200,
               cleanLocation.count >= 3, cleanLocation.count <= 160,
-              categories.contains(category), date > Date() else {
+              categories.contains(category), date > Date() else
+        {
             throw PawlyEventError.invalidEvent
         }
         if let coordinate {
-            guard (-90...90).contains(coordinate.latitude),
-                  (-180...180).contains(coordinate.longitude) else {
+            guard (-90 ... 90).contains(coordinate.latitude),
+                  (-180 ... 180).contains(coordinate.longitude) else
+            {
                 throw PawlyEventError.invalidCoordinate
             }
         }
@@ -168,7 +180,9 @@ final class PawlyEventsStore: ObservableObject {
         }
         if let editing {
             guard editing.organizerUID == user.uid else { throw PawlyEventError.invalidEvent }
-            for key in ["latitude", "longitude", "photoUrl", "photoAssetId", "videoUrl", "videoAssetId"] where data[key] == nil {
+            for key in ["latitude", "longitude", "photoUrl", "photoAssetId", "videoUrl", "videoAssetId"]
+                where data[key] == nil
+            {
                 data[key] = FieldValue.delete()
             }
             try await db.collection("events").document(editing.id).updateData(data)
@@ -224,10 +238,16 @@ final class PawlyEventsStore: ObservableObject {
 
     func interested(in event: PawlyEventItem) async throws -> Bool {
         guard let uid = Auth.auth().currentUser?.uid else { return false }
-        return try await db.collection("events").document(event.id).collection("interested").document(uid).getDocument().exists
+        return try await db.collection("events").document(event.id).collection("interested").document(uid).getDocument()
+            .exists
     }
 
-    func loadAttendees(event: PawlyEventItem, pageToken: String = "") async throws -> (attendees: [PawlyIdentity], nextPageToken: String, total: Int?) {
+    func loadAttendees(event: PawlyEventItem,
+                       pageToken: String = "") async throws -> (
+        attendees: [PawlyIdentity],
+        nextPageToken: String,
+        total: Int?
+    ) {
         guard Auth.auth().currentUser?.uid == event.organizerUID else {
             throw PawlyEventError.attendeesOrganizerOnly
         }
@@ -236,7 +256,11 @@ final class PawlyEventsStore: ObservableObject {
             body: ["eventId": event.id, "pageToken": pageToken]
         )
         let rows = response["attendees"] as? [[String: Any]] ?? []
-        return (rows.compactMap(PawlyIdentity.init), response["nextPageToken"] as? String ?? "", response["total"] as? Int)
+        return (
+            rows.compactMap(PawlyIdentity.init),
+            response["nextPageToken"] as? String ?? "",
+            response["total"] as? Int
+        )
     }
 
     func report(_ event: PawlyEventItem, reason: String) async throws {
@@ -279,8 +303,16 @@ enum PawlyEventError: LocalizedError {
     }
 }
 
-enum PawlyEventOrder: String, CaseIterable { case date = "Fecha", recent = "Más recientes", participation = "Mayor participación", distance = "Distancia" }
-enum PawlyEventPeriod: String, CaseIterable { case upcoming = "Próximos", past = "Pasados", range = "Intervalo de fechas", all = "Todas las fechas" }
+enum PawlyEventOrder: String,
+    CaseIterable
+{ case date = "Fecha", recent = "Más recientes", participation = "Mayor participación",
+       distance = "Distancia"
+}
+enum PawlyEventPeriod: String,
+    CaseIterable
+{ case upcoming = "Próximos", past = "Pasados", range = "Intervalo de fechas",
+       all = "Todas las fechas"
+}
 
 struct PawlyEventFilter: Equatable {
     var period = PawlyEventPeriod.upcoming
@@ -298,7 +330,10 @@ struct PawlyEventFilter: Equatable {
         case .upcoming: return (Date(), nil)
         case .past: return (nil, Date())
         case .all: return (nil, nil)
-        case .range: return (Calendar.current.startOfDay(for: from), Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: until)))
+        case .range: return (
+                Calendar.current.startOfDay(for: from),
+                Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: until))
+            )
         }
     }
     var active: Bool { self != PawlyEventFilter() }
@@ -330,17 +365,20 @@ struct PawlyEventsView: View {
             (filter.category == "Todos" || event.category == filter.category)
                 && (bounds.0.map { event.startAt >= $0 } ?? true) && (bounds.1.map { event.startAt < $0 } ?? true)
                 && contains(event.location, filter.zone)
-                && [event.title, event.description, event.location, event.organizerName].contains { contains($0, query) }
+                && [event.title, event.description, event.location, event.organizerName]
+                .contains { contains($0, query) }
                 && (filter.radius == 0 || (distance(event) ?? .infinity) <= Double(filter.radius))
         }
-        if filter.order == .distance { return matches.sorted { (distance($0) ?? .infinity) < (distance($1) ?? .infinity) } }
+        if filter
+            .order == .distance { return matches.sorted { (distance($0) ?? .infinity) < (distance($1) ?? .infinity) } }
         return matches
     }
 
     var body: some View {
         List {
             Button {
-                draft = filter; filtersOpen = true
+                draft = filter
+                filtersOpen = true
             } label: {
                 Label(filter.active ? "Filtros activos" : "Filtrar", systemImage: "line.3.horizontal.decrease.circle")
             }
@@ -370,7 +408,10 @@ struct PawlyEventsView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Label(event.organizerName, systemImage: "person")
-                                if let km = distance(event) { Text(verbatim: Measurement(value: km, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road))) }
+                                if let km = distance(event) { Text(verbatim: Measurement(
+                                    value: km,
+                                    unit: UnitLength.kilometers
+                                ).formatted(.measurement(width: .abbreviated, usage: .road))) }
                                 Spacer()
                                 Label("\(event.interestedCount)", systemImage: "person.2")
                             }
@@ -381,14 +422,20 @@ struct PawlyEventsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            if store.more { Button("Cargar más") { Task { await store.load(filter, next: true) } }.disabled(store.loading) }
+            if store
+                .more { Button("Cargar más") { Task {
+                    await store.load(filter, next: true)
+                } }.disabled(store.loading) }
             if let message = store.errorMessage {
                 Section { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.red) }
             }
 
         }
         .searchable(text: $query, prompt: "Buscar eventos")
-        .alert("Eventos y quedadas", isPresented: Binding(get: { createMessage != nil }, set: { if !$0 { createMessage = nil } })) {
+        .alert(
+            "Eventos y quedadas",
+            isPresented: Binding(get: { createMessage != nil }, set: { if !$0 { createMessage = nil } })
+        ) {
             Button("Cerrar") { createMessage = nil }
         } message: { Text(LocalizedStringKey(createMessage ?? "")) }
         .navigationTitle("Eventos y quedadas")
@@ -400,7 +447,12 @@ struct PawlyEventsView: View {
         .task(id: filter) { await store.load(filter) }
         .refreshable { await store.load(filter) }
         .sheet(isPresented: $showCreate, onDismiss: {
-            if created { createMessage = "Evento publicado."; created = false; Task { await store.load(filter) } }
+            if created { createMessage = "Evento publicado."
+                created = false
+                Task {
+                    await store.load(filter)
+                }
+            }
         }) {
             PawlyEventCreateSheet(editing: nil, store: store) { created = true }
         }
@@ -418,7 +470,9 @@ struct PawlyEventsView: View {
                         DatePicker("Hasta", selection: $draft.until, in: draft.from..., displayedComponents: .date)
                     }
                     Picker("Tipo de evento", selection: $draft.category) {
-                        ForEach(["Todos", "Quedada", "Ruta", "Taller", "Adopción"], id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
+                        ForEach(["Todos", "Quedada", "Ruta", "Taller", "Adopción"], id: \.self) {
+                            Text(LocalizedStringKey($0)).tag($0)
+                        }
                     }
                     TextField("Localidad o zona", text: $draft.zone)
                     Picker("Radio de búsqueda", selection: $draft.radius) {
@@ -436,15 +490,19 @@ struct PawlyEventsView: View {
                 }.navigationTitle("Filtrar").toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { filtersOpen = false } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Aplicar") { filter = draft; filtersOpen = false }
-                            .disabled(((draft.radius > 0 || draft.order == .distance) && gps.location == nil)
-                                      || (draft.period == .range && draft.until < draft.from))
+                        Button("Aplicar") { filter = draft
+                            filtersOpen = false
+                        }
+                        .disabled(((draft.radius > 0 || draft.order == .distance) && gps.location == nil)
+                            || (draft.period == .range && draft.until < draft.from))
                     }
                 }
             }.onDisappear { gps.cancel() }
         }
         .sheet(item: $selectedEvent) { event in
-            PawlyEventDetailsSheet(event: event, store: store) { Task { await store.load(filter) } }
+            PawlyEventDetailsSheet(event: event, store: store) { Task {
+                await store.load(filter)
+            } }
         }
     }
 }
@@ -473,10 +531,13 @@ struct PawlyEventDetailsSheet: View {
             List {
                 Section {
                     if let url = URL(string: event.photoURL), !event.photoURL.isEmpty {
-                        AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { ProgressView() }
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFit()
+                        } placeholder: { ProgressView() }
                             .frame(maxHeight: 240).pawlyPhoto(url)
                     }
-                    if let url = URL(string: event.videoURL), !event.videoURL.isEmpty { PawlyVideoPreview(url: url).frame(height: 200) }
+                    if let url = URL(string: event.videoURL),
+                       !event.videoURL.isEmpty { PawlyVideoPreview(url: url).frame(height: 200) }
                     Text(event.title).font(.title2.bold())
                     Text(event.description)
                     Label(event.category, systemImage: "calendar")
@@ -495,9 +556,16 @@ struct PawlyEventDetailsSheet: View {
                 Section {
                     Button {
                         Task {
-                            changingInterest = true; defer { changingInterest = false }
-                            do { try await store.toggleInterest(event); onChange(); dismiss() }
-                            catch { message = PawlyServiceMessage.key(for: error) }
+                            changingInterest = true
+                            defer { changingInterest = false }
+                            do {
+                                try await store.toggleInterest(event)
+                                onChange()
+                                dismiss()
+                            }
+                            catch {
+                                message = PawlyServiceMessage.key(for: error)
+                            }
                         }
                     } label: {
                         Label(interest == true ? "Ya no me interesa" : "Me interesa",
@@ -508,21 +576,30 @@ struct PawlyEventDetailsSheet: View {
                     Button("Editar evento") { edit = true }
                     Section("Personas interesadas") {
                         Button {
-                            Task { await loadAttendees() }
+                            Task {
+                                await loadAttendees()
+                            }
                         } label: {
                             HStack {
                                 if loadingAttendees { ProgressView() }
                                 Text(attendees.isEmpty ? "Ver asistentes" : "Actualizar asistentes")
                             }
                         }.disabled(loadingAttendees)
-                        if let actualTotal { LabeledContent("Perfiles visibles", value: "\(attendees.count) / \(actualTotal)") }
+                        if let actualTotal { LabeledContent(
+                            "Perfiles visibles",
+                            value: "\(attendees.count) / \(actualTotal)"
+                        ) }
                         ForEach(attendees) { person in
                             if person.isPublic || person.id == Auth.auth().currentUser?.uid {
-                                NavigationLink { PawlyPublicProfile(userID: person.id) } label: { PawlyIdentityRow(person: person) }
+                                NavigationLink { PawlyPublicProfile(userID: person.id) } label: {
+                                    PawlyIdentityRow(person: person)
+                                }
                             } else { PawlyIdentityRow(person: person) }
                         }
                         if !nextPage.isEmpty {
-                            Button("Cargar más") { Task { await loadAttendees(pageToken: nextPage) } }
+                            Button("Cargar más") { Task {
+                                await loadAttendees(pageToken: nextPage)
+                            } }
                         }
                     }
                 } else {
@@ -536,21 +613,39 @@ struct PawlyEventDetailsSheet: View {
                         Label("Denunciar evento", systemImage: "flag")
                     }
                 }
-                if let message { Section { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary) } }
+                if let message {
+                    Section { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary) }
+                }
             }
-            .task { do { interest = try await store.interested(in: event) } catch { message = PawlyServiceMessage.key(for: error) } }
-            .sheet(isPresented: $edit, onDismiss: { if edited { onChange(); dismiss() } }) {
+            .task {
+                do {
+                    interest = try await store.interested(in: event)
+                } catch {
+                    message = PawlyServiceMessage.key(for: error)
+                }
+            }
+            .sheet(isPresented: $edit, onDismiss: { if edited { onChange()
+                dismiss()
+            } }) {
                 PawlyEventCreateSheet(editing: event, store: store) { edited = true }
             }
             .navigationTitle("Evento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cerrar") { dismiss() } } }
             .confirmationDialog("Denunciar evento", isPresented: $showReport, titleVisibility: .visible) {
-                ForEach(["Contenido inapropiado", "Spam o fraude", "Información falsa", "Bienestar animal", "Otro"], id: \.self) { reason in
+                ForEach(
+                    ["Contenido inapropiado", "Spam o fraude", "Información falsa", "Bienestar animal", "Otro"],
+                    id: \.self
+                ) { reason in
                     Button(LocalizedStringKey(reason)) {
                         Task {
-                            do { try await store.report(event, reason: reason); message = "Denuncia enviada." }
-                            catch { message = PawlyServiceMessage.key(for: error) }
+                            do {
+                                try await store.report(event, reason: reason)
+                                message = "Denuncia enviada."
+                            }
+                            catch {
+                                message = PawlyServiceMessage.key(for: error)
+                            }
                         }
                     }
                 }
@@ -564,11 +659,15 @@ struct PawlyEventDetailsSheet: View {
         do {
             let result = try await store.loadAttendees(event: event, pageToken: pageToken)
             if pageToken.isEmpty { attendees = result.attendees }
-            else { let seen = Set(attendees.map(\.id)); attendees += result.attendees.filter { !seen.contains($0.id) } }
+            else { let seen = Set(attendees.map(\.id))
+                attendees += result.attendees.filter { !seen.contains($0.id) }
+            }
             if let total = result.total { actualTotal = total }
             nextPage = result.nextPageToken
             message = nil
-        } catch { message = PawlyServiceMessage.key(for: error) }
+        } catch {
+            message = PawlyServiceMessage.key(for: error)
+        }
     }
 }
 
@@ -591,12 +690,20 @@ private struct PawlyEventCreateSheet: View {
     @State private var error: String?
 
     init(editing: PawlyEventItem?, store: PawlyEventsStore, onSave: @escaping () -> Void) {
-        self.editing = editing; self.store = store; self.onSave = onSave
+        self.editing = editing
+        self.store = store
+        self.onSave = onSave
         if let e = editing {
-            _title = State(initialValue: e.title); _description = State(initialValue: e.description)
-            _location = State(initialValue: e.location); _resolvedLocation = State(initialValue: e.location)
-            _date = State(initialValue: e.startAt); _category = State(initialValue: e.category)
-            if let lat = e.latitude, let lon = e.longitude { _coordinate = State(initialValue: .init(latitude: lat, longitude: lon)) }
+            _title = State(initialValue: e.title)
+            _description = State(initialValue: e.description)
+            _location = State(initialValue: e.location)
+            _resolvedLocation = State(initialValue: e.location)
+            _date = State(initialValue: e.startAt)
+            _category = State(initialValue: e.category)
+            if let lat = e.latitude, let lon = e.longitude { _coordinate = State(initialValue: .init(
+                latitude: lat,
+                longitude: lon
+            )) }
         }
     }
 
@@ -609,46 +716,76 @@ private struct PawlyEventCreateSheet: View {
                     Picker("Tipo", selection: $category) {
                         ForEach(["Quedada", "Ruta", "Taller", "Adopción"], id: \.self) { Text(LocalizedStringKey($0)) }
                     }
-                    TextField("Descripción", text: $description, axis: .vertical).lineLimit(3...7)
+                    TextField("Descripción", text: $description, axis: .vertical).lineLimit(3 ... 7)
                     TextField("Lugar o dirección", text: $location)
                 }
                 Section("Foto o vídeo") {
-                    if keepMedia, !attachment.hasAttachment, let event = editing, !event.photoURL.isEmpty || !event.videoURL.isEmpty {
+                    if keepMedia, !attachment.hasAttachment, let event = editing,
+                       !event.photoURL.isEmpty || !event.videoURL.isEmpty
+                    {
                         if let url = URL(string: event.photoURL), !event.photoURL.isEmpty {
-                            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }.frame(maxHeight: 160).pawlyPhoto(url)
-                        } else if let url = URL(string: event.videoURL) { PawlyVideoPreview(url: url).frame(height: 160) }
+                            AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                                .frame(maxHeight: 160).pawlyPhoto(url)
+                        }
+                        else if let url = URL(string: event.videoURL) {
+                            PawlyVideoPreview(url: url).frame(height: 160)
+                        }
                         Button("Quitar", role: .destructive) { keepMedia = false }
                     }
                     PawlyAttachmentPicker(draft: attachment)
                     if saving { ProgressView() }
                 }
                 Section("Fecha y hora") {
-                    DatePicker("Comienza", selection: $date, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                    DatePicker(
+                        "Comienza",
+                        selection: $date,
+                        in: Date()...,
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
                 }
                 Section("Ubicación en el mapa (opcional)") {
-                    Button { showLocationPicker=true } label: {
-                        Label(coordinate == nil || location != resolvedLocation ? "Buscar dirección en el mapa" : "Cambiar ubicación en el mapa",systemImage:"mappin.and.ellipse")
+                    Button { showLocationPicker = true } label: {
+                        Label(
+                            coordinate == nil || location != resolvedLocation ? "Buscar dirección en el mapa" :
+                                "Cambiar ubicación en el mapa",
+                            systemImage: "mappin.and.ellipse"
+                        )
                     }.buttonStyle(.borderless)
                     if let coordinate, location == resolvedLocation {
-                        Map(coordinateRegion:.constant(MKCoordinateRegion(center:coordinate,latitudinalMeters:1200,longitudinalMeters:1200)))
-                            .frame(height:155).clipShape(RoundedRectangle(cornerRadius:12)).allowsHitTesting(false)
-                            .overlay { Image(systemName:"mappin.circle.fill").font(.title).foregroundStyle(PawlyColors.primary) }
+                        Map(coordinateRegion: .constant(MKCoordinateRegion(
+                            center: coordinate,
+                            latitudinalMeters: 1200,
+                            longitudinalMeters: 1200
+                        )))
+                        .frame(height: 155).clipShape(RoundedRectangle(cornerRadius: 12)).allowsHitTesting(false)
+                        .overlay {
+                            Image(systemName: "mappin.circle.fill").font(.title)
+                                .foregroundStyle(PawlyColors.primary)
+                        }
                     }
                     if coordinate != nil {
                         Button(role: .destructive) {
                             coordinate = nil
                         } label: { Text("Quitar coordenadas") }
                     }
-                    Text("Solo se guardan coordenadas del lugar del evento si lo localizas. No se comparte tu ubicación personal.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(
+                        "Solo se guardan coordenadas del lugar del evento si lo localizas. No se comparte tu ubicación personal."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                 }
                 if let error { Section { Text(LocalizedStringKey(error)).foregroundStyle(.red) } }
             }
             .disabled(saving).interactiveDismissDisabled(saving)
             .navigationTitle(editing == nil ? "Crear evento" : "Editar evento")
-            .sheet(isPresented:$showLocationPicker) {
-                PawlyMapPointPicker(query: location, point: location == resolvedLocation ? coordinate : nil, title: "Ubicación del evento"){name,point in
-                    location=name;resolvedLocation=name;coordinate=point
+            .sheet(isPresented: $showLocationPicker) {
+                PawlyMapPointPicker(
+                    query: location,
+                    point: location == resolvedLocation ? coordinate : nil,
+                    title: "Ubicación del evento"
+                ) { name, point in
+                    location = name
+                    resolvedLocation = name
+                    coordinate = point
                 }
             }
             .toolbar {
@@ -659,21 +796,33 @@ private struct PawlyEventCreateSheet: View {
                         Task {
                             defer { saving = false }
                             do {
-                                guard let user = Auth.auth().currentUser, user.isEmailVerified else { throw PawlyEventError.emailVerificationRequired }
+                                guard let user = Auth.auth().currentUser,
+                                      user.isEmailVerified else { throw PawlyEventError.emailVerificationRequired }
                                 let media = try await attachment.upload(owner: user.uid, forPost: true)
                                 let retain = !attachment.hasAttachment && keepMedia
-                                try await store.save(editing: editing, title: title, description: description, category: category,
-                                                     location: location, date: date, coordinate: location == resolvedLocation ? coordinate : nil,
-                                                     photoURL: retain ? editing?.photoURL ?? "" : media.image,
-                                                     videoURL: retain ? editing?.videoURL ?? "" : media.video)
+                                try await store.save(
+                                    editing: editing,
+                                    title: title,
+                                    description: description,
+                                    category: category,
+                                    location: location,
+                                    date: date,
+                                    coordinate: location == resolvedLocation ? coordinate : nil,
+                                    photoURL: retain ? editing?.photoURL ?? "" : media.image,
+                                    videoURL: retain ? editing?.videoURL ?? "" : media.video
+                                )
                                 onSave()
                                 dismiss()
-                            } catch { self.error = PawlyServiceMessage.key(for: error) }
+                            } catch {
+                                self.error = PawlyServiceMessage.key(for: error)
+                            }
                         }
                     }
-                    .disabled(attachment.error != nil || attachment.loading || saving || description.count > 1200 || location.count > 160 || title.trimmingCharacters(in: .whitespacesAndNewlines).count < 4 ||
-                              description.trimmingCharacters(in: .whitespacesAndNewlines).count < 10 ||
-                              location.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || date <= Date())
+                    .disabled(attachment.error != nil || attachment.loading || saving || description
+                        .count > 1200 || location.count > 160 || title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        .count < 4 ||
+                        description.trimmingCharacters(in: .whitespacesAndNewlines).count < 10 ||
+                        location.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 || date <= Date())
                 }
             }
         }

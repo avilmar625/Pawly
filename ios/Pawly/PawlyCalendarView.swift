@@ -159,7 +159,9 @@ struct PawlyCalendarView: View {
                             .font(.headline).accessibilityAddTraits(.isHeader)
                         let items = groups[calendar.startOfDay(for: day)] ?? []
                         if loading { ProgressView() }
-                        else if items.isEmpty && error == nil { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
+                        else if items
+                            .isEmpty && error ==
+                            nil { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
                             let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) :
                                 AnyLayout(HStackLayout())
