@@ -26,14 +26,14 @@ print(f"{len(catalogs['es'])} catalog keys validated in {len(languages)} languag
 
 # User-entered values and interpolated messages are deliberately outside this static check.
 literal = re.compile(r'(?:Text|Button|Label|Section|Picker|TextField|navigationTitle|accessibilityLabel|LabeledContent|ProgressView|Toggle|DatePicker|alert)\(\s*"([^"\\\n]{2,})"')
-used = {key for source in root.glob("*.swift") for key in literal.findall(source.read_text())}
+used = {key for source in root.rglob("*.swift") for key in literal.findall(source.read_text())}
 missing = sorted(used - catalogs["es"].keys())
 assert not missing, f"Visible literal keys missing from the catalogs: {missing}"
 print(f"{len(used)} direct UI literals covered")
 
 # Choices persist their original values in Firestore. Every literal option also needs a display translation.
 options = re.compile(r'ForEach\(\s*\[((?:\s*"[^"\\\n]+"\s*,?)+)\]')
-choices = {option for source in root.glob("*.swift") for group in options.findall(source.read_text())
+choices = {option for source in root.rglob("*.swift") for group in options.findall(source.read_text())
            for option in re.findall(r'"([^"]+)"', group)}
 missing_choices = sorted(choices - catalogs["es"].keys())
 assert not missing_choices, f"Missing picker or menu translations: {missing_choices}"

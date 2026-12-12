@@ -200,3 +200,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ## Bloque C · Estructura y pruebas
 
 **Música.** La búsqueda utiliza un servicio compartido con caché por país, caducidad, agrupación de peticiones idénticas y límite de frecuencia. Pasaron con transporte simulado las pruebas de caché, URL, deduplicación, errores y respuesta 429. Se verificó el formato de publicación con la implementación anterior y con la extraída.
+
+**Pantallas.** Se separaron las pantallas de `PawlyFeatureViews.swift` y `PawlyParityViews.swift` bajo `ios/Pawly/Screens`. Las 30 pruebas independientes de presentación pasaron antes y después en un iPhone SE. También pasaron las cuatro pruebas de integración, el control de estilo y el catálogo de siete idiomas.
