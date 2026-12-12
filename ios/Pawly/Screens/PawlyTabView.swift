@@ -10,6 +10,12 @@ import Combine
 
 struct PawlyTabView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var session: PawlySession
+    private struct AgendaScope: Equatable {
+        let pet: PawlyPet?
+        let verified: Bool
+    }
+
     @StateObject private var pets = PawlyPetStore()
     @StateObject private var pushRouter = PawlyPushRouter.shared
     @Environment(\.horizontalSizeClass) private var widthClass
@@ -89,7 +95,7 @@ struct PawlyTabView: View {
         .task { await pets.loadPets()
             pets.startListening()
         }
-        .task(id: pets.selectedPet) {
+        .task(id: AgendaScope(pet: pets.selectedPet, verified: session.user?.isEmailVerified == true)) {
             let reminders = PawlyReminderStore.shared
             reminders.loadForCurrentUser()
             reminders.stopListening()

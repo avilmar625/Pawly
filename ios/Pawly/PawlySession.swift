@@ -143,6 +143,41 @@ final class PawlySession: ObservableObject {
         completed = true
     }
 
+    @Published private(set) var verificationInFlight = false
+    @Published private(set) var verificationSentTo: String?
+    private var verificationCooldown: Task<Void, Never>?
+
+    /// Refresh the cached user and the token used by Firestore after opening the email link.
+    func checkVerification(resend: Bool) async throws -> Bool {
+        guard let current = Auth.auth().currentUser, current.uid == user?.uid else {
+            throw PawlySessionError.notSignedIn
+        }
+        guard !verificationInFlight else { return false }
+        verificationInFlight = true
+        defer { verificationInFlight = false }
+        try await current.reload()
+        guard let refreshed = Auth.auth().currentUser, refreshed.uid == current.uid else {
+            throw PawlySessionError.notSignedIn
+        }
+        if refreshed.isEmailVerified {
+            _ = try await refreshed.getIDTokenResult(forcingRefresh: true)
+            guard Auth.auth().currentUser?.uid == refreshed.uid else { throw PawlySessionError.notSignedIn }
+            user = refreshed
+            verificationSentTo = nil
+            return true
+        }
+        guard resend, verificationSentTo != refreshed.uid else { return false }
+        try await refreshed.sendEmailVerification()
+        guard Auth.auth().currentUser?.uid == refreshed.uid else { throw PawlySessionError.notSignedIn }
+        verificationSentTo = refreshed.uid
+        verificationCooldown?.cancel()
+        verificationCooldown = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            if !Task.isCancelled { self?.verificationSentTo = nil }
+        }
+        return false
+    }
+
     func resetPassword(email: String) async throws {
         try await Auth.auth().sendPasswordReset(
             withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines)

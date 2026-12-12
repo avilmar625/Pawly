@@ -250,3 +250,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 2. **Cobertura.** Se exige el 45 % en el flujo de iOS. Con informes de prueba, el 44,99 % falla y el 45,00 % y 49,79 % pasan.
 
 3. **Barra flotante.** Antes de corregirlo, la superficie de Hoy llegaba a 667 puntos con la barra desde 584. El margen conserva el área segura nativa en tamaños de accesibilidad. La prueba en SE comprueba los límites de la superficie y el botón, desplaza la lista y abre el calendario. [Captura AX5](docs/accesibilidad/Hoy-Barra.png).
+
+4. **Verificación.** Hoy ofrece reenviar el correo a través de Firebase Auth, evita dobles envíos durante un minuto y vuelve a comprobar al regresar a primer plano. La actualización fuerza la renovación del token antes de volver a escuchar datos. Se mantiene Reintentar para errores de lectura. Pasaron el reenvío en el emulador, la navegación y Hoy en AX5. Queda comprobar la entrega al buzón real.

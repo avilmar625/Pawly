@@ -116,7 +116,8 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let notices = app.descendants(matching: .any).matching(identifier: "home.sync.error")
         XCTAssertTrue(notices.firstMatch.waitForExistence(timeout: 8))
         XCTAssertEqual(notices.count, 1)
-        XCTAssertTrue(app.buttons["home.sync.retry"].exists)
+        XCTAssertFalse(app.buttons["home.sync.retry"].exists)
+        XCTAssertTrue(app.buttons["home.sync.resend"].exists)
         if UIDevice.current.userInterfaceIdiom == .pad {
             let sidebar = app.descendants(matching: .any)
             let community = sidebar["sidebar.community"].firstMatch
@@ -236,6 +237,18 @@ final class PawlyPetNavigationUITests: XCTestCase {
         capture("BarraCalendario", app)
         calendar.tap()
         XCTAssertTrue(app.buttons["calendar.nextMonth"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor func testUnverifiedAccountCanResendOnceInsteadOfRetryingReads() async throws {
+        let (app, _) = try await launchSignedIn()
+        let resend = app.buttons["home.sync.resend"]
+        XCTAssertTrue(resend.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["home.sync.retry"].exists)
+        for _ in 0 ..< 5 where !resend.isHittable { app.swipeUp() }
+        resend.tap()
+        XCTAssertTrue(app.staticTexts["home.sync.sent"].waitForExistence(timeout: 10))
+        XCTAssertFalse(resend.isEnabled)
+        XCTAssertFalse(app.buttons["home.sync.retry"].exists)
     }
 
     @MainActor func testLargeTypeToday() async throws {

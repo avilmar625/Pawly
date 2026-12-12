@@ -799,3 +799,5 @@
 "chat.empty" = "Bidali lehen mezua.";
 "comments.empty" = "Oraindik ez dago iruzkinik.";
 "Verifica tu correo electrónico para sincronizar los datos de tu mascota." = "Egiaztatu zure helbide elektronikoa maskotaren datuak sinkronizatzeko.";
+"Reenviar correo de verificación" = "Bidali berriro egiaztapen-mezua";
+"Correo enviado. Abre el enlace y vuelve a Pawly." = "Mezua bidali da. Ireki esteka eta itzuli Pawlyra.";

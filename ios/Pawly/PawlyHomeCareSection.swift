@@ -11,6 +11,12 @@ private struct PawlyHomeUpcomingItem: Identifiable {
 }
 
 struct PawlyHomeCareSection: View {
+    @EnvironmentObject private var session: PawlySession
+    @State private var verificationError: String?
+    private var needsVerification: Bool {
+        notices.contains(PawlyStoreError.verifyEmail.localizedDescription)
+    }
+
     @EnvironmentObject private var pets: PawlyPetStore
     @StateObject private var reminders = PawlyReminderStore.shared
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -332,7 +338,27 @@ struct PawlyHomeCareSection: View {
                 .foregroundStyle(PawlyColors.ink)
                 .accessibilityIdentifier("home.sync.error")
             }
-            if logError != nil || routineError != nil || readError != nil {
+            if needsVerification {
+                let sent = session.verificationSentTo != nil && session.verificationSentTo == session.user?.uid
+                Button {
+                    Task {
+                        await verifyEmail(resend: true)
+                    }
+                } label: {
+                    Label("Reenviar correo de verificación", systemImage: "envelope")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .disabled(sent || session.verificationInFlight)
+                .accessibilityIdentifier("home.sync.resend")
+                if session.verificationInFlight {
+                    ProgressView()
+                } else if let verificationError {
+                    Text(LocalizedStringKey(verificationError))
+                } else if sent {
+                    Text("Correo enviado. Abre el enlace y vuelve a Pawly.")
+                        .accessibilityIdentifier("home.sync.sent")
+                }
+            } else if logError != nil || routineError != nil || readError != nil {
                 Button("Reintentar") { loadRetry += 1 }
                     .disabled(isLoading)
                     .accessibilityIdentifier("home.sync.retry")
@@ -351,7 +377,13 @@ struct PawlyHomeCareSection: View {
         }
         .task(id: requestID) { await load() }
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
-        .onChange(of: scenePhase) { phase in if phase == .active { activeDay = Date() } }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            activeDay = Date()
+            if needsVerification { Task {
+                await verifyEmail(resend: false)
+            } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in activeDay = Date() }
         .task(id: scope + String(Calendar.current.startOfDay(for: activeDay).timeIntervalSince1970) +
             String(loadRetry))
@@ -508,6 +540,20 @@ struct PawlyHomeCareSection: View {
         .accessibilityAddTraits(complete ? .isSelected : [])
         .accessibilityHint(complete ? Text("ax.undoCare") : Text("Marcar como realizada"))
         .disabled(pendingTaskIDs.contains(task.id))
+    }
+
+    @MainActor private func verifyEmail(resend: Bool) async {
+        verificationError = nil
+        do {
+            guard try await session.checkVerification(resend: resend) else { return }
+            writeError = nil
+            loadRetry += 1
+            let owner = pets.uid
+            await pets.loadPets()
+            if !Task.isCancelled, owner == pets.uid { pets.startListening() }
+        } catch {
+            if !Task.isCancelled { verificationError = PawlyServiceMessage.key(for: error) }
+        }
     }
 
     @MainActor private func load() async {

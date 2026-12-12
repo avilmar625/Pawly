@@ -799,3 +799,5 @@
 "chat.empty" = "Envoyez le premier message.";
 "comments.empty" = "Aucun commentaire pour le moment.";
 "Verifica tu correo electrónico para sincronizar los datos de tu mascota." = "Vérifie ton adresse e-mail pour synchroniser les données de ton animal.";
+"Reenviar correo de verificación" = "Renvoyer l’e-mail de vérification";
+"Correo enviado. Abre el enlace y vuelve a Pawly." = "E-mail envoyé. Ouvre le lien et reviens dans Pawly.";
