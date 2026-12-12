@@ -13,6 +13,7 @@ struct PawlyTabView: View {
     @StateObject private var pets = PawlyPetStore()
     @StateObject private var pushRouter = PawlyPushRouter.shared
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selectedTab: Section = .pet
     @State private var columns: NavigationSplitViewVisibility = .all
 
@@ -42,6 +43,16 @@ struct PawlyTabView: View {
         Binding(get: { selectedTab }, set: { if let section = $0 { selectedTab = section } })
     }
 
+    @ViewBuilder private func tabContent(_ section: Section) -> some View {
+        if typeSize.isAccessibilitySize {
+            // Keep navigation and scroll views inside the tab's safe area. A nonzero
+            // gap prevents UIKit extending a scroll view under the translucent bar.
+            section.screen.padding(.bottom, 8).clipped()
+        } else {
+            section.screen
+        }
+    }
+
     var body: some View {
         Group {
             if UIDevice.current.userInterfaceIdiom == .pad && widthClass == .regular {
@@ -59,7 +70,7 @@ struct PawlyTabView: View {
             } else {
                 TabView(selection: $selectedTab) {
                     ForEach(Section.allCases, id: \.self) { section in
-                        section.screen.tabItem { section.label }.tag(section)
+                        tabContent(section).tabItem { section.label }.tag(section)
                     }
                 }
                 .toolbarBackground(PawlyColors.surface, for: .tabBar)

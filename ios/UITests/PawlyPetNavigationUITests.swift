@@ -219,6 +219,25 @@ final class PawlyPetNavigationUITests: XCTestCase {
         add(attachment)
     }
 
+    @MainActor func testMaximumTextCanScrollPastFloatingTabBar() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        let bar = app.tabBars.firstMatch
+        let scroll = app.scrollViews["home.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        capture("Barra", app)
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, bar.frame.minY + 1)
+        let calendar = app.buttons["home.calendar.large"]
+        for _ in 0 ..< 6 where !calendar.isHittable || calendar.frame.maxY > bar.frame.minY {
+            scroll.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(calendar.isHittable)
+        XCTAssertLessThanOrEqual(calendar.frame.maxY, bar.frame.minY + 1)
+        capture("BarraCalendario", app)
+        calendar.tap()
+        XCTAssertTrue(app.buttons["calendar.nextMonth"].waitForExistence(timeout: 10))
+    }
+
     @MainActor func testLargeTypeToday() async throws {
         let (app, _) = try await launchSignedIn(large: true)
         let calendar = app.buttons["home.calendar.large"]

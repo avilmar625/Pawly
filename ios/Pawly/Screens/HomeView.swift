@@ -48,6 +48,7 @@ struct HomeView: View {
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
             }
+            .accessibilityIdentifier("home.scroll")
             .background(PawlyColors.canvas)
             .navigationBarHidden(true)
             .sheet(isPresented: $adding) { PetFormSheet() }
