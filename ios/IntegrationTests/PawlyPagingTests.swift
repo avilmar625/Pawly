@@ -50,5 +50,21 @@ final class PawlyPagingTests: XCTestCase {
         XCTAssertEqual(Set(logs.map(\.id)).count, 7)
         XCTAssertEqual(logs.count, 7)
         XCTAssertEqual(diary.count, 7)
+        var careCursor: PawlyPetStore.CareCursor?
+        var diaryCursor: DocumentSnapshot?
+        var careIDs = [String]()
+        var diaryIDs = [String]()
+        for index in 0..<4 {
+            let care = try await store.carePage(pet, after: careCursor, limit: 2)
+            let memories = try await store.diaryPage(pet, after: diaryCursor, limit: 2)
+            careIDs += care.rows.map(\.id)
+            diaryIDs += memories.rows.map(\.id)
+            careCursor = care.next
+            diaryCursor = memories.next
+            XCTAssertEqual(careCursor == nil, index == 3)
+            XCTAssertEqual(diaryCursor == nil, index == 3)
+        }
+        XCTAssertEqual(careIDs, (1...7).reversed().map { "c" + String($0) })
+        XCTAssertEqual(diaryIDs, (1...7).reversed().map { "d" + String($0) })
     }
 }

@@ -5,6 +5,9 @@ import FirebaseAuth
 struct PawlyCareLogsView: View {
     init(startWithForm: Bool = false) { _showAdd = State(initialValue: startWithForm) }
     @EnvironmentObject private var pets: PawlyPetStore
+    @State private var cursor: PawlyPetStore.CareCursor?
+    @State private var request = UUID()
+    @State private var displayedPet: PawlyPet?
     @State private var logs: [PawlyCareLogEntry] = []
     @State private var showAdd = false
     @State private var busy = false
@@ -14,7 +17,7 @@ struct PawlyCareLogsView: View {
         Group {
             if let pet = pets.selectedPet {
                 List {
-                    if logs.isEmpty && !busy {
+                    if logs.isEmpty && !busy && error == nil {
                         PawlyEmptyState(
                             icon: "checklist",
                             title: "Aún no hay acciones registradas",
@@ -54,7 +57,13 @@ struct PawlyCareLogsView: View {
                         }
                         .padding(.vertical, 5)
                     }
-                    if let error { Text(error).font(.caption).foregroundStyle(.red) }
+                    if busy { ProgressView() }
+                    else if let error {
+                        Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
+                        Button("Reintentar") { Task { await load(pet, more: cursor != nil) } }
+                    } else if cursor != nil {
+                        Button("Cargar más") { Task { await load(pet, more: true) } }
+                    }
                 }
                 .navigationTitle("Historial de cuidados")
                 .toolbar {
@@ -65,7 +74,7 @@ struct PawlyCareLogsView: View {
                     }
                 }
                 .refreshable { await load(pet) }
-                .task(id: pet.id) { await load(pet) }
+                .task(id: pet) { await load(pet) }
                 .sheet(isPresented: $showAdd) {
                     PawlyCareLogForm(pet: pet) { _, _ in
                         await load(pet)
@@ -81,15 +90,23 @@ struct PawlyCareLogsView: View {
         }
     }
 
-    @MainActor private func load(_ pet: PawlyPet) async {
+    @MainActor private func load(_ pet: PawlyPet, more: Bool = false) async {
+        guard !more || (!busy && cursor != nil) else { return }
+        let id = UUID()
+        request = id
+        if displayedPet != pet { logs = []; cursor = nil; displayedPet = pet }
         busy = true
-        defer { busy = false }
+        error = nil
+        defer { if request == id { busy = false } }
         do {
-            try await pets.ensureSharedPet(pet)
-            logs = try await pets.loadCareLogs(pet)
-            error = nil
+            let page = try await pets.carePage(pet, after: more ? cursor : nil)
+            guard request == id, pets.selectedPet == pet, !Task.isCancelled else { return }
+            let previous = more ? logs : []
+            let ids = Set(previous.map(\.id))
+            logs = previous + page.rows.filter { !ids.contains($0.id) }
+            cursor = page.next
         } catch {
-            self.error = error.localizedDescription
+            if request == id && !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
         }
     }
 

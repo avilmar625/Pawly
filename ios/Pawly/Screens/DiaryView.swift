@@ -26,6 +26,9 @@ struct DiaryView:View {
     }
 
     @EnvironmentObject private var pets:PawlyPetStore
+    @State private var cursor: DocumentSnapshot?
+    @State private var loadingPage = false
+    @State private var pageRequest = UUID()
     @State private var entries:[PawlyDiaryEntry]=[]
     @State private var title=""
     @State private var note=""
@@ -49,6 +52,10 @@ struct DiaryView:View {
     private var preferenceScope:String { "\(Auth.auth().currentUser?.uid ?? "guest").\(pets.selectedPetID ?? "no-pet")" }
     private var editorStorageKey:String { "pawly.diary.\(preferenceScope).newMemory" }
     private var diaryCategories:[String] { ["Todos"] + Set(entries.map(\.category)).sorted() }
+    private var needsCompleteDiary: Bool {
+        searchOpen || diaryFilter != "Todos" || !newestFirst
+    }
+
     private var filteredEntries:[PawlyDiaryEntry] {
         let matching=entries.filter { entry in (diaryFilter == "Todos" || entry.category == diaryFilter) && (search.isEmpty || [entry.title,entry.text,entry.category].contains { $0.localizedStandardContains(search) }) }
         return matching.sorted {
@@ -106,7 +113,7 @@ struct DiaryView:View {
                                         LabeledContent("Fotografías seleccionadas",value:"\(selectedPhotos.count+cameraPhotos.count)/8")
                                         Button("Quitar selección",role:.destructive){selectedPhotos=[];cameraPhotos=[]}.buttonStyle(.borderless)
                                     }
-                                    if let error { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red) }
+
                                     if !pickedClips.isEmpty || !recordedClips.isEmpty {
                                         HStack {
                                             LabeledContent("Vídeo", value: "\(pickedClips.count + recordedClips.count)/8")
@@ -132,7 +139,7 @@ struct DiaryView:View {
                                 }
                             }
                         }
-                        if filteredEntries.isEmpty {
+                        if filteredEntries.isEmpty && !loadingPage && error == nil && cursor == nil {
                             Section {
                                 VStack(spacing:8) {
                                     Image(systemName:"book.closed.fill").font(.title2).foregroundStyle(PawlyColors.primary)
@@ -163,8 +170,18 @@ struct DiaryView:View {
                                 }
                             }
                         }
+                        if loadingPage { ProgressView() }
+                        else if let error {
+                            Text(LocalizedStringKey(error)).foregroundStyle(.red)
+                            Button("Reintentar") { Task { await load(more: cursor != nil) } }
+                        } else if cursor != nil {
+                            Button("Cargar más") { Task { await load(more: true) } }
+                        }
                     }
                     .listStyle(.plain).refreshable{await load()}
+                    .task(id: needsCompleteDiary) {
+                        if needsCompleteDiary && cursor != nil { await load() }
+                    }
                 }
             }
             .toolbar {
@@ -198,11 +215,34 @@ struct DiaryView:View {
         }
     }
 
-    @MainActor private func load() async {
-        guard let pet=pets.selectedPet else { entries=[];return }
-        do { entries=try await pets.loadDiary(pet);error=nil }
-        catch { self.error=PawlyServiceMessage.key(for: error) }
+    @MainActor private func load(more: Bool = false) async {
+        guard let pet = pets.selectedPet else { entries = []; cursor = nil; return }
+        guard !more || (!loadingPage && cursor != nil) else { return }
+        let id = UUID()
+        pageRequest = id
+        loadingPage = true
+        error = nil
+        defer { if pageRequest == id { loadingPage = false } }
+        do {
+            var page = try await pets.diaryPage(pet, after: more ? cursor : nil)
+            // Dates and categories live inside the Android-compatible JSON payload.
+            // Fetch the remaining pages for searches and non-default sorting.
+            while needsCompleteDiary, let next = page.next {
+                guard pageRequest == id, !Task.isCancelled else { return }
+                let batch = try await pets.diaryPage(pet, after: next)
+                page.rows += batch.rows
+                page.next = batch.next
+            }
+            guard pageRequest == id, !Task.isCancelled, pets.selectedPet == pet else { return }
+            let previous = more ? entries : []
+            var seen = Set(previous.map(\.id))
+            entries = previous + page.rows.filter { seen.insert($0.id).inserted }
+            cursor = page.next
+        } catch {
+            if pageRequest == id && !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }
+        }
     }
+
     @MainActor private func add() async {
         guard let pet=pets.selectedPet,let uid=Auth.auth().currentUser?.uid else{return}
         busy=true;defer{busy=false}

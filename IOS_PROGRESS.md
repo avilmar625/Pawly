@@ -210,3 +210,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Cobertura.** xccov midió 8.150 de 30.084 líneas ejecutables de Pawly.app (27,09 %) en la ejecución de integración y presentación. CI exige un mínimo inicial del 25 % y rechaza informes sin el binario de la app.
 
 **Flujos de interfaz.** Pasaron alta de mascota, guardar recordatorio, publicación con foto, envío de chat, exportación y restauración y encolado de borrado. Se corrigió el usuario de prueba incompleto que impedía guardar la primera mascota. Solo en simulador Debug y con el proyecto demo se inyectan imagen, transporte de subida y archivo de restauración. Se verificó también la lectura de historial mixto y diario en el emulador.
+
+## Bloque D · Producto
+
+**Historial y Diario.** Cursores de Firestore en ambas listas. El historial conserva las fuentes privadas y compartidas del propietario y el orden por fecha e identificador. Pasó la prueba de cuatro páginas de dos elementos con fechas y posiciones repetidas, un ID duplicado y final de lista impar. Diario carga las páginas restantes al buscar, filtrar u ordenar por más antiguos para consultar las fechas guardadas en el formato de Android.

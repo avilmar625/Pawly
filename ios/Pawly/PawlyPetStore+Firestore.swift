@@ -54,27 +54,46 @@ extension PawlyPetStore {
     }
 
     func loadCareLogs(_ pet: PawlyPet, limit: Int = 100) async throws -> [PawlyCareLogEntry] {
+        try await carePage(pet, limit: limit).rows
+    }
+
+    struct CareCursor {
+        let timestamp: Timestamp
+        let id: String
+    }
+
+    // Both histories use the same (timestamp, document ID) order. Resume after
+    // the last item consumed from the merged page, including ties across roots.
+    func carePage(_ pet: PawlyPet, after: CareCursor? = nil, limit: Int = 30) async throws
+        -> (rows: [PawlyCareLogEntry], next: CareCursor?) {
         guard (1...500).contains(limit) else { throw PawlyStoreError.invalidTask }
         try await ensureSharedPet(pet)
-        let snapshot = try await careLogsRoot(pet).order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
-        var documents = snapshot.documents
+        var sources = [try careLogsRoot(pet)]
         if pet.isShared && pet.ownerUID == nil, let uid {
-            // Historical audit rows cannot be copied to the shared collection
-            // without forging their actor/timestamp. Keep showing the owner's
-            // original private history alongside new shared log entries.
-            let legacy = try await db.collection("users").document(uid).collection("petCare")
-                .document(pet.id).collection("careLogs")
-                .order(by: "occurredAt", descending: true).limit(to: limit).getDocuments()
-            let sharedIDs = Set(documents.map(\.documentID))
-            documents.append(contentsOf: legacy.documents.filter { !sharedIDs.contains($0.documentID) })
-            documents.sort {
-                let a = ($0.get("occurredAt") as? Timestamp)?.dateValue() ?? .distantPast
-                let b = ($1.get("occurredAt") as? Timestamp)?.dateValue() ?? .distantPast
-                return a > b
-            }
-            documents = Array(documents.prefix(limit))
+            sources.append(db.collection("users").document(uid).collection("petCare")
+                .document(pet.id).collection("careLogs"))
         }
-        return documents.compactMap(Self.careEntry)
+        var seen = Set<String>()
+        var items = [(QueryDocumentSnapshot, Timestamp)]()
+        for source in sources {
+            var query = source.order(by: "occurredAt", descending: true)
+                .order(by: FieldPath.documentID(), descending: true)
+            if let after { query = query.start(after: [after.timestamp, after.id]) }
+            let result = try await query.limit(to: limit + 1).getDocuments()
+            try Task.checkCancellation()
+            for doc in result.documents {
+                guard let stamp = doc.get("occurredAt") as? Timestamp, seen.insert(doc.documentID).inserted else { continue }
+                items.append((doc, stamp))
+            }
+        }
+        items.sort { a, b in
+            if a.1.seconds != b.1.seconds { return a.1.seconds > b.1.seconds }
+            if a.1.nanoseconds != b.1.nanoseconds { return a.1.nanoseconds > b.1.nanoseconds }
+            return b.0.documentID.utf8.lexicographicallyPrecedes(a.0.documentID.utf8)
+        }
+        let page = items.prefix(limit)
+        let next = items.count > limit ? page.last.map { CareCursor(timestamp: $0.1, id: $0.0.documentID) } : nil
+        return (page.compactMap { Self.careEntry($0.0) }, next)
     }
 
     private static func careEntry(_ document:QueryDocumentSnapshot) -> PawlyCareLogEntry? {
@@ -427,10 +446,20 @@ extension PawlyPetStore {
     }
 
     func loadDiary(_ pet: PawlyPet) async throws -> [PawlyDiaryEntry] {
+        try await diaryPage(pet, limit: 500).rows.sorted {
+            ($0.date ?? $0.updatedAt ?? .distantPast) > ($1.date ?? $1.updatedAt ?? .distantPast)
+        }
+    }
+
+    func diaryPage(_ pet: PawlyPet, after: DocumentSnapshot? = nil, limit: Int = 30) async throws
+        -> (rows: [PawlyDiaryEntry], next: DocumentSnapshot?) {
+        guard (1...500).contains(limit) else { throw PawlyStoreError.invalidDiary }
         try await ensureSharedPet(pet)
-        let root = try sharedRoot(pet)
-        let snapshot = try await root.collection("diary").order(by:"position").limit(to:500).getDocuments()
-        return snapshot.documents.compactMap { d in
+        var query = try sharedRoot(pet).collection("diary").order(by: "position", descending: true)
+        if let after { query = query.start(afterDocument: after) }
+        let snapshot = try await query.limit(to: limit + 1).getDocuments()
+        let page = snapshot.documents.prefix(limit)
+        let rows = page.compactMap { d -> PawlyDiaryEntry? in
             guard let text = d.get("text") as? String else { return nil }
             let payload = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
             let timestamp = (d.get("updatedAt") as? Timestamp)?.dateValue()
@@ -438,7 +467,8 @@ extension PawlyPetStore {
             return PawlyDiaryEntry(id:d.documentID,text:payload?["text"] as? String ?? text,
                 title:payload?["title"] as? String ?? text,category:payload?["category"] as? String ?? "Otros",
                 photos:payload?["photos"] as? [String] ?? [],date:date,position:d.get("position") as? Int ?? 0,updatedAt:timestamp,mediaOrder:payload?["mediaOrder"] as? [Int] ?? [],videoURLs:payload?["videoUrls"] as? [String] ?? [payload?["videoUrl"] as? String].compactMap { $0 }.filter { !$0.isEmpty })
-        }.sorted { ($0.date ?? $0.updatedAt ?? .distantPast) > ($1.date ?? $1.updatedAt ?? .distantPast) }
+        }
+        return (rows, snapshot.documents.count > limit ? page.last : nil)
     }
     func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
         let clean = text.trimmingCharacters(in:.whitespacesAndNewlines)
