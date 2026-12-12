@@ -29,6 +29,15 @@ final class PawlyPetNavigationUITests: XCTestCase {
         _ = try await send(to: profile, method: "PATCH", body: ["fields": [
             "uid": ["stringValue": uid], "dogProfiles": ["arrayValue": ["values": pets]]
         ]], token: "owner")
+        if large {
+            for name in ["Uma", "Nora"] {
+                let routine = profile.appendingPathComponent("petCare/"+name+"/tasks/walk")
+                _ = try await send(to: routine, method: "PATCH", body: ["fields": [
+                    "title": ["stringValue": "Paseo de la mañana"], "time": ["stringValue": "09:00"],
+                    "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
+                ]], token: "owner")
+            }
+        }
         let app = XCUIApplication()
         app.launchArguments = ["-PawlyLocalEmulators", "-PawlyResetTestSession"]
         app.launch()
@@ -46,7 +55,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-PawlyLocalEmulators"]
         if large {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", "-pawly.language", "es"]
         }
         app.launch()
         XCTAssertTrue(header.waitForExistence(timeout: 20))
@@ -68,8 +77,8 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(lost.isHittable)
         lost.tap()
         let area = app.buttons["lost.selectArea"]
-        XCTAssertTrue(area.waitForExistence(timeout: 6))
-        if !area.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !area.isHittable { app.swipeUp() }
+        XCTAssertTrue(area.isHittable)
         area.tap()
         let address = app.textFields["map.address"]
         XCTAssertTrue(address.waitForExistence(timeout: 5))
@@ -139,12 +148,12 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let next = app.buttons["calendar.nextMonth"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
         XCTAssertFalse(next.label.isEmpty)
+        capture("Agenda", app)
         next.tap()
         let previous = app.buttons["calendar.previousMonth"]
         XCTAssertTrue(previous.isHittable)
         previous.tap()
         XCTAssertTrue(app.buttons.matching(identifier: "calendar.day.large").firstMatch.exists)
-        capture("Agenda", app)
     }
 
 
@@ -191,6 +200,40 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertFalse(map.label.isEmpty)
         map.tap()
         XCTAssertTrue(app.buttons["map.layers"].waitForExistence(timeout: 8))
+    }
+
+
+    @MainActor func testLargeTypeSettingsInDarkMode() async throws {
+        let (app, _) = try await launchSignedIn(large: true)
+        app.buttons["pet.settings"].tap()
+        let dark = app.switches["settings.darkMode"].firstMatch
+        XCTAssertTrue(dark.waitForExistence(timeout: 8))
+        if (dark.value as? String) != "1" {
+            dark.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: dark)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 4), .completed)
+        let ocean = app.buttons["settings.accent.large.ocean"]
+        for _ in 0..<4 where !ocean.isHittable { app.swipeUp() }
+        XCTAssertTrue(ocean.isHittable)
+        ocean.tap()
+        XCTAssertTrue(ocean.isSelected)
+        XCTAssertFalse(ocean.label.isEmpty)
+        // The modal form must adopt the setting immediately, including its native list background.
+        let shot = app.screenshot().image
+        let image = try XCTUnwrap(shot.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        try pixel.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.interpolationQuality = .high
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        XCTAssertLessThan(pixel.prefix(3).map(Int.init).reduce(0, +) / 3, 125)
+        capture("Ajustes", app)
+        let language = app.buttons["settings.language"]
+        for _ in 0..<6 where !language.isHittable { app.swipeUp() }
+        XCTAssertTrue(language.isHittable)
     }
 
 }

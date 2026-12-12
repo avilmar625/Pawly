@@ -75,28 +75,41 @@ struct PawlyMoreHubView: View {
 }
 
 struct PawlySettingsView:View {
+ @Environment(\.dynamicTypeSize) private var typeSize
+ @ScaledMetric(relativeTo: .body) private var swatchSize: CGFloat = 38
  @AppStorage("pawly.darkMode") private var darkMode=false
  @AppStorage("pawly.accent") private var accent="forest"
  @AppStorage("pawly.language") private var language="es"
  @AppStorage("pawly.notificationsEnabled") private var notificationsEnabled=true
  @StateObject private var reminders=PawlyReminderStore.shared
  @State private var message:String?
- private let accents:[(String,String,Color)]=[
-  ("forest","Bosque",Color(red:0.17,green:0.48,blue:0.39)),("ocean","Océano",Color(red:0.10,green:0.39,blue:0.57)),
-  ("berry","Baya",Color(red:0.48,green:0.29,blue:0.50)),("sunset","Atardecer",Color(red:0.72,green:0.34,blue:0.22))]
+ private let accents = [("forest","Bosque"),("ocean","Océano"),("berry","Baya"),("sunset","Atardecer")]
  var body:some View {
   Form {
    Section("Diseño") {
-    Toggle("Modo oscuro",isOn:$darkMode)
+    Toggle("Modo oscuro",isOn:$darkMode).accessibilityIdentifier("settings.darkMode")
     VStack(alignment:.leading,spacing:12) {
      Text("Color principal")
-     HStack(spacing:18){ForEach(accents.indices,id:\.self){index in
-      let item=accents[index]
-      Button{accent=item.0}label:{Circle().fill(item.2).frame(width:38,height:38)
-       .overlay{if accent==item.0{Image(systemName:"checkmark").foregroundStyle(.white).font(.headline.bold())}}
-       .overlay(Circle().stroke(accent==item.0 ? Color.primary:.clear,lineWidth:2).padding(-4))
-       .accessibilityLabel(LocalizedStringKey(item.1))}.buttonStyle(.plain)
-     }}
+     let columns = Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 2 : 4)
+     LazyVGrid(columns: columns, spacing: 14) {
+      ForEach(accents.indices,id:\.self) { index in
+       let item = accents[index]
+       Button { accent = item.0 } label: {
+        VStack {
+         Circle().fill(PawlyColors.accentFill(item.0))
+          .frame(width: min(swatchSize, 54), height: min(swatchSize, 54))
+          .overlay { if accent == item.0 { Image(systemName: "checkmark").font(.body.bold()).foregroundStyle(.white) } }
+          .overlay(Circle().stroke(accent == item.0 ? Color.primary : .clear, lineWidth: 2).padding(-3))
+         if typeSize.isAccessibilitySize {
+          Text(LocalizedStringKey(item.1)).font(.caption).multilineTextAlignment(.center)
+         }
+        }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+       }.buttonStyle(.plain)
+        .accessibilityLabel(LocalizedStringKey(item.1))
+        .accessibilityAddTraits(accent == item.0 ? .isSelected : [])
+        .accessibilityIdentifier("settings.accent." + (typeSize.isAccessibilitySize ? "large." : "") + item.0)
+      }
+     }
     }.padding(.vertical,5)
    }
    Section("Idioma") {
@@ -123,6 +136,8 @@ struct PawlySettingsView:View {
    }
    Section("Privacidad"){PawlyLegalLinks(); Text("La apariencia se guarda en este dispositivo. Los avisos locales dependen del permiso de notificaciones de iOS.").font(.caption).foregroundStyle(.secondary)}
   }.navigationTitle(Text(verbatim: PawlyLanguage.text("Ajustes", language: language)))
+   .environment(\.colorScheme, darkMode ? .dark : .light)
+   .preferredColorScheme(darkMode ? .dark : .light)
  }
 }
 
