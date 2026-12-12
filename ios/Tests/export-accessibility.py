@@ -11,7 +11,7 @@ manifest = json.loads((source / "manifest.json").read_text())
 for test in manifest:
     for attachment in test.get("attachments", []):
         name = attachment.get("suggestedHumanReadableName", "")
-        match = re.search(r"Pawly-AX5-(Hoy|Agenda|Comunidad|Ajustes)(?![a-z])", name)
+        match = re.search(r"Pawly-AX5-(Hoy|Agenda|Comunidad|Explorar|Ajustes)(?![a-z])", name)
         if match:
             file = source / attachment["exportedFileName"]
             if file.suffix.lower() == ".png":

@@ -337,22 +337,26 @@ struct PawlyExploreView:View{
    VStack(spacing:0){
     HStack(spacing:4) {
      if typeSize.isAccessibilitySize {
-      Menu {
-       ForEach(pages.indices,id:\.self) { index in
-        Button { page=index } label:{
-         if page==index { Label(LocalizedStringKey(pages[index]),systemImage:"checkmark") }
-         else { Text(LocalizedStringKey(pages[index])) }
-        }.accessibilityIdentifier("explore.section."+String(index))
-       }
-      } label:{
-       Label(LocalizedStringKey(pages[page]),systemImage:"list.bullet")
-        .fixedSize(horizontal:false,vertical:true)
-        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
-        .contentShape(Rectangle())
+      ScrollView(.horizontal,showsIndicators:true) {
+       HStack(spacing:8) {
+        ForEach(pages.indices,id:\.self) { index in
+         Button { page=index } label:{
+          Text(LocalizedStringKey(pages[index]))
+           .font(.caption.weight(page==index ? .semibold:.regular))
+           .fixedSize().padding(.horizontal,10)
+           .frame(minHeight:44)
+           .foregroundStyle(page==index ? PawlyColors.primary:PawlyColors.ink)
+           .background(page==index ? PawlyColors.mint:Color.clear,in:RoundedRectangle(cornerRadius:12))
+           .contentShape(Rectangle())
+         }
+         .buttonStyle(.plain)
+         .accessibilityAddTraits(page==index ? .isSelected:[])
+         .accessibilityIdentifier("explore.section."+String(index))
+        }
+       }.padding(.vertical,6)
       }
+      .fixedSize(horizontal:false,vertical:true)
       .accessibilityIdentifier("explore.sections.large")
-      .padding(.leading,10)
-      .padding(.vertical,6)
      } else {
       ForEach(pages.indices,id:\.self){index in
        Button { page=index } label:{
@@ -366,7 +370,7 @@ struct PawlyExploreView:View{
      NavigationLink { PawlyExploreMap(saved: savedStore.places, nearby: results, region: region) } label: {
       Label("Mapa de Pawly",systemImage:"map").labelStyle(.iconOnly).frame(minWidth:44,minHeight:44)
      }.accessibilityIdentifier("explore.map")
-    }.padding(.horizontal,4).background(PawlyColors.surface)
+    }.padding(.horizontal,4).background(PawlyColors.surface).zIndex(1)
     switch page {
     case 0:
      PawlyExploreIdeasView(saved:$savedIdeas,collections:collections,onSearch:{category=$0;query="";page=1;ideaSearch=UUID()})

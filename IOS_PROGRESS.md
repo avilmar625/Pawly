@@ -198,3 +198,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Verificación local de B.** Pasaron las nueve pruebas de interfaz y las cuatro de integración en iPhone SE de tercera generación con Auth y Firestore de demostración. La prueba de Ajustes comprueba también el brillo de la pantalla para detectar si el formulario modal sigue claro tras activar el modo oscuro. Capturas AX5 en `docs/accesibilidad/`. Queda la comprobación física de la lectura de VoiceOver.
 
 **B · Explorar en AX5.** En el CI de `7a13f54d`, XCTest intentaba desplazar el menú fijo como parte de la lista. Se amplió el área interactiva y se separó del borde. La prueba verifica etiqueta, visibilidad, interacción, selección de búsqueda y acceso al mapa. Pasó `testLargeTypeExplore` en iPhone SE local.
+
+**B · Explorar en tamaño máximo.** La ejecución remota `49002374627` seguía sin poder pulsar el menú de `049406c3`. Se sustituyó por secciones desplazables con acceso directo y mapa fijo. En iPhone SE pasó la prueba de selección de Cerca, búsqueda y apertura del mapa. La [captura de Explorar](docs/accesibilidad/Explorar.png) se incluye en la exportación del CI.
