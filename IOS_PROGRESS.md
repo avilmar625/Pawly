@@ -197,6 +197,8 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 
 **Verificación local de B.** Pasaron las nueve pruebas de interfaz y las cuatro de integración en iPhone SE de tercera generación con Auth y Firestore de demostración. La prueba de Ajustes comprueba también el brillo de la pantalla para detectar si el formulario modal sigue claro tras activar el modo oscuro. Capturas AX5 en `docs/accesibilidad/`. Queda la comprobación física de la lectura de VoiceOver.
 
+**B · Explorar en AX5.** En el CI de `7a13f54d`, XCTest intentaba desplazar el menú fijo como parte de la lista. Se amplió el área interactiva y se separó del borde. La prueba verifica etiqueta, visibilidad, interacción, selección de búsqueda y acceso al mapa. Pasó `testLargeTypeExplore` en iPhone SE local.
+
 ## Bloque C · Estructura y pruebas
 
 **Música.** La búsqueda utiliza un servicio compartido con caché por país, caducidad, agrupación de peticiones idénticas y límite de frecuencia. Pasaron con transporte simulado las pruebas de caché, URL, deduplicación, errores y respuesta 429. Se verificó el formato de publicación con la implementación anterior y con la extraída.
