@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 final class PawlyPetNavigationUITests: XCTestCase {
@@ -107,6 +108,38 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let petReady = XCTNSPredicateExpectation(predicate: loaded, object: header)
         XCTAssertEqual(XCTWaiter.wait(for: [petReady], timeout: 12), .completed)
         return (app, header)
+    }
+
+    @MainActor func testMainNavigationAdaptsToDevice() async throws {
+        let (app, header) = try await launchSignedIn()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let sidebar = app.descendants(matching: .any)
+            let community = sidebar["sidebar.community"].firstMatch
+            XCTAssertTrue(community.waitForExistence(timeout: 5))
+            XCTAssertLessThanOrEqual(community.frame.maxX, header.frame.minX)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Pawly-iPad-Hoy"
+            shot.lifetime = .keepAlways
+            add(shot)
+            community.tap()
+            XCTAssertTrue(app.buttons["community.inbox"].waitForExistence(timeout: 8))
+            sidebar["sidebar.explore"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["explore.map"].waitForExistence(timeout: 8))
+            sidebar["sidebar.more"].firstMatch.tap()
+            let people = app.buttons["more.people"]
+            XCTAssertTrue(people.waitForExistence(timeout: 8))
+            people.tap()
+            XCTAssertTrue(app.buttons["more.lostPet"].waitForExistence(timeout: 8))
+            sidebar["sidebar.pet"].firstMatch.tap()
+        } else {
+            XCTAssertFalse(app.descendants(matching: .any)["sidebar.community"].firstMatch.exists)
+            let tabs = app.tabBars.buttons
+            XCTAssertEqual(tabs.count, 4)
+            tabs.element(boundBy: 1).tap()
+            XCTAssertTrue(app.buttons["community.inbox"].waitForExistence(timeout: 8))
+            tabs.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(header.waitForExistence(timeout: 8))
     }
 
     @MainActor func testLostMapAcceptsCoordinatesWithoutAddressOrLocationPermission() async throws {

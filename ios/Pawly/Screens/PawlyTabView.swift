@@ -12,22 +12,65 @@ struct PawlyTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var pets = PawlyPetStore()
     @StateObject private var pushRouter = PawlyPushRouter.shared
-    @State private var selectedTab = 0
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @State private var selectedTab: Section = .pet
+    @State private var columns: NavigationSplitViewVisibility = .all
+
+    private enum Section: String, CaseIterable {
+        case pet, community, explore, more
+
+        var label: Label<Text, Image> {
+            switch self {
+            case .pet: return Label("Mi perro", systemImage: "pawprint.fill")
+            case .community: return Label("Comunidad", systemImage: "person.3.fill")
+            case .explore: return Label("Explorar", systemImage: "safari.fill")
+            case .more: return Label("Más", systemImage: "ellipsis")
+            }
+        }
+
+        @MainActor @ViewBuilder var screen: some View {
+            switch self {
+            case .pet: PawlyMyPetView()
+            case .community: CommunityView()
+            case .explore: PawlyExploreView()
+            case .more: PawlyMoreHubView()
+            }
+        }
+    }
+
+    private var sidebarSelection: Binding<Section?> {
+        Binding(get: { selectedTab }, set: { if let section = $0 { selectedTab = section } })
+    }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            PawlyMyPetView().tabItem { Label("Mi perro", systemImage: "pawprint.fill") }.tag(0)
-            CommunityView().tabItem { Label("Comunidad", systemImage: "person.3.fill") }.tag(3)
-            PawlyExploreView().tabItem { Label("Explorar", systemImage: "safari.fill") }.tag(1)
-            PawlyMoreHubView().tabItem { Label("Más", systemImage: "ellipsis") }.tag(4)
+        Group {
+            if UIDevice.current.userInterfaceIdiom == .pad && widthClass == .regular {
+                NavigationSplitView(columnVisibility: $columns) {
+                    List(Section.allCases, id: \.self, selection: sidebarSelection) { section in
+                        section.label.tag(section)
+                            .accessibilityIdentifier("sidebar." + section.rawValue)
+                    }
+                    .listStyle(.sidebar)
+                    .navigationTitle("Pawly")
+                } detail: {
+                    selectedTab.screen
+                }
+                .navigationSplitViewStyle(.balanced)
+            } else {
+                TabView(selection: $selectedTab) {
+                    ForEach(Section.allCases, id: \.self) { section in
+                        section.screen.tabItem { section.label }.tag(section)
+                    }
+                }
+                .toolbarBackground(PawlyColors.surface, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) { PawlyOfflineNotice() }
         .environmentObject(pets)
         .environmentObject(pushRouter)
-        .toolbarBackground(PawlyColors.surface, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
         .onReceive(pushRouter.$destination.compactMap { $0 }) { _ in
-            selectedTab = 3
+            selectedTab = .community
         }
         .onChange(of: scenePhase) { phase in
             if phase == .active { PawlyReminderStore.shared.rescheduleAll() }

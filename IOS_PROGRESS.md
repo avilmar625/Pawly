@@ -227,6 +227,8 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 
 ## Bloque E · Validación y publicación
 
-[Guía de pruebas y ficha](docs/IOS_PRUEBA_Y_FICHA.md) con matriz de dos cuentas, TestFlight, pasos para Crashlytics, metadatos de tienda, siete descripciones, privacidad, capturas y App Check. Se contrastaron los 14 tipos del manifiesto. Quedan la validación física, la decisión sobre iPad y la configuración externa del titular. El euskera se incluye para la app y la web porque la tienda no ofrece esa localización independiente.
+[Guía de pruebas y ficha](docs/IOS_PRUEBA_Y_FICHA.md) con matriz de dos cuentas, TestFlight, pasos para Crashlytics, metadatos de tienda, siete descripciones, privacidad, capturas y App Check. Se contrastaron los 14 tipos del manifiesto. Quedan la validación física y la configuración externa del titular. Alex confirmó que se mantiene iPad con dos columnas. El euskera se incluye para la app y la web porque la tienda no ofrece esa localización independiente.
 
 **Diario compartido.** Android usa posición 0 en las altas. Para diarios fechados la paginación utiliza `updatedAt` y para contenido heredado sin esa marca utiliza `position`. Se probó la primera página y la continuación de una mezcla de registros de iOS y Android, además del caso sin fechas.
+
+**D · iPad.** Alex eligió mantener las dos familias. La navegación usa dos columnas con barra lateral en ventanas regulares de iPad y conserva las cuatro pestañas en iPhone y en ventanas compactas. Ambas comparten la selección, la mascota y el enrutamiento de avisos. Pasó `testMainNavigationAdaptsToDevice` en iPad Pro de 13 pulgadas con Firebase local, incluida la separación de columnas, el cambio por las cuatro secciones y la vuelta a Hoy.
