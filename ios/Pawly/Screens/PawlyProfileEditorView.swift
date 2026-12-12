@@ -41,16 +41,18 @@ struct PawlyProfileEditorView: View {
         Form {
             Section("Tu identidad") {
                 HStack(spacing: 14) {
-                    if let url = URL(string: photoURL),
-                       !photoURL
-                       .isEmpty
-                    { AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { PawlyAvatarPlaceholder() }.frame(
-                        width: 76,
-                        height: 76
-                    ).clipShape(Circle()).pawlyPhoto(url) }
-                    else { PawlyAvatarPlaceholder().frame(width: 76, height: 76) }
+                    if let url = URL(string: photoURL), !photoURL.isEmpty {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            PawlyAvatarPlaceholder()
+                        }
+                        .frame(width: 76, height: 76)
+                        .clipShape(Circle())
+                        .pawlyPhoto(url)
+                    } else {
+                        PawlyAvatarPlaceholder().frame(width: 76, height: 76)
+                    }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(displayName.isEmpty ? "Tu nombre" : displayName).font(.headline)
                         Text(session.user?.email ?? "").font(.caption).foregroundStyle(.secondary)
