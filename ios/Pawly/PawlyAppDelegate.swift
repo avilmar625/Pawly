@@ -67,7 +67,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let previousToken = defaults.string(forKey: Self.registeredTokenKey)
 
         if let previousUID, let previousToken,
-           (previousUID != user?.uid || !Self.pushNotificationsEnabled) {
+           previousUID != user?.uid || !Self.pushNotificationsEnabled {
             Self.delete(token: previousToken, uid: previousUID)
         }
 
@@ -112,7 +112,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         let previousToken = defaults.string(forKey: registeredTokenKey)
 
         if let previousUID, let previousToken,
-           (previousUID != uid || previousToken != token) {
+           previousUID != uid || previousToken != token {
             delete(token: previousToken, uid: previousUID)
         }
 

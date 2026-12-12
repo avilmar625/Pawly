@@ -295,7 +295,7 @@ extension PawlyPetStore {
                   t.time.count <= 5,
                   t.completedOn.count <= 10,
                   allowedActions.contains(t.action),
-                  (t.daysOfWeek == nil || (t.frequency == "Semanal" && (t.daysOfWeek?.count ?? 0) <= 7 && Set(t.daysOfWeek ?? []).isSubset(of: Set(1...7))))
+                  t.daysOfWeek == nil || (t.frequency == "Semanal" && (t.daysOfWeek?.count ?? 0) <= 7 && Set(t.daysOfWeek ?? []).isSubset(of: Set(1...7)))
             else { throw PawlyStoreError.invalidTask }
 
             var data: [String: Any] = [

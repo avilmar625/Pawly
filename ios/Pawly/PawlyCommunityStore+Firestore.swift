@@ -70,7 +70,7 @@ extension PawlyCommunityStore {
     func publish(text:String,petName:String,category:String,imageURL:String = "",videoURL:String = "", lostArea: CLLocationCoordinate2D? = nil, mention: String? = nil) async throws -> String {
         guard auth.currentUser?.isAnonymous == false else { throw PawlyCommunityError.notSignedIn }
         let clean=text.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard clean.count<=2000,(!clean.isEmpty || !imageURL.isEmpty || !videoURL.isEmpty) else{throw PawlyCommunityError.invalidPost}
+        guard clean.count<=2000,!clean.isEmpty || !imageURL.isEmpty || !videoURL.isEmpty else{throw PawlyCommunityError.invalidPost}
         guard let uid else{throw PawlyCommunityError.notSignedIn}
         let profile=try await db.collection("users").document(uid).getDocument()
         let reference = db.collection("posts").document()
@@ -502,7 +502,7 @@ extension PawlyCommunityStore {
     func sendMessage(conversationID:String,text:String,imageURL:String = "",videoURL:String = "", sharedProfileUID: String? = nil, messageID: String? = nil, file: (kind: String, data: Data)? = nil) async throws {
         try requireVerified();guard let uid else{throw PawlyCommunityError.notSignedIn}
         let clean=text.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard clean.count<=2000,(!clean.isEmpty || !imageURL.isEmpty || !videoURL.isEmpty || file != nil),imageURL.isEmpty || videoURL.isEmpty else{throw PawlyCommunityError.invalidMessage}
+        guard clean.count<=2000,!clean.isEmpty || !imageURL.isEmpty || !videoURL.isEmpty || file != nil,imageURL.isEmpty || videoURL.isEmpty else{throw PawlyCommunityError.invalidMessage}
         let ref=db.collection("conversations").document(conversationID), conv=try await ref.getDocument()
         let participants=conv.get("participants") as? [String] ?? []
         guard participants.contains(uid),participants.count==2 else{throw PawlyCommunityError.notParticipant}

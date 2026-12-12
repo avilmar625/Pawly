@@ -317,8 +317,9 @@ struct CareView:View {
                     Text(verbatim:entry.title).font(.headline)
                     if !entry.detail.isEmpty { Text(verbatim:entry.detail) }
                     if !entry.nextDoseDate.isEmpty { LabeledContent("Fecha",value:entry.nextDoseDate) }
-                    ForEach([entry.clinic,entry.product,entry.dose,entry.frequency].enumerated().map { $0.offset },id:\.self) { i in
-                        let value = [entry.clinic,entry.product,entry.dose,entry.frequency][i]
+                    let fields = [entry.clinic, entry.product, entry.dose, entry.frequency]
+                    ForEach(fields.indices, id: \.self) { i in
+                        let value = fields[i]
                         if !value.isEmpty { Text(verbatim:value) }
                     }
                     Button("Marcar como realizado") {

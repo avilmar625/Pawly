@@ -220,3 +220,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Comunidad.** El muro conserva las 50 publicaciones en tiempo real y continúa desde ese cursor para consultar las anteriores. Solo aparece «Cargar más» cuando existe otra página. Se mantienen los bloqueos en ambas direcciones y se permite reintentar una consulta fallida.
 
 **Imágenes.** Se piden miniaturas de Cloudinary según su uso en muro, galería, conversación y cabecera de mascota. El visor usa el original. Pasaron los contratos de URL y la prueba de publicación con foto en el simulador. La entrega de imágenes por el proveedor requiere staging.
+
+**Bloque C · Estilo.** Se ampliaron las reglas de SwiftLint a la aplicación y las tres carpetas de pruebas. Se corrigieron los paréntesis redundantes y una enumeración innecesaria. Pasó SwiftLint estricto.
