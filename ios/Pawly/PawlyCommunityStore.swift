@@ -24,6 +24,11 @@ final class PawlyCommunityStore: ObservableObject {
     private var messageSubscription: UUID?
     private var messageListener:ListenerRegistration?
     private var pendingReadReceipts = Set<DocumentReference>()
+    @Published private(set) var feedLoading = false
+    @Published private(set) var feedError: String?
+    @Published private(set) var feedCursor: DocumentSnapshot?
+    @Published private(set) var chatsLoading = false
+    private var feedSession = UUID()
     private var cachedFeed:[PawlyFeedPost]=[]
     private var blockedFeedIDs:Set<String>=[]
     private var blockedByFeedIDs:Set<String>=[]
@@ -90,29 +95,32 @@ final class PawlyCommunityStore: ObservableObject {
     }
     func listenFeed() {
         guard let uid else { return }
-        feedListener?.remove()
-        blockedFeedListener?.remove()
-        blockedByFeedListener?.remove()
-
-        feedListener = db.collection("posts").order(by:"createdAt",descending:true).limit(to:50).addSnapshotListener { [weak self] snap,error in
-            guard let self else { return }
-            if let error { self.statusMessage = PawlyServiceMessage.key(for: error); return }
-            self.cachedFeed = snap?.documents.compactMap { d in
-                Self.feedPost(d, uid: uid)
-            } ?? []
-            self.refreshVisibleFeed()
-        }
+        stopFeed()
+        let session = feedSession
+        feedLoading = true
+        feedError = nil
+        feedListener = db.collection("posts").order(by: "createdAt", descending: true)
+            .limit(to: 51).addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, error in
+                guard let self, self.uid == uid, self.feedSession == session else { return }
+                self.feedLoading = false
+                if let error { self.feedError = PawlyServiceMessage.key(for: error); return }
+                guard let snap else { return }
+                let page = snap.documents.prefix(50)
+                self.feedCursor = snap.documents.count > 50 ? page.last : nil
+                self.cachedFeed = page.map { Self.feedPost($0, uid: uid) }
+                self.refreshVisibleFeed()
+            }
         blockedFeedListener = db.collection("users").document(uid).collection("blocked").addSnapshotListener(includeMetadataChanges: true) { [weak self] snap,error in
-            guard let self, self.uid == uid else { return }
-            if let error { self.receivedBlocked = false; self.refreshVisibleFeed(); self.statusMessage = PawlyServiceMessage.key(for: error); return }
+            guard let self, self.uid == uid, self.feedSession == session else { return }
+            if let error { self.receivedBlocked = false; self.refreshVisibleFeed(); self.feedError = PawlyServiceMessage.key(for: error); return }
             guard let snap, !snap.metadata.isFromCache else { return }
             self.receivedBlocked = true
             self.blockedFeedIDs = Set(snap.documents.map { $0.documentID })
             self.refreshVisibleFeed()
         }
         blockedByFeedListener = db.collection("users").document(uid).collection("blockedBy").addSnapshotListener(includeMetadataChanges: true) { [weak self] snap,error in
-            guard let self, self.uid == uid else { return }
-            if let error { self.receivedBlockedBy = false; self.refreshVisibleFeed(); self.statusMessage = PawlyServiceMessage.key(for: error); return }
+            guard let self, self.uid == uid, self.feedSession == session else { return }
+            if let error { self.receivedBlockedBy = false; self.refreshVisibleFeed(); self.feedError = PawlyServiceMessage.key(for: error); return }
             guard let snap, !snap.metadata.isFromCache else { return }
             self.receivedBlockedBy = true
             self.blockedByFeedIDs = Set(snap.documents.map { $0.documentID })
@@ -121,6 +129,10 @@ final class PawlyCommunityStore: ObservableObject {
     }
 
     func stopFeed() {
+        feedSession = UUID()
+        cachedFeed = []
+        feedCursor = nil
+        feedLoading = false
         feedPrivacyReady = false; receivedBlocked = false; receivedBlockedBy = false; posts = []
         feedListener?.remove()
         blockedFeedListener?.remove()
@@ -200,8 +212,12 @@ final class PawlyCommunityStore: ObservableObject {
         chatsListener?.remove()
         blockedChatsListener?.remove()
         blockedByChatsListener?.remove()
+        chatsLoading = true
+        statusMessage = nil
         chatsListener=db.collection("conversations").whereField("participants",arrayContains:uid).addSnapshotListener { [weak self] snap,error in
-            guard let self else{return};if let error{self.statusMessage=PawlyServiceMessage.key(for: error);return}
+            guard let self, self.uid == uid else { return }
+            self.chatsLoading = false
+            if let error { self.statusMessage = PawlyServiceMessage.key(for: error); return }
             self.cachedChats = (snap?.documents.compactMap { d -> PawlyChat? in
                 let x=d.data()
                 let participants=x["participants"] as? [String] ?? []

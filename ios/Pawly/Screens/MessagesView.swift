@@ -22,7 +22,11 @@ struct MessagesView:View {
     var body:some View {
         NavigationStack {
             List {
-                if store.chats.isEmpty{Text("Tu bandeja está vacía. Inicia una conversación con otra persona de Pawly.").foregroundStyle(.secondary)}
+                if let error = store.statusMessage {
+                    Text(LocalizedStringKey(error)).foregroundStyle(.secondary)
+                    Button("Reintentar") { store.listenChats() }
+                } else if store.chatsLoading { ProgressView() }
+                else if store.chats.isEmpty {Text("Tu bandeja está vacía. Inicia una conversación con otra persona de Pawly.").foregroundStyle(.secondary)}
                 ForEach(store.chats) { chat in
                     let unread=store.unreadMessageCounts[chat.id] ?? chat.unreadCount
                     Button {
@@ -67,7 +71,7 @@ struct MessagesView:View {
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("chat.row")
                 }
-            }.navigationTitle("Mensajes").toolbar{ToolbarItem(placement:.topBarTrailing){Button{newChat=true} label:{Label("Nuevo mensaje",systemImage:"square.and.pencil").labelStyle(.iconOnly)}.accessibilityIdentifier("chat.new")}}
+            }.safeAreaInset(edge: .top, spacing: 0) { PawlyOfflineNotice() }.navigationTitle("Mensajes").toolbar{ToolbarItem(placement:.topBarTrailing){Button{newChat=true} label:{Label("Nuevo mensaje",systemImage:"square.and.pencil").labelStyle(.iconOnly)}.accessibilityIdentifier("chat.new")}}
                 .onAppear {
                     store.listenChats()
                     openInitialConversationIfAvailable()

@@ -20,7 +20,6 @@ struct CommunityView:View {
     @State private var composer=false
     @State private var filter = PawlyFeedFilter()
     @State private var searching = false
-    @State private var browsing = false
     @State private var composerCategory="STORY"
     @State private var people=false
     @State private var inbox=false
@@ -106,7 +105,7 @@ struct CommunityView:View {
                             Picker("Ordenar", selection: $filter.order) {
                                 ForEach(PawlyFeedOrder.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
                             }
-                            Button("Restablecer filtros") { filter = PawlyFeedFilter(); browsing = false }
+                            Button("Restablecer filtros") { filter = PawlyFeedFilter() }
 
                         } label: { Label("Filtrar", systemImage: filter == PawlyFeedFilter() ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill").labelStyle(.iconOnly) }
                     }
@@ -118,15 +117,21 @@ struct CommunityView:View {
                             Button { filter.query = "" } label: { Label("Borrar", systemImage: "xmark.circle.fill").labelStyle(.iconOnly) }
                         }
                     }
-                    if !store.feedPrivacyReady { ProgressView() }
-                    else if filter != PawlyFeedFilter() || browsing {
-                        PawlyFeedBrowser(filter: filter, store: store, initialPageSize: filter == PawlyFeedFilter() ? 90 : 40) { comments = $0 }.id(filter)
+                    if let issue = store.feedError {
+                        Text(LocalizedStringKey(issue)).foregroundStyle(.secondary)
+                        Button("Reintentar") { store.listenFeed() }
+                    } else if !store.feedPrivacyReady || store.feedLoading { ProgressView() }
+                    else if filter != PawlyFeedFilter() {
+                        PawlyFeedBrowser(filter: filter, store: store, start: nil) { comments = $0 }.id(filter)
                     } else {
-                        if store.posts.isEmpty { Text("Todavía no hay historias") }
+                        if store.posts.isEmpty && store.feedCursor == nil { Text("Todavía no hay historias") }
                         ForEach(store.posts) { post in
                             FeedPostCard(post:post,onLike:{Task{do{try await store.toggleLike(post)}catch { store.statusMessage = PawlyServiceMessage.key(for: error) }}},onComment:{comments=post})
                         }
-                        Button("Cargar más") { browsing = true }
+                        if let cursor = store.feedCursor {
+                            PawlyFeedBrowser(filter: filter, store: store, start: cursor) { comments = $0 }
+                                .id(cursor.documentID)
+                        }
                     }
                 }.padding(15)
             }.background(PawlyColors.canvas).navigationBarHidden(true)

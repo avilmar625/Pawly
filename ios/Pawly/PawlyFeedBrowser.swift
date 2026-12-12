@@ -27,7 +27,7 @@ struct PawlyFeedFilter: Hashable {
 struct PawlyFeedBrowser: View {
     let filter: PawlyFeedFilter
     @ObservedObject var store: PawlyCommunityStore
-    var initialPageSize = 40
+    let start: DocumentSnapshot?
     let comment: (PawlyFeedPost) -> Void
     @State private var posts = [PawlyFeedPost]()
     @State private var cursor: DocumentSnapshot?
@@ -41,7 +41,8 @@ struct PawlyFeedBrowser: View {
 
     var body: some View {
         Group {
-            ForEach(posts.filter { !store.hiddenFeedAuthors.contains($0.authorId) }) { post in
+            let visible = posts.filter { !store.hiddenFeedAuthors.contains($0.authorId) }
+            ForEach(visible) { post in
                 FeedPostCard(post: post, onLike: { Task {
                     do {
                         try await store.toggleLike(post)
@@ -55,13 +56,21 @@ struct PawlyFeedBrowser: View {
                 })
             }
             if busy { ProgressView() }
-            if let error { Text(LocalizedStringKey(error)); Button("Reintentar") { refresh += 1 } }
+            if let error { Text(LocalizedStringKey(error)); Button("Reintentar") {
+                if cursor == nil { refresh += 1 } else { Task { await page(request) } }
+            } }
             else if more && !busy { Button("Cargar más") { Task { await page(request) } } }
-            else if !busy && posts.isEmpty { Text("No hay publicaciones de este tipo.") }
+            else if !busy && start == nil && visible.isEmpty { Text("No hay publicaciones de este tipo.") }
         }
         .task(id: refresh) {
             let id = UUID()
             request = id; posts = []; cursor = nil; more = false; busy = true; error = nil
+            if let start {
+                cursor = start
+                more = true
+                busy = false
+                return
+            }
             do {
                 try await Task.sleep(nanoseconds: 300_000_000)
                 guard let uid = store.uid else { throw PawlyCommunityError.notSignedIn }
@@ -98,13 +107,14 @@ struct PawlyFeedBrowser: View {
             else if let term = words.max(by: { $0.count < $1.count }) {
                 q = q.whereField("searchTokens", arrayContains: String(term.prefix(64)))
             }
-            let size = cursor == nil ? initialPageSize : 40
-            q = q.order(by: filter.order.field, descending: filter.order != .oldest).limit(to: size)
+            let size = 40
+            q = q.order(by: filter.order.field, descending: filter.order != .oldest).limit(to: size + 1)
             if let cursor { q = q.start(afterDocument: cursor) }
             let result = try await q.getDocuments()
             guard request == id, !Task.isCancelled, store.uid == uid else { return }
             let existing = Set(posts.map(\.id))
-            let matching = result.documents.map { PawlyCommunityStore.feedPost($0, uid: uid) }.filter { p in
+            let documents = result.documents.prefix(size)
+            let matching = documents.map { PawlyCommunityStore.feedPost($0, uid: uid) }.filter { p in
                 let content = [p.text, p.authorName, p.petName, p.category].map { PawlyFeedFilter.words($0).joined(separator: " ") }
                 return !existing.contains(p.id) && (filter.category.isEmpty || filter.category == p.category)
                     && (!filter.following || followed.contains(p.authorId))
@@ -113,7 +123,7 @@ struct PawlyFeedBrowser: View {
                     && (author != nil || words.isEmpty || content.contains { $0.contains(words.joined(separator: " ")) })
             }
             posts += matching
-            cursor = result.documents.last; more = result.documents.count == size
+            cursor = documents.last; more = result.documents.count > size
             error = nil
         } catch { if request == id { self.error = PawlyServiceMessage.key(for: error) } }
     }
