@@ -127,7 +127,7 @@ jobs:
       - name: Check application line coverage
         run: |
           xcrun xccov view --report --json "$RUNNER_TEMP/PawlyTests.xcresult" > "$RUNNER_TEMP/pawly-coverage.json"
-          python3 ios/Tests/check-coverage.py "$RUNNER_TEMP/pawly-coverage.json" --minimum 25
+          python3 ios/Tests/check-coverage.py "$RUNNER_TEMP/pawly-coverage.json" --minimum 45
 
       - name: Export large-text screenshots
         if: always() && steps.iphone-tests.outcome != 'skipped'

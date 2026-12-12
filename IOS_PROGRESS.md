@@ -246,3 +246,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ## Cierre desde 43a22742
 
 1. **Repositorios.** Los dos stores reciben protocolos y conservan el estado observable. Las lecturas, transacciones y escuchas de Firestore se ejecutan en repositorios independientes. Las seis pruebas con dobles comprueban selección, fallos, altas y bajas, privacidad en ambas direcciones, eventos tardíos y recibos de lectura. Pasaron también tres pruebas contra Firebase local y dos flujos de interfaz (alta y chat).
+
+2. **Cobertura.** Se exige el 45 % en el flujo de iOS. Con informes de prueba, el 44,99 % falla y el 45,00 % y 49,79 % pasan.
