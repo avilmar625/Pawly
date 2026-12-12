@@ -2280,27 +2280,6 @@ private struct PawlyPrivateMessageFile: View {
     }
 }
 
-private struct PawlySong: Identifiable {
-    let title: String
-    let url: URL
-    var id: URL { url }
-    var lines: String { "🎵 " + title + "\n" + url.absoluteString }
-    init?(title: String, raw: String) {
-        guard let u = URLComponents(string: raw), u.scheme == "https", u.host == "music.apple.com",
-              u.user == nil, u.password == nil, u.port == nil, u.fragment == nil,
-              u.path.contains("/album/") || u.path.contains("/song/"),
-              let url = u.url,!title.isEmpty else { return nil }
-        self.title = title.components(separatedBy: .newlines).joined(separator: " ")
-        self.url = url
-    }
-    static func split(_ text: String) -> (String, PawlySong?) {
-        var lines = text.components(separatedBy: "\n")
-        guard lines.count >= 2, let last = lines.popLast(), let name = lines.popLast(), name.hasPrefix("🎵 "),
-              let song = Self(title: String(name.dropFirst(2)), raw: last) else { return (text, nil) }
-        return (lines.joined(separator: "\n"), song)
-    }
-}
-
 private struct PawlySongSearch: View {
     var select: (PawlySong) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -2336,26 +2315,9 @@ private struct PawlySongSearch: View {
                     issue = nil
                     loading = true
                     do {
-                        var c = URLComponents(string: "https://itunes.apple.com/search")!
-                        c.queryItems = [
-                            "term": search,
-                            "entity": "song",
-                            "limit": "20",
-                            "country": Locale.current.region?.identifier ?? "ES"
-                        ].map { URLQueryItem(name: $0.key, value: $0.value) }
-                        let (data, response) = try await URLSession.shared.data(from: c.url!)
-                        guard (response as? HTTPURLResponse)?.statusCode == 200
-                        else { throw URLError(.badServerResponse) }
-                        struct Hit: Decodable { let trackName: String
-                            let artistName: String
-                            let trackViewUrl: String?
-                        }
-                        struct Result: Decodable { let results: [Hit] }
-                        var seen = Set<URL>()
-                        let songs = try JSONDecoder().decode(Result.self, from: data).results.compactMap { PawlySong(
-                            title: $0.trackName + " — " + $0.artistName,
-                            raw: $0.trackViewUrl ?? ""
-                        ) }.filter { seen.insert($0.url).inserted }
+                        let songs = try await PawlyMusicSearchService.shared.search(
+                            search, country: Locale.current.region?.identifier ?? "ES"
+                        )
                         try Task.checkCancellation()
                         rows = songs
                         if songs.isEmpty { issue = .empty }
