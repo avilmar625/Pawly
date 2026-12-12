@@ -505,13 +505,37 @@ extension PawlyPetStore {
         }
     }
 
-    func diaryPage(_ pet: PawlyPet, after: DocumentSnapshot? = nil, limit: Int = 30) async throws
-        -> (rows: [PawlyDiaryEntry], next: DocumentSnapshot?)
+    struct DiaryCursor {
+        let document: DocumentSnapshot
+        let sortField: String
+    }
+
+    func diaryPage(_ pet: PawlyPet, after: DiaryCursor? = nil, limit: Int = 30) async throws
+        -> (rows: [PawlyDiaryEntry], next: DiaryCursor?)
     {
         guard (1 ... 500).contains(limit) else { throw PawlyStoreError.invalidDiary }
         try await ensureSharedPet(pet)
-        var query = try sharedRoot(pet).collection("diary").order(by: "position", descending: true)
-        if let after { query = query.start(afterDocument: after) }
+        let collection = try sharedRoot(pet).collection("diary")
+        var field = after?.sortField ?? "position"
+        if after == nil, limit < 500 {
+            // Android writes position zero. Prefer the common server timestamp, but keep
+            // older entries without that field reachable and retain the same order per cursor.
+            do {
+                async let all = collection.count.getAggregation(source: .server)
+                async let dated = collection.whereField(
+                    "updatedAt",
+                    isGreaterThanOrEqualTo: Timestamp(seconds: 0, nanoseconds: 0)
+                )
+                .count.getAggregation(source: .server)
+                let counts = try await(all, dated)
+                if counts.0.count == counts.1.count { field = "updatedAt" }
+            } catch {
+                try Task.checkCancellation()
+                // Offline cache and legacy stores support ordering by position.
+            }
+        }
+        var query = collection.order(by: field, descending: true)
+        if let after { query = query.start(afterDocument: after.document) }
         let snapshot = try await query.limit(to: limit + 1).getDocuments()
         let page = snapshot.documents.prefix(limit)
         let rows = page.compactMap { d -> PawlyDiaryEntry? in
@@ -528,7 +552,9 @@ extension PawlyPetStore {
                                    videoURLs: payload?["videoUrls"] as? [String] ?? [payload?["videoUrl"] as? String]
                                        .compactMap { $0 }.filter { !$0.isEmpty })
         }
-        return (rows, snapshot.documents.count > limit ? page.last : nil)
+        let next = snapshot.documents.count > limit ? page.last
+            .map { DiaryCursor(document: $0, sortField: field) } : nil
+        return (rows, next)
     }
     func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)

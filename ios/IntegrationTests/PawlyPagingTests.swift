@@ -66,7 +66,7 @@ final class PawlyPagingTests: XCTestCase {
         XCTAssertEqual(logs.count, 7)
         XCTAssertEqual(diary.count, 7)
         var careCursor: PawlyPetStore.CareCursor?
-        var diaryCursor: DocumentSnapshot?
+        var diaryCursor: PawlyPetStore.DiaryCursor?
         var careIDs = [String]()
         var diaryIDs = [String]()
         for index in 0 ..< 4 {
@@ -81,5 +81,23 @@ final class PawlyPagingTests: XCTestCase {
         }
         XCTAssertEqual(careIDs, (1 ... 7).reversed().map { "c" + String($0) })
         XCTAssertEqual(diaryIDs, (1 ... 7).reversed().map { "d" + String($0) })
+        // Android stores position zero for every entry, even when iOS entries already exist.
+        writes = []
+        for i in 1 ... 7 {
+            seed(shared + "/diary/d\(i)", [
+                "position": ["integerValue": String(i)],
+                "text": ["stringValue": "Day \(i)"],
+                "updatedAt": ["timestampValue": "2026-03-10T09:00:0\(i)Z"]
+            ])
+        }
+        seed(shared + "/diary/android", [
+            "position": ["integerValue": "0"], "text": ["stringValue": "Latest"],
+            "updatedAt": ["timestampValue": "2026-03-11T09:00:00Z"]
+        ])
+        try await request("http://127.0.0.1:8080/v1/" + base + ":commit", ["writes": writes])
+        let first = try await store.diaryPage(pet, limit: 2)
+        XCTAssertEqual(first.rows.map(\.id), ["android", "d7"])
+        let second = try await store.diaryPage(pet, after: first.next, limit: 2)
+        XCTAssertEqual(second.rows.map(\.id), ["d6", "d5"])
     }
 }

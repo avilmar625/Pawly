@@ -26,7 +26,7 @@ struct DiaryView: View {
     }
 
     @EnvironmentObject private var pets: PawlyPetStore
-    @State private var cursor: DocumentSnapshot?
+    @State private var cursor: PawlyPetStore.DiaryCursor?
     @State private var loadingPage = false
     @State private var pageRequest = UUID()
     @State private var entries: [PawlyDiaryEntry] = []
