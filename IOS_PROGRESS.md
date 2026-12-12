@@ -204,3 +204,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Pantallas.** Se separaron las pantallas de `PawlyFeatureViews.swift` y `PawlyParityViews.swift` bajo `ios/Pawly/Screens`. Las 30 pruebas independientes de presentación pasaron antes y después en un iPhone SE. También pasaron las cuatro pruebas de integración, el control de estilo y el catálogo de siete idiomas.
 
 **Stores.** Se separaron modelos de dominio, acceso a Firestore y estado observable tanto para mascotas como para comunidad. Las 34 pruebas de integración y presentación volvieron a pasar tras el traslado.
+
+**Recurrencia iOS/Android.** Los dos clientes usan los mismos nueve casos de calendario. Una rutina diaria creada como `Diario` en Android solo aparecía en la fecha actual en el calendario iOS. Se reprodujo el fallo y se corrigió la lectura de ese valor. Pasaron el contrato Swift y `SharedCareScheduleTest` con Gradle.

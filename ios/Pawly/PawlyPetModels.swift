@@ -49,7 +49,7 @@ struct PawlyCareTask: Identifiable {
         let day = calendar.startOfDay(for:date)
         if let anchor, day < anchor { return false }
         switch frequency {
-        case "Diaria": return true
+        case "Diaria", "Diario": return true
         case "Semanal":
             guard let daysOfWeek, !daysOfWeek.isEmpty else { return calendar.isDateInToday(day) }
             return daysOfWeek.contains((calendar.component(.weekday,from:day)+5)%7+1)

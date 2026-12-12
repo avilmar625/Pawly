@@ -14,6 +14,8 @@ run_test UploadRetry Pawly/PawlyUploadContract.swift Pawly/PawlyUploadCache.swif
 run_test AgendaCache Pawly/PawlyAgendaCache.swift
 run_test BackupPolicy Pawly/PawlyBackupPolicy.swift
 run_test MapPoint Pawly/PawlyMapPoint.swift
+run_test CareRecurrence Pawly/PawlyPetModels.swift
+
 run_test MusicContract Pawly/PawlyMusicSearchService.swift
 run_test MusicSearch Pawly/PawlyMusicSearchService.swift
 run_test Weight Pawly/PawlyWeight.swift
