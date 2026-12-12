@@ -199,6 +199,8 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 
 **B · Explorar en AX5.** En el CI de `7a13f54d`, XCTest intentaba desplazar el menú fijo como parte de la lista. Se amplió el área interactiva y se separó del borde. La prueba verifica etiqueta, visibilidad, interacción, selección de búsqueda y acceso al mapa. Pasó `testLargeTypeExplore` en iPhone SE local.
 
+**B · Explorar en tamaño máximo.** La ejecución remota `49002374627` seguía sin poder pulsar el menú de `049406c3`. Se sustituyó por secciones desplazables con acceso directo y mapa fijo. En iPhone SE pasó la prueba de selección de Cerca, búsqueda y apertura del mapa. La [captura de Explorar](docs/accesibilidad/Explorar.png) se incluye en la exportación del CI.
+
 ## Bloque C · Estructura y pruebas
 
 **Música.** La búsqueda utiliza un servicio compartido con caché por país, caducidad, agrupación de peticiones idénticas y límite de frecuencia. Pasaron con transporte simulado las pruebas de caché, URL, deduplicación, errores y respuesta 429. Se verificó el formato de publicación con la implementación anterior y con la extraída.
