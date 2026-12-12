@@ -32,7 +32,10 @@ struct PawlyExploreCollection:Identifiable {
         guard let uid=Auth.auth().currentUser?.uid else{return nil}
         return Firestore.firestore().collection("users").document(uid).collection("exploreCollections")
     }
+    @Published private(set) var loading = false
     func load() async {
+        loading = true
+        defer { loading = false }
         guard let root else {collections=[];return}
         do {
             collections=try await root.getDocuments().documents.compactMap{doc in
@@ -173,7 +176,8 @@ struct PawlyExploreSavedView:View {
                 }
             }
             Section("Lugares favoritos") {
-                if savedPlaces.places.isEmpty{Text("Guarda lugares desde Cerca para tenerlos a mano.").foregroundStyle(.secondary)}
+                if savedPlaces.busy { ProgressView() }
+                else if savedPlaces.places.isEmpty && savedPlaces.message == nil {Text("Guarda lugares desde Cerca para tenerlos a mano.").foregroundStyle(.secondary)}
                 ForEach(savedPlaces.places){place in
                     VStack(alignment:.leading,spacing:6){
                         Text(place.name).font(.headline);Text(place.subtitle).font(.caption).foregroundStyle(.secondary)
@@ -198,7 +202,8 @@ struct PawlyExploreCollectionsView:View {
         List {
             Section {
                 Button{create=true}label:{Label("Crear colección",systemImage:"folder.badge.plus")}
-                if store.collections.isEmpty{Text("Organiza tus ideas y lugares en colecciones privadas.").font(.caption).foregroundStyle(.secondary)}
+                if store.loading { ProgressView() }
+                else if store.collections.isEmpty && store.message == nil {Text("Organiza tus ideas y lugares en colecciones privadas.").font(.caption).foregroundStyle(.secondary)}
             }
             ForEach(store.collections){collection in
                 Section {

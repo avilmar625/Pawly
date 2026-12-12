@@ -21,6 +21,7 @@ struct PawlyTabView: View {
             PawlyExploreView().tabItem { Label("Explorar", systemImage: "safari.fill") }.tag(1)
             PawlyMoreHubView().tabItem { Label("Más", systemImage: "ellipsis") }.tag(4)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { PawlyOfflineNotice() }
         .environmentObject(pets)
         .environmentObject(pushRouter)
         .toolbarBackground(PawlyColors.surface, for:.tabBar)

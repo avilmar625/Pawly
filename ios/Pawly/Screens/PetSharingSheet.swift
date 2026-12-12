@@ -16,6 +16,7 @@ struct PetSharingSheet:View {
     @State private var pending:[PawlyPetInvitation]=[]
     @State private var status:String?
     @State private var busy=false
+    @State private var loading = false
     var body:some View {
         NavigationStack {
             Form {
@@ -28,7 +29,8 @@ struct PetSharingSheet:View {
                 }
                 PawlyRecipientPicker(includeChats:true, requireUsername:true) { person in username = person.username }
                 Section("Invitaciones recibidas") {
-                    if pending.isEmpty {Text("No tienes invitaciones pendientes.").font(.caption).foregroundStyle(.secondary)}
+                    if loading { ProgressView() }
+                    else if pending.isEmpty && status == nil {Text("No tienes invitaciones pendientes.").font(.caption).foregroundStyle(.secondary)}
                     ForEach(pending) { invitation in
                         VStack(alignment:.leading,spacing:6) {
                             Text("\(invitation.ownerName) quiere compartir «\(invitation.petName)» contigo.")
@@ -40,7 +42,7 @@ struct PetSharingSheet:View {
                         }.padding(.vertical,4)
                     }
                 }
-                if let status {Section{Text(status).font(.footnote).foregroundStyle(PawlyColors.muted)}}
+                if let status {Section{Text(LocalizedStringKey(status)).font(.footnote).foregroundStyle(PawlyColors.muted)}}
             }
             .navigationTitle("Compartir mascotas")
             .toolbar{ToolbarItem(placement:.confirmationAction){Button("Cerrar"){dismiss()}}}
@@ -48,6 +50,8 @@ struct PetSharingSheet:View {
         }
     }
     @MainActor private func load() async {
+        loading = true
+        defer { loading = false }
         do{pending=try await pets.pendingInvitations()}catch{status=PawlyServiceMessage.key(for: error)}
     }
     @MainActor private func invite() async {

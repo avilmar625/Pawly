@@ -17,6 +17,7 @@ struct PawlyNotificationsView:View {
     @State private var openedPost: PawlyFeedPost?
     @State private var highlight: String?
     @State private var opening = false
+    @State private var loading = true
     @State private var notices:[PawlyNotice]=[]
     @State private var message:String?
     @State private var listener:ListenerRegistration?
@@ -28,7 +29,9 @@ struct PawlyNotificationsView:View {
         NavigationStack {
             List {
                 if let message {Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.red)}
-                if notices.isEmpty {VStack(spacing:8){Image(systemName:"bell").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Aún no hay avisos").font(.headline);Text("Aquí aparecerán las novedades de Comunidad.").font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity).padding(.vertical,30).listRowSeparator(.hidden)}
+                if loading { ProgressView() }
+                else if message != nil { Button("Reintentar", action: startListening) }
+                else if notices.isEmpty {VStack(spacing:8){Image(systemName:"bell").font(.largeTitle).foregroundStyle(PawlyColors.primary);Text("Aún no hay avisos").font(.headline);Text("Aquí aparecerán las novedades de Comunidad.").font(.caption).foregroundStyle(.secondary)}.frame(maxWidth:.infinity).padding(.vertical,30).listRowSeparator(.hidden)}
                 ForEach(notices) { notice in
                     Button { open(notice) } label: {
                         HStack(alignment:.top,spacing:11) {
@@ -48,8 +51,11 @@ struct PawlyNotificationsView:View {
         }
     }
     private func startListening() {
-        guard let collection else {message="Inicia sesión para ver tus avisos.";return}
+        listener?.remove()
+        loading = true
+        guard let collection else {loading=false;message="Inicia sesión para ver tus avisos.";return}
         listener=collection.order(by:"createdAt",descending:true).limit(to:60).addSnapshotListener{snapshot,error in
+            loading = false
             if let error {DispatchQueue.main.async{message=PawlyServiceMessage.key(for: error)};return}
             let loaded=snapshot?.documents.map{doc in
                 PawlyNotice(id:doc.documentID,actorName:doc.get("actorName") as? String ?? "Usuario Pawly",actorID:doc.get("actorId") as? String ?? "",type:doc.get("type") as? String ?? "",message:doc.get("message") as? String ?? "",createdAt:(doc.get("createdAt") as? Timestamp)?.dateValue(),isRead:doc.get("read") as? Bool ?? false, postID:doc.get("relatedId") as? String ?? "", sourceID:doc.get("sourceEventId") as? String ?? "")

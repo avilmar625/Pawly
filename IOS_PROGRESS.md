@@ -214,3 +214,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ## Bloque D · Producto
 
 **Historial y Diario.** Cursores de Firestore en ambas listas. El historial conserva las fuentes privadas y compartidas del propietario y el orden por fecha e identificador. Pasó la prueba de cuatro páginas de dos elementos con fechas y posiciones repetidas, un ID duplicado y final de lista impar. Diario carga las páginas restantes al buscar, filtrar u ordenar por más antiguos para consultar las fechas guardadas en el formato de Android.
+
+**Primer uso y listas.** Hoy ofrece crear la primera mascota al terminar la carga. La prueba de alta pasó desde el nuevo acceso. La cámara, la ubicación, el micrófono y los avisos se solicitan al usar cada función. Se añadieron avisos de desconexión y estados de carga, error y vacío en las listas de salud, agenda, gastos, invitaciones, bloqueos, favoritos, colecciones y avisos. Nuevos textos en siete idiomas.

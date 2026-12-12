@@ -794,3 +794,7 @@
 "ax.seek" = "Doitu posizioa audioan aurrera edo atzera egiteko.";
 
 "ax.personActions" = "Profileko ekintzak";
+"network.offline" = "Konexiorik gabe. Baliteke datuak eguneratuta ez egotea.";
+"gallery.empty" = "Oraindik ez dago erakusteko argazki edo bideorik.";
+"chat.empty" = "Bidali lehen mezua.";
+"comments.empty" = "Oraindik ez dago iruzkinik.";

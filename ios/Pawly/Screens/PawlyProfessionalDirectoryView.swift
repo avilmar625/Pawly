@@ -60,7 +60,7 @@ struct PawlyProfessionalDirectoryView: View {
      if let message { Section { Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.secondary) } }
      Section("Profesionales de Pawly") {
       if loadingPawly { ProgressView("Buscando profesionales de Pawly…") }
-      else if pawlyProfessionals.isEmpty { Text("Todavía no hay perfiles profesionales públicos de esta categoría.").font(.caption).foregroundStyle(.secondary) }
+      else if pawlyProfessionals.isEmpty && message == nil { Text("Todavía no hay perfiles profesionales públicos de esta categoría.").font(.caption).foregroundStyle(.secondary) }
       ForEach(pawlyProfessionals) { professional in
        VStack(alignment:.leading,spacing:5) {
         NavigationLink { PawlyPublicProfile(userID:professional.id) } label:{Text(professional.displayName).font(.headline)}
@@ -76,7 +76,7 @@ struct PawlyProfessionalDirectoryView: View {
       }
      }
      Section("Resultados de Apple Maps") {
-      if results.isEmpty && !busy { Text("Busca un servicio para ver opciones de Apple Maps.").font(.caption).foregroundStyle(.secondary) }
+      if results.isEmpty && !busy && message == nil { Text("Busca un servicio para ver opciones de Apple Maps.").font(.caption).foregroundStyle(.secondary) }
       ForEach(Array(results.enumerated()),id:\.offset) { _,item in
        Button { item.openInMaps() } label:{VStack(alignment:.leading,spacing:4){Text(item.name ?? "Profesional").font(.headline).foregroundStyle(.primary);Text(item.placemark.title ?? item.placemark.locality ?? "Dirección no disponible").font(.caption).foregroundStyle(.secondary);Label("Abrir en Mapas",systemImage:"arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(PawlyColors.primary)}}.padding(.vertical,4)
       }
@@ -136,7 +136,7 @@ struct PawlyProfessionalDirectoryView: View {
    pawlyProfessionals = profiles
   } catch {
    guard directoryRequest == token, !Task.isCancelled else { return }
-   message = "No se pudieron cargar los perfiles de Pawly: \(PawlyServiceMessage.key(for: error))"
+   message = PawlyServiceMessage.key(for: error)
   }
  }
 

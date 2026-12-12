@@ -31,6 +31,7 @@ struct CareView:View {
     @State private var showShare=false
     @State private var exportURL:URL?
     @State private var exportReady = false
+    @State private var loading = false
     @State private var exporting = false
     @State private var error:String?
 
@@ -88,6 +89,7 @@ struct CareView:View {
                     PawlyEmptyState(icon:"cross.case",title:"Añade a tu mascota",detail:"Su pasaporte sanitario y sus rutinas aparecerán aquí.")
                 } else {
                     List {
+                        if loading { ProgressView() }
                         Section {
                             HStack {
                                 VStack(alignment:.leading,spacing:3) {
@@ -114,7 +116,7 @@ struct CareView:View {
                                             }
                                         }
                                     }
-                                    if filteredPassport.isEmpty {
+                                    if filteredPassport.isEmpty && !loading && error == nil {
                                         Text(passport.isEmpty ? "Todavía no hay registros. Añade la primera vacuna, revisión o tratamiento." : "No hay registros de esta categoría.")
                                             .font(.subheadline).foregroundStyle(.secondary).padding(.vertical,5)
                                     } else {
@@ -156,7 +158,7 @@ struct CareView:View {
                                 title:"Próximas actuaciones",subtitle:"\(upcomingEntries.count) fechas y cuidados previstos",
                                 icon:"calendar.badge.clock",storageKey:sectionKey("upcoming"),defaultExpanded:true, onAdd: { selectedType="Revisión"; showEntry=true }
                             ) {
-                                if upcomingEntries.isEmpty {
+                                if upcomingEntries.isEmpty && !loading && error == nil {
                                     Text("No hay próximas actuaciones registradas.")
                                         .font(.subheadline).foregroundStyle(.secondary)
                                 } else {
@@ -195,7 +197,7 @@ struct CareView:View {
                                     }
                                     if let kg = weightEntries.first?.1 { LabeledContent("Peso",value:Measurement(value:kg,unit:UnitMass.kilograms).formatted()) }
                                 }
-                                if emergencyEntries.isEmpty {
+                                if emergencyEntries.isEmpty && !loading && error == nil {
                                     Text("Añade microchip, alergias, seguro y veterinario habitual para tener los datos importantes a mano.")
                                         .font(.subheadline).foregroundStyle(.secondary)
                                 } else {
@@ -258,7 +260,7 @@ struct CareView:View {
                                 title:"Rutinas de cuidado",subtitle:"\(tasks.count) rutinas configuradas",
                                 icon:"checklist",storageKey:sectionKey("routines"),defaultExpanded:true, onAdd: { showTask=true }
                             ) {
-                                if tasks.isEmpty {
+                                if tasks.isEmpty && !loading && error == nil {
                                     Text("Añade alimentación, paseos, medicación o revisiones.").foregroundStyle(.secondary)
                                 } else {
                                     ForEach(tasks) { task in
@@ -282,7 +284,12 @@ struct CareView:View {
                                 }
                             }.id(sectionKey("routines"))
                         }
-                        if let error { Section { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red) } }
+                        if let error {
+                            Section {
+                                Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
+                                Button("Reintentar") { Task { await load() } }
+                            }
+                        }
                     }.refreshable { await load() }
                 }
             }
@@ -351,6 +358,8 @@ struct CareView:View {
         }
     }
     @MainActor private func load() async {
+        loading = true
+        defer { loading = false }
         exportReady = false
         exportURL = nil
         guard let pet = pets.selectedPet else { passport = []; tasks = []; return }

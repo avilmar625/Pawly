@@ -794,3 +794,7 @@
 "ax.seek" = "Passe die Position an, um vor- oder zurückzuspringen.";
 
 "ax.personActions" = "Profilaktionen";
+"network.offline" = "Offline. Die Daten sind möglicherweise veraltet.";
+"gallery.empty" = "Noch keine Fotos oder Videos vorhanden.";
+"chat.empty" = "Sende die erste Nachricht.";
+"comments.empty" = "Noch keine Kommentare.";

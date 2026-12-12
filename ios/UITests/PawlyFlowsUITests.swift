@@ -18,8 +18,9 @@ extension PawlyPetNavigationUITests {
 
     @MainActor func testAddPet() async throws {
         let (app, header) = try await launchSignedIn(empty: true)
-        header.tap()
-        app.buttons["Añadir mascota"].firstMatch.tap()
+        let add = app.buttons["onboarding.addPet"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        add.tap()
         let name = app.textFields["Nombre"]
         XCTAssertTrue(name.waitForExistence(timeout: 6))
         name.tap()

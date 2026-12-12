@@ -10,7 +10,7 @@ struct PawlyBlockedUsersView: View {
         List {
             if loading {
                 ProgressView("Cargando bloqueos…")
-            } else if blocked.isEmpty {
+            } else if blocked.isEmpty && error == nil {
                 PawlyEmptyState(
                     icon: "hand.raised",
                     title: "No has bloqueado a nadie",
@@ -39,7 +39,8 @@ struct PawlyBlockedUsersView: View {
                 }
             }
             if let error {
-                Text(error).font(.caption).foregroundStyle(.red)
+                Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
+                Button("Reintentar") { Task { await load() } }
             }
         }
         .navigationTitle("Usuarios bloqueados")
@@ -54,7 +55,7 @@ struct PawlyBlockedUsersView: View {
             blocked = try await store.loadBlockedUsers()
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = PawlyServiceMessage.key(for: error)
         }
     }
 

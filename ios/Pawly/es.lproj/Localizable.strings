@@ -794,3 +794,7 @@
 "ax.seek" = "Ajusta la posición para avanzar o retroceder en el audio.";
 
 "ax.personActions" = "Acciones del perfil";
+"network.offline" = "Sin conexión. Los datos pueden estar desactualizados.";
+"gallery.empty" = "Aún no hay fotos ni vídeos para mostrar.";
+"chat.empty" = "Envía el primer mensaje.";
+"comments.empty" = "Aún no hay comentarios.";

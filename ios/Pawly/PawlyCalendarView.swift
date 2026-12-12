@@ -67,6 +67,7 @@ struct PawlyCalendarView: View {
     @State private var checkScope = ""
     @State private var changing = false
     @State private var error: String?
+    @State private var loading = false
 
     var body: some View {
         Group {
@@ -157,7 +158,8 @@ struct PawlyCalendarView: View {
                         Text(day, format: .dateTime.weekday(.wide).day().month(.wide))
                             .font(.headline).accessibilityAddTraits(.isHeader)
                         let items = groups[calendar.startOfDay(for: day)] ?? []
-                        if items.isEmpty { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
+                        if loading { ProgressView() }
+                        else if items.isEmpty && error == nil { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
                         ForEach(items) { item in
                             let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) :
                                 AnyLayout(HStackLayout())
@@ -426,6 +428,8 @@ struct PawlyCalendarView: View {
     }
 
     @MainActor private func load(_ pet: PawlyPet) async {
+        loading = true
+        defer { loading = false }
         do {
             if careOnly {
                 error = nil

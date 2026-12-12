@@ -15,6 +15,7 @@ struct PawlyExpense: Identifiable, Codable, Hashable {
 final class PawlyExpensesStore: ObservableObject {
     @Published private(set) var entries: [PawlyExpense] = []
     @Published var errorMessage: String?
+    @Published private(set) var loading = false
     private let db = Firestore.firestore()
     private var listener: ListenerRegistration?
     private var activePath: String?
@@ -26,6 +27,8 @@ final class PawlyExpensesStore: ObservableObject {
         stop()
         entries = []
         activePath = path
+        loading = true
+        errorMessage = nil
         do {
             try await pets.ensureSharedPet(pet)
             guard !Task.isCancelled, activePath == path, Auth.auth().currentUser?.uid == uid else { return }
@@ -33,6 +36,7 @@ final class PawlyExpensesStore: ObservableObject {
                 .addSnapshotListener { [weak self] snapshot, error in
                     Task { @MainActor in
                         guard let self, self.activePath == path, Auth.auth().currentUser?.uid == uid else { return }
+                        self.loading = false
                         if let error {
                             self.errorMessage = PawlyServiceMessage.key(for: error)
                             return
@@ -57,6 +61,8 @@ final class PawlyExpensesStore: ObservableObject {
                     }
                 }
         } catch {
+            guard activePath == path, !Task.isCancelled else { return }
+            loading = false
             errorMessage = PawlyServiceMessage.key(for: error)
         }
     }
@@ -65,6 +71,7 @@ final class PawlyExpensesStore: ObservableObject {
         listener?.remove()
         listener = nil
         activePath = nil
+        loading = false
     }
 
     func add(_ entry: PawlyExpense, pet: PawlyPet) async throws {
@@ -139,6 +146,7 @@ struct PawlyExpensesView: View {
         Group {
             if let pet = pets.selectedPet {
                 List {
+                    if store.loading { ProgressView() }
                     Section {
                         HStack {
                             Button { moveMonth(-1) } label: { Image(systemName: "chevron.left").frame(width:44,height:44) }.buttonStyle(.borderless).accessibilityLabel("Mes anterior")
@@ -163,7 +171,7 @@ struct PawlyExpensesView: View {
                         }
                     }
                     Section("Por categoría") {
-                        if totals.isEmpty {
+                        if totals.isEmpty && !store.loading && store.errorMessage == nil {
                             Text("Todavía no hay gastos en este mes.").foregroundStyle(.secondary)
                         } else {
                             ForEach(totals, id: \.0) { category, total in
@@ -184,7 +192,7 @@ struct PawlyExpensesView: View {
                         Picker("Categoría", selection: $categoryFilter) {
                             ForEach(["Todo"] + kinds, id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
                         }
-                        if filteredEntries.isEmpty {
+                        if filteredEntries.isEmpty && !store.loading && store.errorMessage == nil {
                             Text("No hay movimientos registrados.").foregroundStyle(.secondary)
                         }
                         ForEach(filteredEntries) { entry in
@@ -213,7 +221,10 @@ struct PawlyExpensesView: View {
                         }
                     }
                     if let error = store.errorMessage {
-                        Section { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red) }
+                        Section {
+                            Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(.red)
+                            Button("Reintentar") { Task { store.stop(); await store.listen(pet: pet, pets: pets) } }
+                        }
                     }
                 }
                 .navigationTitle("Gastos de \(pet.name)")

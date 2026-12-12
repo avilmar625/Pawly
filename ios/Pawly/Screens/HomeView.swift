@@ -10,25 +10,36 @@ import Combine
 
 struct HomeView: View {
     @EnvironmentObject private var pets: PawlyPetStore
+    @State private var adding = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let pet = pets.selectedPet {
                         PawlyHomeCareSection(pet: pet).id(pet)
-                    } else {
+                    } else if pets.isLoading {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else if pets.errorMessage == nil {
                         PawlyEmptyState(
                             icon: "pawprint",
                             title: "Tu historia empieza aquí",
                             detail: "Añade el perfil de tu mascota para organizar sus cuidados y recuerdos."
                         )
-                        .frame(minHeight: 230)
+                        .frame(minHeight: 160)
+                        Button { adding = true } label: {
+                            Label("Añadir mascota", systemImage: "plus.circle.fill")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(PawlyColors.accentFill)
+                        .accessibilityIdentifier("onboarding.addPet")
                     }
 
                     if let error = pets.errorMessage {
                         Text(LocalizedStringKey(error))
                             .font(.caption)
                             .foregroundStyle(.red)
+                        Button("Reintentar") { Task { await pets.loadPets() } }
                     }
                 }
                 .padding(18)
@@ -37,6 +48,7 @@ struct HomeView: View {
             }
             .background(PawlyColors.canvas)
             .navigationBarHidden(true)
+            .sheet(isPresented: $adding) { PetFormSheet() }
             .refreshable { await pets.loadPets() }
         }
     }
