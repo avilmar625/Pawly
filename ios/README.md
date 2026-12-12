@@ -2,7 +2,9 @@
 
 [Auditoría por requisito, configuración y pruebas de noviembre de 2026](AUDITORIA_2026_11.md)
 
-Port nativo SwiftUI que comparte Firebase/Firestore y Cloudinary con Android. La rama iOS más reciente de trabajo es `codex/ios-publicable-2026-12`; las ramas nativas de Android e iOS siguen separadas. El cliente iOS vive en `ios/` y el código Android continúa en sus carpetas actuales. Para preparar el entorno completo en macOS, sigue [la guía de Mac, Firebase y Cloudflare](../docs/IOS_MAC_FIREBASE_CLOUDFLARE.md).
+Port nativo SwiftUI que comparte Firebase/Firestore y Cloudinary con Android. La rama de accesibilidad es `codex/ios-publicable-2026-12-b`. Los cambios de estructura y producto continúan en `codex/ios-publicable-2026-12-c`. El cliente iOS vive en `ios/` y el código Android continúa en sus carpetas actuales. Para preparar el entorno completo en macOS, sigue [la guía de Mac, Firebase y Cloudflare](../docs/IOS_MAC_FIREBASE_CLOUDFLARE.md).
+
+Consulta la [matriz de pruebas, TestFlight y ficha de tienda](../docs/IOS_PRUEBA_Y_FICHA.md) y las [capturas con texto grande](../docs/accesibilidad/).
 
 ## Funciones iOS incorporadas
 - Acceso, registro, verificación y recuperación de contraseña con Firebase; inicio de sesión Google.

@@ -224,3 +224,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Bloque C · Estilo.** Se ampliaron las reglas de SwiftLint a la aplicación y las tres carpetas de pruebas. Se corrigieron los paréntesis redundantes y una enumeración innecesaria. Pasó SwiftLint estricto.
 
 **C y D · Verificación final local.** Pasaron 35 pruebas de integración y presentación tras aplicar SwiftFormat. xccov registró el 30,19 % en esa ejecución. Pasó además la prueba individual con 92 publicaciones y un autor bloqueado en el límite de la primera página. Los 114 archivos Swift pasaron estilo. Los nueve contratos Swift, las traducciones y las rutas de App Check pasaron en local. Swift 6 estricto sigue condicionado al CI.
+
+## Bloque E · Validación y publicación
+
+[Guía de pruebas y ficha](docs/IOS_PRUEBA_Y_FICHA.md) con matriz de dos cuentas, TestFlight, pasos para Crashlytics, metadatos de tienda, siete descripciones, privacidad, capturas y App Check. Se contrastaron los 14 tipos del manifiesto. Quedan la validación física, la decisión sobre iPad y la configuración externa del titular. El euskera se incluye para la app y la web porque la tienda no ofrece esa localización independiente.
