@@ -242,3 +242,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **CI de la rama conjunta.** La ejecución `49024100938` se detuvo en la sangría del editor de perfil. Se reprodujo localmente sin caché, se simplificó el formato de la condición y el script de estilo ahora ignora la caché de SwiftFormat. Pasaron los 114 archivos con las versiones fijadas en CI y el análisis sintáctico del editor.
 
 **Distribución.** Tras pasar [iOS](https://github.com/avilmar625/Pawly/actions/runs/49024408982) y [Firestore](https://github.com/avilmar625/Pawly/actions/runs/49024408997) en `71f3a242`, se detectó que el paquete anterior no incluía la versión ni el número de compilación. Se configuraron 1.0.0 (1) en XcodeGen, las cuatro orientaciones de iPad y la validación del plist generado en CI. La comprobación falló con los metadatos anteriores y pasó en una copia de prueba con los nuevos. Xcode confirmó los valores en los ajustes de Release. Antes de archivar hay que comprobar que el número siga libre en App Store Connect. La firma de distribución y TestFlight siguen pendientes del titular.
+
+## Cierre desde 43a22742
+
+1. **Repositorios.** Los dos stores reciben protocolos y conservan el estado observable. Las lecturas, transacciones y escuchas de Firestore se ejecutan en repositorios independientes. Las seis pruebas con dobles comprueban selección, fallos, altas y bajas, privacidad en ambas direcciones, eventos tardíos y recibos de lectura. Pasaron también tres pruebas contra Firebase local y dos flujos de interfaz (alta y chat).

@@ -14,7 +14,7 @@ private extension PawlyFeedComment {
     }
 }
 
-extension PawlyCommunityStore {
+extension FirestoreCommunityRepository: PawlySocialRepository {
     func feedPage(filter: PawlyFeedFilter, author: String?, after cursor: DocumentSnapshot?) async throws
         -> (posts: [PawlyFeedPost], next: DocumentSnapshot?)
     {
@@ -30,7 +30,7 @@ extension PawlyCommunityStore {
         if let cursor { query = query.start(afterDocument: cursor) }
         let result = try await query.getDocuments()
         try Task.checkCancellation()
-        guard self.uid == uid, feedPrivacyReady else { throw PawlyCommunityError.notSignedIn }
+        guard self.uid == uid else { throw PawlyCommunityError.notSignedIn }
         let page = result.documents.prefix(size)
         let posts = page.map { Self.feedPost($0, uid: uid) }
         return (posts, result.documents.count > size ? page.last : nil)

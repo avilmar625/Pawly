@@ -1,7 +1,6 @@
 import Foundation
 import CoreLocation
 import Combine
-import FirebaseAuth
 import FirebaseFirestore
 
 @MainActor
@@ -12,18 +11,23 @@ final class PawlyCommunityStore: ObservableObject {
     @Published var unreadMessageCount = 0
     @Published var unreadNotificationCount = 0
     @Published var statusMessage: String?
-    let db = Firestore.firestore()
-    let auth = Auth.auth()
-    private var feedListener: ListenerRegistration?
-    private var blockedFeedListener: ListenerRegistration?
-    private var blockedByFeedListener: ListenerRegistration?
-    private var chatsListener: ListenerRegistration?
-    private var blockedChatsListener: ListenerRegistration?
-    private var blockedByChatsListener: ListenerRegistration?
-    private var notificationListener: ListenerRegistration?
-    private var messageSubscription: UUID?
-    private var messageListener: ListenerRegistration?
-    private var pendingReadReceipts = Set<DocumentReference>()
+    private let repository: any PawlyCommunityRepository
+    private var feedListener: PawlyObservation?
+    private var chatsListener: PawlyObservation?
+    private var notificationListener: PawlyObservation?
+    private var messageListener: PawlyObservation?
+    private var messageSubscription = UUID()
+    private var chatSession = UUID()
+    private var notificationSession = UUID()
+    private var unreadRequest = UUID()
+    private var pendingReadReceipts = Set<String>()
+    private var chatBlocksReady = Set<Bool>()
+
+    convenience init() { self.init(repository: FirestoreCommunityRepository()) }
+    init(repository: any PawlyCommunityRepository) { self.repository = repository }
+    var uid: String? { repository.uid }
+    var isVerified: Bool { repository.isVerified }
+
     @Published private(set) var feedLoading = false
     @Published private(set) var feedError: String?
     @Published private(set) var feedCursor: DocumentSnapshot?
@@ -35,12 +39,6 @@ final class PawlyCommunityStore: ObservableObject {
     private var cachedChats: [PawlyChat] = []
     private var blockedChatIDs: Set<String> = []
     private var blockedByChatIDs: Set<String> = []
-    var uid: String? { auth.currentUser?.uid }
-    var isVerified: Bool { auth.currentUser?.isEmailVerified == true }
-    func requireVerified() throws {
-        guard uid != nil else { throw PawlyCommunityError.notSignedIn }
-        guard isVerified else { throw PawlyCommunityError.verifyEmail }
-    }
     private func refreshVisibleFeed() {
         let hiddenIDs = blockedFeedIDs.union(blockedByFeedIDs)
         feedPrivacyReady = receivedBlocked && receivedBlockedBy
@@ -49,100 +47,55 @@ final class PawlyCommunityStore: ObservableObject {
 
     func loadPost(_ id: String) async throws -> PawlyFeedPost? {
         guard !id.isEmpty, id.count <= 128, let currentUID = uid else { return nil }
-        let document = try await db.collection("posts").document(id).getDocument()
-        guard document.exists, let data = document.data() else { return nil }
-        let authorID = data["authorId"] as? String ?? ""
-        guard !authorID.isEmpty else { return nil }
-        async let blockedByMe = db.collection("users").document(currentUID).collection("blocked").document(authorID)
-            .getDocument()
-        async let blockedAuthor = db.collection("users").document(authorID).collection("blocked").document(currentUID)
-            .getDocument()
-        let (blocked, blockedBack) = try await(blockedByMe, blockedAuthor)
-        guard !blocked.exists && !blockedBack.exists,
-              !blockedFeedIDs.contains(authorID),
-              !blockedByFeedIDs.contains(authorID) else { return nil }
-        let likes = data["likedBy"] as? [String] ?? []
-        return PawlyFeedPost(
-            id: document.documentID,
-            authorId: authorID,
-            authorName: data["authorName"] as? String ?? "Usuario Pawly",
-            authorPhoto: data["authorPhoto"] as? String ?? "",
-            petName: data["dogName"] as? String ?? "",
-            text: data["text"] as? String ?? "",
-            imageURL: data["imageUrl"] as? String ?? "",
-            videoURL: data["videoUrl"] as? String ?? "",
-            category: data["category"] as? String ?? "STORY",
-            likeCount: data["likeCount"] as? Int ?? 0,
-            commentCount: data["commentCount"] as? Int ?? 0,
-            likedByMe: likes.contains(currentUID),
-            createdAt: (data["createdAt"] as? Timestamp)?.dateValue(), mentionID: data["mentionUid"] as? String,
-            areaChanged: data["lostAreaEdited"] as? Bool ?? false,
-            lostLatCell: data["lostLatCell"] as? Int, lostLonCell: data["lostLonCell"] as? Int
-        )
+        guard let post = try await repository.loadPost(id, uid: currentUID),
+              uid == currentUID, !hiddenFeedAuthors.contains(post.authorId) else { return nil }
+        return post
+    }
+
+    func feedPage(filter: PawlyFeedFilter, author: String?, after cursor: DocumentSnapshot?) async throws
+        -> (posts: [PawlyFeedPost], next: DocumentSnapshot?)
+    {
+        let session = feedSession
+        guard let uid, feedPrivacyReady else { throw PawlyCommunityError.notSignedIn }
+        let page = try await repository.social.feedPage(filter: filter, author: author, after: cursor)
+        guard session == feedSession, uid == self.uid, feedPrivacyReady else { throw PawlyCommunityError.notSignedIn }
+        return page
     }
 
     var hiddenFeedAuthors: Set<String> { blockedFeedIDs.union(blockedByFeedIDs) }
     @Published private(set) var feedPrivacyReady = false
     private var receivedBlocked = false
     private var receivedBlockedBy = false
-    static func feedPost(_ d: DocumentSnapshot, uid: String) -> PawlyFeedPost {
-        let x = d.data() ?? [:], likes = x["likedBy"] as? [String] ?? []
-        return PawlyFeedPost(id: d.documentID, authorId: x["authorId"] as? String ?? "",
-                             authorName: x["authorName"] as? String ?? "Usuario Pawly",
-                             authorPhoto: x["authorPhoto"] as? String ?? "",
-                             petName: x["dogName"] as? String ?? "", text: x["text"] as? String ?? "",
-                             imageURL: x["imageUrl"] as? String ?? "", videoURL: x["videoUrl"] as? String ?? "",
-                             category: x["category"] as? String ?? "STORY", likeCount: x["likeCount"] as? Int ?? 0,
-                             commentCount: x["commentCount"] as? Int ?? 0, likedByMe: likes.contains(uid),
-                             createdAt: (x["createdAt"] as? Timestamp)?.dateValue(),
-                             mentionID: x["mentionUid"] as? String, areaChanged: x["lostAreaEdited"] as? Bool ?? false,
-                             lostLatCell: x["lostLatCell"] as? Int, lostLonCell: x["lostLonCell"] as? Int)
-    }
     func listenFeed() {
-        guard let uid else { return }
         stopFeed()
+        guard let uid else { return }
         let session = feedSession
         feedLoading = true
         feedError = nil
-        feedListener = db.collection("posts").order(by: "createdAt", descending: true)
-            .limit(to: 51).addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, error in
-                guard let self, self.uid == uid, self.feedSession == session else { return }
+        feedListener = repository.observe(.feed, uid: uid) { [weak self] change in
+            guard let self, self.uid == uid, self.feedSession == session else { return }
+            switch change {
+            case let .feed(posts, cursor):
                 self.feedLoading = false
-                if let error { self.feedError = PawlyServiceMessage.key(for: error)
-                    return
+                self.cachedFeed = posts
+                self.feedCursor = cursor
+            case let .blocked(ids, reverse):
+                if reverse {
+                    self.blockedByFeedIDs = ids
+                    self.receivedBlockedBy = true
+                } else {
+                    self.blockedFeedIDs = ids
+                    self.receivedBlocked = true
                 }
-                guard let snap else { return }
-                let page = snap.documents.prefix(50)
-                self.feedCursor = snap.documents.count > 50 ? page.last : nil
-                self.cachedFeed = page.map { Self.feedPost($0, uid: uid) }
-                self.refreshVisibleFeed()
+            case let .failure(error):
+                self.feedLoading = false
+                self.receivedBlocked = false
+                self.receivedBlockedBy = false
+                self.feedError = PawlyServiceMessage.key(for: error)
+            default: return
             }
-        blockedFeedListener = db.collection("users").document(uid).collection("blocked")
-            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, error in
-                guard let self, self.uid == uid, self.feedSession == session else { return }
-                if let error { self.receivedBlocked = false
-                    self.refreshVisibleFeed()
-                    self.feedError = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                guard let snap, !snap.metadata.isFromCache else { return }
-                self.receivedBlocked = true
-                self.blockedFeedIDs = Set(snap.documents.map { $0.documentID })
-                self.refreshVisibleFeed()
-            }
-        blockedByFeedListener = db.collection("users").document(uid).collection("blockedBy")
-            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snap, error in
-                guard let self, self.uid == uid, self.feedSession == session else { return }
-                if let error { self.receivedBlockedBy = false
-                    self.refreshVisibleFeed()
-                    self.feedError = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                guard let snap, !snap.metadata.isFromCache else { return }
-                self.receivedBlockedBy = true
-                self.blockedByFeedIDs = Set(snap.documents.map { $0.documentID })
-                self.refreshVisibleFeed()
-            }
+            self.refreshVisibleFeed()
+        }
     }
 
     func stopFeed() {
@@ -155,12 +108,11 @@ final class PawlyCommunityStore: ObservableObject {
         receivedBlockedBy = false
         posts = []
         feedListener?.remove()
-        blockedFeedListener?.remove()
-        blockedByFeedListener?.remove()
         feedListener = nil
-        blockedFeedListener = nil
-        blockedByFeedListener = nil
+        blockedFeedIDs = []
+        blockedByFeedIDs = []
     }
+
     private func refreshVisibleChats() {
         let hiddenIDs = blockedChatIDs.union(blockedByChatIDs)
         let visibleChats = cachedChats.filter { !hiddenIDs.contains($0.otherUserID) }
@@ -181,111 +133,75 @@ final class PawlyCommunityStore: ObservableObject {
             refreshVisibleChats()
             return
         }
+        guard chatBlocksReady.count == 2 else { return }
+        let request = UUID()
+        unreadRequest = request
         let hiddenIDs = blockedChatIDs.union(blockedByChatIDs)
         var updatedCounts: [String: Int] = [:]
         for chat in cachedChats where !hiddenIDs.contains(chat.otherUserID) {
             do {
-                let docs = try await db.collection("conversations").document(chat.id)
-                    .collection("messages")
-                    .whereField("senderId", isEqualTo: chat.otherUserID)
-                    .order(by: "createdAt", descending: true)
-                    .limit(to: 100)
-                    .getDocuments()
-                updatedCounts[chat.id] = docs.documents.filter { document in
-                    let readBy = document.get("readBy") as? [String] ?? []
-                    return !readBy.contains(uid)
-                }.count
+                updatedCounts[chat.id] = try await repository.unread(chat, uid: uid)
             } catch {
+                guard request == unreadRequest, self.uid == uid else { return }
                 updatedCounts[chat.id] = unreadMessageCounts[chat.id] ?? 0
                 statusMessage = error.localizedDescription
             }
+            guard request == unreadRequest, self.uid == uid else { return }
         }
         unreadMessageCounts = updatedCounts
-        unreadMessageCount = updatedCounts.values.reduce(0, +)
         refreshVisibleChats()
     }
 
     func listenNotifications() {
+        stopNotifications()
         guard let uid else { return }
-        notificationListener?.remove()
-        notificationListener = db.collection("users").document(uid)
-            .collection("notifications")
-            .whereField("read", isEqualTo: false)
-            .limit(to: 60)
-            .addSnapshotListener { [weak self] snapshot, error in
-                guard let self else { return }
-                if let error {
-                    self.statusMessage = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                self.unreadNotificationCount = snapshot?.documents.count ?? 0
+        let session = notificationSession
+        notificationListener = repository.observe(.notifications, uid: uid) { [weak self] event in
+            guard let self, self.uid == uid, session == self.notificationSession else { return }
+            switch event {
+            case let .notifications(count): self.unreadNotificationCount = count
+            case let .failure(error): self.statusMessage = PawlyServiceMessage.key(for: error)
+            default: break
             }
+        }
     }
 
     func stopNotifications() {
+        notificationSession = UUID()
         notificationListener?.remove()
         notificationListener = nil
     }
 
     func listenChats() {
+        resetChats()
         guard let uid else { return }
-        chatsListener?.remove()
-        blockedChatsListener?.remove()
-        blockedByChatsListener?.remove()
+        let session = chatSession
         chatsLoading = true
         statusMessage = nil
-        chatsListener = db.collection("conversations").whereField("participants", arrayContains: uid)
-            .addSnapshotListener { [weak self] snap, error in
-                guard let self, self.uid == uid else { return }
+        chatsListener = repository.observe(.chats, uid: uid) { [weak self] change in
+            guard let self, self.uid == uid, session == self.chatSession else { return }
+            switch change {
+            case let .chats(chats):
+                self.cachedChats = chats
                 self.chatsLoading = false
-                if let error { self.statusMessage = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                self.cachedChats = (snap?.documents.compactMap { d -> PawlyChat? in
-                    let x = d.data()
-                    let participants = x["participants"] as? [String] ?? []
-                    guard let other = participants.first(where: { $0 != uid }) else { return nil }
-                    let names = x["participantNames"] as? [String: String] ?? [:]
-                    return PawlyChat(
-                        id: d.documentID,
-                        otherUserID: other,
-                        otherUserName: names[other] ?? "Usuario Pawly",
-                        lastMessage: x["lastMessage"] as? String ?? "",
-                        updatedAt: (x["updatedAt"] as? Timestamp)?.dateValue()
-                    )
-                } ?? []).sorted {
-                    ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast)
-                }
-                self.refreshVisibleChats()
-                Task {
-                    await self.refreshUnreadMessageCounts()
-                }
+            case let .blocked(ids, reverse):
+                self.chatBlocksReady.insert(reverse)
+                if reverse { self.blockedByChatIDs = ids } else { self.blockedChatIDs = ids }
+            case let .failure(error):
+                self.resetChats()
+                self.statusMessage = PawlyServiceMessage.key(for: error)
+                return
+            default: return
             }
-        blockedChatsListener = db.collection("users").document(uid).collection("blocked")
-            .addSnapshotListener { [weak self] snap, error in
-                guard let self else { return }
-                if let error { self.statusMessage = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                self.blockedChatIDs = Set(snap?.documents.map { $0.documentID } ?? [])
-                self.refreshVisibleChats()
-                Task {
-                    await self.refreshUnreadMessageCounts()
-                }
+            guard self.chatBlocksReady.count == 2 else { return }
+            self.refreshVisibleChats()
+            Task { [weak self] in
+                guard let self, session == self.chatSession else { return }
+                await self.refreshUnreadMessageCounts()
             }
-        blockedByChatsListener = db.collection("users").document(uid).collection("blockedBy")
-            .addSnapshotListener { [weak self] snap, error in
-                guard let self else { return }
-                if let error { self.statusMessage = PawlyServiceMessage.key(for: error)
-                    return
-                }
-                self.blockedByChatIDs = Set(snap?.documents.map { $0.documentID } ?? [])
-                self.refreshVisibleChats()
-                Task {
-                    await self.refreshUnreadMessageCounts()
-                }
-            }
+        }
     }
+
     func listenMessages(conversationID: String, limit: Int,
                         onUpdate: @escaping (Result<([PawlyChatMessage], Bool), Error>) -> Void)
     {
@@ -293,84 +209,169 @@ final class PawlyCommunityStore: ObservableObject {
         guard let uid else { onUpdate(.failure(PawlyCommunityError.notSignedIn))
             return
         }
-        let subscription = UUID()
-        messageSubscription = subscription
-        messageListener = db.collection("conversations").document(conversationID).collection("messages")
-            .order(by: "createdAt", descending: true).limit(to: limit + 1)
-            .addSnapshotListener { [weak self] snapshot, error in
-                guard let self, self.messageSubscription == subscription else { return }
-                guard self.uid == uid else { onUpdate(.failure(PawlyCommunityError.notSignedIn))
-                    return
-                }
-                if let error { onUpdate(.failure(error))
-                    return
-                }
-                guard let snapshot else { return }
-                let documents = snapshot.documents
-                let messages = documents.prefix(limit).reversed().map { document in
-                    let fields = document.data()
-                    return PawlyChatMessage(
-                        fileKind: fields["fileKind"] as? String ?? "",
-                        partCount: fields["partCount"] as? Int ?? 0,
-                        sharedProfileUID: fields["sharedProfileUid"] as? String,
-                        id: document.documentID,
-                        senderID: fields["senderId"] as? String ?? "",
-                        text: fields["text"] as? String ?? "",
-                        imageURL: fields["imageUrl"] as? String ?? "",
-                        videoURL: fields["videoUrl"] as? String ?? "",
-                        readBy: fields["readBy"] as? [String] ?? [],
-                        createdAt: (fields["createdAt"] as? Timestamp)?.dateValue()
-                    )
-                }
-                onUpdate(.success((messages, documents.count > limit)))
+        let token = messageSubscription
+        messageListener = repository.observe(.messages(conversationID, limit), uid: uid) { [weak self] event in
+            guard let self, token == self.messageSubscription else { return }
+            guard self.uid == uid else { onUpdate(.failure(PawlyCommunityError.notSignedIn))
+                return
             }
-    }
-    func markRead(conversationID: String, messages: [PawlyChatMessage]) async {
-        guard let uid, isVerified else { return }
-        let collection = db.collection("conversations").document(conversationID).collection("messages")
-        let pending = messages.filter { $0.senderID != uid && !$0.readBy.contains(uid) }
-            .map { collection.document($0.id) }.filter { !pendingReadReceipts.contains($0) }
-        guard !pending.isEmpty else { return }
-        pendingReadReceipts.formUnion(pending)
-        defer { pendingReadReceipts.subtract(pending) }
-        do {
-            for offset in stride(from: 0, to: pending.count, by: 400) {
-                let group = pending[offset ..< min(offset + 400, pending.count)]
-                _ = try await db.runTransaction { transaction, failure -> Any? in
-                    do {
-                        // Another device may have acknowledged a message since this snapshot.
-                        let snapshots = try group.map { try transaction.getDocument($0) }
-                        for document in snapshots
-                            where document.exists && !((document.get("readBy") as? [String] ?? []).contains(uid))
-                        {
-                            transaction.updateData(
-                                ["readBy": FieldValue.arrayUnion([uid])],
-                                forDocument: document.reference
-                            )
-                        }
-                    } catch {
-                        failure?.pointee = error as NSError
-                    }
-                    return nil
-                }
+            switch event {
+            case let .messages(messages, hasMore): onUpdate(.success((messages, hasMore)))
+            case let .failure(error): onUpdate(.failure(error))
+            default: break
             }
-            await refreshUnreadMessageCounts()
-        } catch {
-            statusMessage = PawlyServiceMessage.key(for: error)
         }
     }
-    func stopChats() {
+
+    func markRead(conversationID: String, messages: [PawlyChatMessage]) async {
+        guard let uid, isVerified else { return }
+        let prefix = uid + "/" + conversationID + "/"
+        let ids = Set(messages.filter { $0.senderID != uid && !$0.readBy.contains(uid) }.map(\.id))
+            .filter { !pendingReadReceipts.contains(prefix + $0) }
+        guard !ids.isEmpty else { return }
+        let keys = ids.map { prefix + $0 }
+        pendingReadReceipts.formUnion(keys)
+        defer { pendingReadReceipts.subtract(keys) }
+        do {
+            try await repository.markRead(conversationID: conversationID, ids: Array(ids), uid: uid)
+            if self.uid == uid { await refreshUnreadMessageCounts() }
+        } catch {
+            if self.uid == uid { statusMessage = PawlyServiceMessage.key(for: error) }
+        }
+    }
+
+    private func resetChats() {
+        chatSession = UUID()
+        unreadRequest = UUID()
         chatsListener?.remove()
-        blockedChatsListener?.remove()
-        blockedByChatsListener?.remove()
         chatsListener = nil
-        blockedChatsListener = nil
-        blockedByChatsListener = nil
+        chatsLoading = false
+        chatBlocksReady = []
+        cachedChats = []
+        chats = []
+        blockedChatIDs = []
+        blockedByChatIDs = []
+    }
+
+    func stopChats() {
+        resetChats()
         stopNotifications()
     }
+
     func stopMessages() {
-        messageSubscription = nil
+        messageSubscription = UUID()
         messageListener?.remove()
         messageListener = nil
+    }
+
+    func publish(
+        text: String,
+        petName: String,
+        category: String,
+        imageURL: String = "",
+        videoURL: String = "",
+        lostArea: CLLocationCoordinate2D? = nil,
+        mention: String? = nil
+    ) async throws -> String {
+        try await repository.social.publish(
+            text: text,
+            petName: petName,
+            category: category,
+            imageURL: imageURL,
+            videoURL: videoURL,
+            lostArea: lostArea,
+            mention: mention
+        )
+    }
+    func editLostPost(_ original: PawlyFeedPost, text: String, pin: PawlyLostPinEdit,
+                      media: (image: String, video: String)?) async throws -> PawlyFeedPost
+    {
+        try await repository.social.editLostPost(original, text: text, pin: pin, media: media)
+    }
+    func loadLostPetSubscription() async throws -> PawlyLostPetSubscription? {
+        try await repository.social.loadLostPetSubscription()
+    }
+    func disableLostPetSubscription() async throws {
+        try await repository.social.disableLostPetSubscription()
+    }
+    func saveLostPetSubscription(
+        enabled: Bool,
+        radiusKm: Int,
+        latitude: Double,
+        longitude: Double
+    ) async throws {
+        try await repository.social.saveLostPetSubscription(
+            enabled: enabled,
+            radiusKm: radiusKm,
+            latitude: latitude,
+            longitude: longitude
+        )
+    }
+    func publishLostPetAlert(postID: String, dogName: String, coordinate: CLLocationCoordinate2D) async throws -> Int {
+        try await repository.social.publishLostPetAlert(postID: postID, dogName: dogName, coordinate: coordinate)
+    }
+    func toggleLike(_ post: PawlyFeedPost) async throws {
+        try await repository.social.toggleLike(post)
+    }
+    func listenComments(postID: String, threadID: String? = nil, limit: Int,
+                        onUpdate: @escaping (Result<([PawlyFeedComment], Bool), Error>) -> Void)
+        -> ListenerRegistration
+    {
+        repository.social.listenComments(postID: postID, threadID: threadID, limit: limit, onUpdate: onUpdate)
+    }
+    func comment(postID: String, id: String) async throws -> PawlyFeedComment? {
+        try await repository.social.comment(postID: postID, id: id)
+    }
+    func addComment(postID: String, text: String, replyingTo target: PawlyFeedComment? = nil) async throws {
+        try await repository.social.addComment(postID: postID, text: text, replyingTo: target)
+    }
+    func publicUser(_ id: String) async throws -> PawlyPublicUser? {
+        try await repository.social.publicUser(id)
+    }
+    func searchUsers(_ query: String) async throws -> [PawlyPublicUser] {
+        try await repository.social.searchUsers(query)
+    }
+    func setFollowing(_ user: PawlyPublicUser, follow shouldFollow: Bool) async throws {
+        try await repository.social.setFollowing(user, follow: shouldFollow)
+    }
+    func blockUser(_ user: PawlyPublicUser) async throws {
+        try await repository.social.blockUser(user)
+    }
+    func unblockUser(_ userID: String) async throws {
+        try await repository.social.unblockUser(userID)
+    }
+    func loadBlockedUsers() async throws -> [PawlyBlockedUser] {
+        try await repository.social.loadBlockedUsers()
+    }
+    func reportUser(_ user: PawlyPublicUser, reason: String) async throws {
+        try await repository.social.reportUser(user, reason: reason)
+    }
+    func startConversation(username: String) async throws -> String {
+        try await repository.social.startConversation(username: username)
+    }
+    func startConversation(userID other: String) async throws -> String {
+        try await repository.social.startConversation(userID: other)
+    }
+    func sendMessage(
+        conversationID: String,
+        text: String,
+        imageURL: String = "",
+        videoURL: String = "",
+        sharedProfileUID: String? = nil,
+        messageID: String? = nil,
+        file: (kind: String, data: Data)? = nil
+    ) async throws {
+        try await repository.social.sendMessage(
+            conversationID: conversationID,
+            text: text,
+            imageURL: imageURL,
+            videoURL: videoURL,
+            sharedProfileUID: sharedProfileUID,
+            messageID: messageID,
+            file: file
+        )
+    }
+    func privateFile(chat: String, message: PawlyChatMessage) async throws -> Data {
+        try await repository.social.privateFile(chat: chat, message: message)
     }
 }

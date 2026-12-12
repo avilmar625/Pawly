@@ -1,5 +1,4 @@
 import FirebaseAuth
-import FirebaseFirestore
 import AVKit
 import ImageIO
 import SwiftUI
@@ -282,7 +281,7 @@ struct PawlyPetGallery: View {
     @State private var dates: [PawlyMediaItem: Date] = [:]
     @State private var filter = 0
     @State private var newest = true
-    @State private var cursor: DocumentSnapshot?
+    @State private var cursor: PawlyGalleryCursor?
     @State private var more = false
     @State private var adding = false
     @State private var busy = false
@@ -379,19 +378,12 @@ struct PawlyPetGallery: View {
                 cursor = nil
                 more = false
             }
-            var query = try pets.galleryRoot(pet).order(by: "createdAt", descending: newest).limit(to: 60)
-            if next, let cursor { query = query.start(afterDocument: cursor) }
-            let page = try await query.getDocuments()
-            for doc in page.documents {
-                guard let raw = doc.get("url") as? String, let url = URL(string: raw),
-                      url.scheme == "https" else { continue }
-                found[doc.get("kind") as? String == "video" ? .video(url) : .photo(url)] = (doc
-                    .get("createdAt") as? Timestamp)?.dateValue() ?? .distantPast
-            }
+            let page = try await pets.galleryPage(pet, newest: newest, after: next ? cursor : nil)
             try Task.checkCancellation()
+            for (media, date) in page.entries { found[media] = date }
             dates = found
-            cursor = page.documents.last
-            more = page.documents.count == 60
+            cursor = page.next
+            more = page.next != nil
             error = nil
         } catch {
             if !Task.isCancelled { self.error = PawlyServiceMessage.key(for: error) }

@@ -3,7 +3,7 @@ import Combine
 import FirebaseAuth
 import FirebaseFirestore
 
-extension PawlyPetStore {
+extension FirestorePetRepository: PawlyCareRepository {
     private func passportRoot(_ pet: PawlyPet) throws -> CollectionReference {
         guard let uid else { throw PawlyStoreError.notSignedIn }
         if let owner = pet.ownerUID ?? (pet.isShared ? uid : nil) {
@@ -57,15 +57,10 @@ extension PawlyPetStore {
         try await carePage(pet, limit: limit).rows
     }
 
-    struct CareCursor {
-        let timestamp: Timestamp
-        let id: String
-    }
-
     // Both histories use the same (timestamp, document ID) order. Resume after
     // the last item consumed from the merged page, including ties across roots.
-    func carePage(_ pet: PawlyPet, after: CareCursor? = nil, limit: Int = 30) async throws
-        -> (rows: [PawlyCareLogEntry], next: CareCursor?)
+    func carePage(_ pet: PawlyPet, after: PawlyCareCursor? = nil, limit: Int = 30) async throws
+        -> (rows: [PawlyCareLogEntry], next: PawlyCareCursor?)
     {
         guard (1 ... 500).contains(limit) else { throw PawlyStoreError.invalidTask }
         try await ensureSharedPet(pet)
@@ -94,7 +89,8 @@ extension PawlyPetStore {
             return b.0.documentID.utf8.lexicographicallyPrecedes(a.0.documentID.utf8)
         }
         let page = items.prefix(limit)
-        let next = items.count > limit ? page.last.map { CareCursor(timestamp: $0.1, id: $0.0.documentID) } : nil
+        let next = items.count > limit ? page.last
+            .map { PawlyCareCursor(timestamp: $0.1, id: $0.0.documentID) } : nil
         return (page.compactMap { Self.careEntry($0.0) }, next)
     }
 
@@ -443,7 +439,6 @@ extension PawlyPetStore {
         guard Auth.auth().currentUser?.isEmailVerified == true else { throw PawlyStoreError.verifyEmail }
         guard role == "editor" || role == "reader" else { throw PawlyStoreError.invalidTask }
         try await ensureSharedPet(pet)
-        try await enableSharedCareSync(for: pet)
         let root = try sharedRoot(pet)
         let key = username.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "@", with: "")
             .lowercased()
@@ -505,13 +500,8 @@ extension PawlyPetStore {
         }
     }
 
-    struct DiaryCursor {
-        let document: DocumentSnapshot
-        let sortField: String
-    }
-
-    func diaryPage(_ pet: PawlyPet, after: DiaryCursor? = nil, limit: Int = 30) async throws
-        -> (rows: [PawlyDiaryEntry], next: DiaryCursor?)
+    func diaryPage(_ pet: PawlyPet, after: PawlyDiaryCursor? = nil, limit: Int = 30) async throws
+        -> (rows: [PawlyDiaryEntry], next: PawlyDiaryCursor?)
     {
         guard (1 ... 500).contains(limit) else { throw PawlyStoreError.invalidDiary }
         try await ensureSharedPet(pet)
@@ -553,7 +543,7 @@ extension PawlyPetStore {
                                        .compactMap { $0 }.filter { !$0.isEmpty })
         }
         let next = snapshot.documents.count > limit ? page.last
-            .map { DiaryCursor(document: $0, sortField: field) } : nil
+            .map { PawlyDiaryCursor(document: $0, sortField: field) } : nil
         return (rows, next)
     }
     func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
@@ -573,7 +563,23 @@ extension PawlyPetStore {
             "updatedAt": FieldValue.serverTimestamp()
         ])
     }
-    func galleryRoot(_ pet: PawlyPet) throws -> CollectionReference {
+    func galleryPage(_ pet: PawlyPet, newest: Bool,
+                     after cursor: PawlyGalleryCursor?) async throws -> PawlyGalleryPage
+    {
+        var query = try galleryRoot(pet).order(by: "createdAt", descending: newest).limit(to: 60)
+        if let cursor { query = query.start(afterDocument: cursor.document) }
+        let page = try await query.getDocuments()
+        let entries = page.documents.compactMap { doc -> (PawlyMediaItem, Date)? in
+            guard let raw = doc.get("url") as? String, let url = URL(string: raw),
+                  url.scheme == "https" else { return nil }
+            let media: PawlyMediaItem = doc.get("kind") as? String == "video" ? .video(url) : .photo(url)
+            return (media, (doc.get("createdAt") as? Timestamp)?.dateValue() ?? .distantPast)
+        }
+        let next = page.documents.count == 60 ? page.documents.last.map { PawlyGalleryCursor(document: $0) } : nil
+        return PawlyGalleryPage(entries: entries, next: next)
+    }
+
+    private func galleryRoot(_ pet: PawlyPet) throws -> CollectionReference {
         try sharedRoot(pet).collection("gallery")
     }
 
