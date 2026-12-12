@@ -1,5 +1,6 @@
 """Check the processed app configuration without printing values or credentials."""
 import plistlib
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -12,6 +13,14 @@ required = ["GIDClientID", "PAWLY_BACKEND_URL", "CLOUDINARY_CLOUD_NAME",
             "NSPhotoLibraryUsageDescription", "NSLocationWhenInUseUsageDescription"]
 errors = [key for key in required if not isinstance(config.get(key), str)
           or not config[key].strip() or "$(" in config[key]]
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(config.get("CFBundleShortVersionString", ""))):
+    errors.append("CFBundleShortVersionString (marketing version)")
+if not re.fullmatch(r"[1-9][0-9]*(?:\.[0-9]+){0,2}", str(config.get("CFBundleVersion", ""))):
+    errors.append("CFBundleVersion (build number)")
+orientations = config.get("UISupportedInterfaceOrientations~ipad", config.get("UISupportedInterfaceOrientations", []))
+for direction in ("Portrait", "PortraitUpsideDown", "LandscapeLeft", "LandscapeRight"):
+    if "UIInterfaceOrientation" + direction not in orientations:
+        errors.append("iPad orientation " + direction)
 if config.get("FirebaseMessagingAutoInitEnabled") is not False:
     errors.append("Firebase Messaging automatic registration must be off for Personal Team")
 if "remote-notification" in config.get("UIBackgroundModes", []):
