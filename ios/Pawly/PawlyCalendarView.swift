@@ -77,161 +77,159 @@ struct PawlyCalendarView: View {
                 let scope = [pet.ownerUID ?? "", pet.id, key] + ids
                 let cells = monthDays
                 let groups = monthItems(days: cells, pet: pet)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if large {
+                PawlyDayColumns(identifier: "agenda", spacing: 12) { _ in
+                    if large {
+                        DatePicker("Elegir mes", selection: $day, displayedComponents: .date)
+                            .labelsHidden().datePickerStyle(.compact).accessibilityLabel("Elegir mes")
+                        HStack {
+                            monthButton(-1)
+                            monthButton(1)
+                            Spacer()
+                            calendarActions
+                        }.buttonStyle(.borderless)
+                    } else {
+                        HStack {
+                            monthButton(-1)
+                            Spacer()
                             DatePicker("Elegir mes", selection: $day, displayedComponents: .date)
-                                .labelsHidden().datePickerStyle(.compact).accessibilityLabel("Elegir mes")
-                            HStack {
-                                monthButton(-1)
-                                monthButton(1)
-                                Spacer()
-                                calendarActions
-                            }.buttonStyle(.borderless)
-                        } else {
-                            HStack {
-                                monthButton(-1)
-                                Spacer()
-                                DatePicker("Elegir mes", selection: $day, displayedComponents: .date)
-                                    .labelsHidden().datePickerStyle(.compact)
-                                Spacer()
-                                monthButton(1)
-                                calendarActions
-                            }.buttonStyle(.borderless)
-                        }
-                        LazyVGrid(columns: columns) {
-                            if !large {
-                                ForEach(0 ..< 7, id: \.self) { offset in
-                                    Text(calendar
-                                        .veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + offset) % 7])
-                                        .font(.caption2).foregroundStyle(.secondary)
-                                }
-                                let blanks =
-                                    ((cells.first.map { calendar.component(.weekday, from: $0) } ?? calendar
-                                            .firstWeekday) -
-                                        calendar.firstWeekday + 7) % 7
-                                ForEach(0 ..< blanks, id: \.self) { _ in Color.clear.frame(height: 1) }
-                            }
-                            ForEach(cells, id: \.self) { date in
-                                let events = groups[date] ?? []
-                                Button { day = date } label: {
-                                    VStack(spacing: 3) {
-                                        if large { Text(date, format: .dateTime.weekday(.abbreviated)).font(.caption) }
-                                        Text(date, format: .dateTime.day())
-                                        HStack(spacing: 2) {
-                                            ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
-                                                if events
-                                                    .contains(where: { $0.kind == kind })
-                                                {
-                                                    Circle().fill(kind.tint).frame(
-                                                        width: 4,
-                                                        height: 4
-                                                    )
-                                                }
-                                            }
-                                        }.frame(height: 5)
-                                    }
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .background(
-                                        calendar.isDate(date, inSameDayAs: day) ? PawlyColors.mint : .clear,
-                                        in: RoundedRectangle(cornerRadius: 8)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text(date, format: .dateTime.weekday().month().day()))
-                                .accessibilityValue(Text("\(events.count) registros"))
-                                .accessibilityIdentifier(large ? "calendar.day.large" : "calendar.day")
-                                .accessibilityAddTraits(calendar.isDate(day, inSameDayAs: date) ? .isSelected : [])
-                            }
-                        }
-                        LazyVGrid(columns: large ? columns : Array(
-                            repeating: GridItem(.flexible()),
-                            count: careOnly ? 1 : AgendaKind.allCases.count
-                        )) {
-                            ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
-                                VStack(spacing: 2) { Image(systemName: kind.icon).foregroundStyle(kind.tint)
-                                    Text(kind.title).fixedSize(horizontal: false, vertical: true)
-                                }.font(.caption2).frame(maxWidth: .infinity)
-                            }
-                        }
-                        Divider()
-                        Text(day, format: .dateTime.weekday(.wide).day().month(.wide))
-                            .font(.headline).accessibilityAddTraits(.isHeader)
-                        let items = groups[calendar.startOfDay(for: day)] ?? []
-                        if loading { ProgressView() }
-                        else if items
-                            .isEmpty && error ==
-                            nil { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
-                        ForEach(items) { item in
-                            let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) :
-                                AnyLayout(HStackLayout())
-                            layout {
-                                Button { selected = item } label: { HStack { Label(
-                                    item.title,
-                                    systemImage: item.kind.icon
-                                )
-                                Spacer()
-                                if item.routine != nil { Text(verbatim: item.routine?.time ?? "").font(.caption) }
-                                }.frame(minHeight: 40).contentShape(Rectangle()) }.buttonStyle(.plain)
-                                if let task = item.routine {
-                                    let past = calendar.startOfDay(for: item.date) < calendar.startOfDay(for: Date())
-                                    let done = checked
-                                        .contains("routine_" + task.id + "_" + key) ||
-                                        (task.completed && task.completedOn == key)
-                                    let overdue = past || (!task.time.isEmpty && item.date < now)
-                                    let status: LocalizedStringKey = done ? "Completada" : overdue ? "Atrasada" : "Pendiente"
-                                    Button {
-                                        changing = true
-                                        Task { defer { changing = false }
-                                            do {
-                                                try await pets.setRoutine(task, completed:!done, day: key, pet: pet)
-                                                await load(pet)
-                                            }
-                                            catch {
-                                                self.error = PawlyServiceMessage.key(for: error)
-                                            }
-                                        }
-                                    } label: { VStack {
-                                        Image(systemName: done ? "checkmark.circle.fill" : overdue ?
-                                            "clock.badge.exclamationmark" : "circle")
-                                        Text(status).font(.caption2)
-                                    }.foregroundStyle(done ? Color.green : overdue ? Color.orange : Color.secondary) }
-                                        .buttonStyle(.borderless)
-                                        .accessibilityLabel(Text(verbatim: [task.title, task.time]
-                                                .filter { !$0.isEmpty }.joined(separator: ", ")))
-                                        .accessibilityValue(Text(status))
-                                        .accessibilityHint(done ? Text("ax.undoCare") : Text("Marcar como realizada"))
-                                        .disabled(changing || checkScope != scope
-                                            .joined(separator: "/") || (!past && !calendar.isDateInToday(item.date)))
-                                }
-                            }
-                        }
-                        if careOnly {
-                            Text("Próximas actuaciones").font(.headline).accessibilityAddTraits(.isHeader)
-                            ForEach(
-                                (1 ... 7).compactMap { calendar.date(byAdding: .day, value: $0, to: day) },
-                                id: \.self
-                            ) { next in
-                                let scheduled = tasks.filter { $0.isDue(on: next, calendar: calendar) }
-                                    .sorted { $0.time < $1.time }
-                                if !scheduled.isEmpty {
-                                    Button { day = next } label: {
-                                        VStack(alignment: .leading) {
-                                            Text(next, format: .dateTime.weekday(.wide).day().month())
-                                            Text(verbatim: scheduled
-                                                .map {
-                                                    [$0.time, $0.title].filter { !$0.isEmpty }.joined(separator: " ")
-                                                }
-                                                .joined(separator: " · ")).font(.caption)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
+                                .labelsHidden().datePickerStyle(.compact)
+                            Spacer()
+                            monthButton(1)
+                            calendarActions
+                        }.buttonStyle(.borderless)
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 8)
+                    LazyVGrid(columns: columns) {
+                        if !large {
+                            ForEach(0 ..< 7, id: \.self) { offset in
+                                Text(calendar
+                                    .veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + offset) % 7])
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            let blanks =
+                                ((cells.first.map { calendar.component(.weekday, from: $0) } ?? calendar
+                                        .firstWeekday) -
+                                    calendar.firstWeekday + 7) % 7
+                            ForEach(0 ..< blanks, id: \.self) { _ in Color.clear.frame(height: 1) }
+                        }
+                        ForEach(cells, id: \.self) { date in
+                            let events = groups[date] ?? []
+                            Button { day = date } label: {
+                                VStack(spacing: 3) {
+                                    if large { Text(date, format: .dateTime.weekday(.abbreviated)).font(.caption) }
+                                    Text(date, format: .dateTime.day())
+                                    HStack(spacing: 2) {
+                                        ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
+                                            if events
+                                                .contains(where: { $0.kind == kind })
+                                            {
+                                                Circle().fill(kind.tint).frame(
+                                                    width: 4,
+                                                    height: 4
+                                                )
+                                            }
+                                        }
+                                    }.frame(height: 5)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(
+                                    calendar.isDate(date, inSameDayAs: day) ? PawlyColors.mint : .clear,
+                                    in: RoundedRectangle(cornerRadius: 8)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(date, format: .dateTime.weekday().month().day()))
+                            .accessibilityValue(Text("\(events.count) registros"))
+                            .accessibilityIdentifier(large ? "calendar.day.large" : "calendar.day")
+                            .accessibilityAddTraits(calendar.isDate(day, inSameDayAs: date) ? .isSelected : [])
+                        }
+                    }
+                    LazyVGrid(columns: large ? columns : Array(
+                        repeating: GridItem(.flexible()),
+                        count: careOnly ? 1 : AgendaKind.allCases.count
+                    )) {
+                        ForEach(careOnly ? [.routine] : AgendaKind.allCases, id: \.self) { kind in
+                            VStack(spacing: 2) { Image(systemName: kind.icon).foregroundStyle(kind.tint)
+                                Text(kind.title).fixedSize(horizontal: false, vertical: true)
+                            }.font(.caption2).frame(maxWidth: .infinity)
+                        }
+                    }
+                } detail: { wide in
+                    if !wide { Divider() }
+                    Text(day, format: .dateTime.weekday(.wide).day().month(.wide))
+                        .font(.headline).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("agenda.day.title")
+                    let items = groups[calendar.startOfDay(for: day)] ?? []
+                    if loading { ProgressView() }
+                    else if items
+                        .isEmpty && error ==
+                        nil { Text("No hay actividades para este día.").foregroundStyle(.secondary) }
+                    ForEach(items) { item in
+                        let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) :
+                            AnyLayout(HStackLayout())
+                        layout {
+                            Button { selected = item } label: { HStack { Label(
+                                item.title,
+                                systemImage: item.kind.icon
+                            )
+                            Spacer()
+                            if item.routine != nil { Text(verbatim: item.routine?.time ?? "").font(.caption) }
+                            }.frame(minHeight: 40).contentShape(Rectangle()) }.buttonStyle(.plain)
+                            if let task = item.routine {
+                                let past = calendar.startOfDay(for: item.date) < calendar.startOfDay(for: Date())
+                                let done = checked
+                                    .contains("routine_" + task.id + "_" + key) ||
+                                    (task.completed && task.completedOn == key)
+                                let overdue = past || (!task.time.isEmpty && item.date < now)
+                                let status: LocalizedStringKey = done ? "Completada" : overdue ? "Atrasada" : "Pendiente"
+                                Button {
+                                    changing = true
+                                    Task { defer { changing = false }
+                                        do {
+                                            try await pets.setRoutine(task, completed:!done, day: key, pet: pet)
+                                            await load(pet)
+                                        }
+                                        catch {
+                                            self.error = PawlyServiceMessage.key(for: error)
+                                        }
+                                    }
+                                } label: { VStack {
+                                    Image(systemName: done ? "checkmark.circle.fill" : overdue ?
+                                        "clock.badge.exclamationmark" : "circle")
+                                    Text(status).font(.caption2)
+                                }.foregroundStyle(done ? Color.green : overdue ? Color.orange : Color.secondary) }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(Text(verbatim: [task.title, task.time]
+                                            .filter { !$0.isEmpty }.joined(separator: ", ")))
+                                    .accessibilityValue(Text(status))
+                                    .accessibilityHint(done ? Text("ax.undoCare") : Text("Marcar como realizada"))
+                                    .disabled(changing || checkScope != scope
+                                        .joined(separator: "/") || (!past && !calendar.isDateInToday(item.date)))
+                            }
+                        }
+                    }
+                    if careOnly {
+                        Text("Próximas actuaciones").font(.headline).accessibilityAddTraits(.isHeader)
+                        ForEach(
+                            (1 ... 7).compactMap { calendar.date(byAdding: .day, value: $0, to: day) },
+                            id: \.self
+                        ) { next in
+                            let scheduled = tasks.filter { $0.isDue(on: next, calendar: calendar) }
+                                .sorted { $0.time < $1.time }
+                            if !scheduled.isEmpty {
+                                Button { day = next } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(next, format: .dateTime.weekday(.wide).day().month())
+                                        Text(verbatim: scheduled
+                                            .map {
+                                                [$0.time, $0.title].filter { !$0.isEmpty }.joined(separator: " ")
+                                            }
+                                            .joined(separator: " · ")).font(.caption)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red) }
                 }
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
                 .sheet(isPresented: $addRoutine) { CareTaskSheet { task in

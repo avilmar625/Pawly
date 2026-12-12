@@ -24,6 +24,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         verified: Bool = false,
         chat: Bool = false,
         empty: Bool = false,
+        routines: Bool = false,
         fixtures: Bool = false
     ) async throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
@@ -67,13 +68,46 @@ final class PawlyPetNavigationUITests: XCTestCase {
             "isPublic": ["booleanValue": false],
             "dogProfiles": ["arrayValue": ["values": pets]]
         ]], token: "owner")
-        if large {
+        if large || routines {
             for name in ["Uma", "Nora"] {
-                let routine = profile.appendingPathComponent("petCare/" + name + "/tasks/walk")
+                var root = profile.appendingPathComponent("petCare/" + name)
+                if routines {
+                    let identifier = uid + "_" + name
+                    root = profile.deletingLastPathComponent().deletingLastPathComponent()
+                        .appendingPathComponent("sharedPets/" + identifier)
+                    _ = try await send(to: root, method: "PATCH", body: ["fields": [
+                        "id": ["stringValue": identifier], "petId": ["stringValue": name],
+                        "ownerUid": ["stringValue": uid], "name": ["stringValue": name]
+                    ]], token: "owner")
+                    _ = try await send(
+                        to: root.appendingPathComponent("members/" + uid),
+                        method: "PATCH",
+                        body: ["fields": [
+                            "uid": ["stringValue": uid], "role": ["stringValue": "owner"]
+                        ]],
+                        token: "owner"
+                    )
+                    _ = try await send(
+                        to: root.appendingPathComponent("profile/current"),
+                        method: "PATCH",
+                        body: ["fields": [
+                            "petId": ["stringValue": name], "name": ["stringValue": name]
+                        ]],
+                        token: "owner"
+                    )
+                }
+                let routine = root.appendingPathComponent("tasks/walk")
                 _ = try await send(to: routine, method: "PATCH", body: ["fields": [
                     "title": ["stringValue": "Paseo de la mañana"], "time": ["stringValue": "09:00"],
                     "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
                 ]], token: "owner")
+                if routines {
+                    let meal = root.appendingPathComponent("tasks/meal")
+                    _ = try await send(to: meal, method: "PATCH", body: ["fields": [
+                        "title": ["stringValue": "Cena"], "time": ["stringValue": "20:00"],
+                        "action": ["stringValue": "Comida"], "frequency": ["stringValue": "Diaria"]
+                    ]], token: "owner")
+                }
             }
         }
         let app = XCUIApplication()
@@ -249,6 +283,32 @@ final class PawlyPetNavigationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["home.sync.sent"].waitForExistence(timeout: 10))
         XCTAssertFalse(resend.isEnabled)
         XCTAssertFalse(app.buttons["home.sync.retry"].exists)
+    }
+
+    @MainActor func testDailyListAndAgendaDetailOnWidePad() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Requires a wide iPad window") }
+        let (app, _) = try await launchSignedIn(verified: true, routines: true)
+        let list = app.scrollViews["home.list"]
+        let detail = app.scrollViews["home.detail"]
+        XCTAssertTrue(list.waitForExistence(timeout: 8))
+        XCTAssertTrue(detail.exists)
+        XCTAssertLessThanOrEqual(list.frame.maxX, detail.frame.minX)
+        let meal = app.buttons["home.select.meal"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        if !meal.isHittable { list.swipeUp() }
+        meal.tap()
+        XCTAssertEqual(app.staticTexts["home.detail.title"].label, "Cena")
+        capture("TabletHoy", app)
+        app.buttons["pet.section.3"].tap()
+        let title = app.staticTexts["agenda.day.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 8))
+        let days = app.buttons.matching(identifier: "calendar.day")
+        let day = days.element(boundBy: 0)
+        XCTAssertLessThan(day.frame.maxX, title.frame.minX)
+        let old = title.label
+        days.element(boundBy: day.isSelected ? 1 : 0).tap()
+        XCTAssertNotEqual(title.label, old)
+        capture("TabletAgenda", app)
     }
 
     @MainActor func testLargeTypeToday() async throws {

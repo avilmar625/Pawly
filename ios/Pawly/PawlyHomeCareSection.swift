@@ -134,8 +134,53 @@ struct PawlyHomeCareSection: View {
             }
     }
 
+    @State private var selectedRoutineID: String?
+    private var selectedRoutine: PawlyCareTask? {
+        dueTasks.first { $0.id == selectedRoutineID } ?? dueTasks.first
+    }
+
+    private func routineSelection(_ task: PawlyCareTask) -> some View {
+        let selected = selectedRoutine?.id == task.id
+        return Button {
+            selectedRoutineID = task.id
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: task.title).font(.headline)
+                    if !task.time.isEmpty { Text(verbatim: task.time).font(.subheadline) }
+                }
+                Spacer()
+                if isCompleteToday(task) {
+                    Image(systemName: "checkmark.circle.fill").accessibilityLabel("Completada")
+                }
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .padding(10).frame(maxWidth: .infinity, minHeight: 44)
+            .background(selected ? PawlyColors.mint : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("home.select." + task.id)
+    }
+
+    private func routineDetails(_ task: PawlyCareTask) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: task.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home.detail.title")
+            if !task.time.isEmpty { LabeledContent("Hora", value: task.time) }
+            if !task.dose.isEmpty { LabeledContent("Dosis", value: task.dose) }
+            if !task.responsible.isEmpty { LabeledContent("Responsable", value: task.responsible) }
+            LabeledContent("Frecuencia") { Text(LocalizedStringKey(task.frequency)) }
+            Divider()
+            taskRow(task, compact: true)
+        }
+        .padding(16)
+        .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 18))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        PawlyDayColumns(identifier: "home", spacing: 20) { wide in
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
                     Label("Hoy para \(pet.name)", systemImage: "pawprint.fill")
@@ -196,7 +241,8 @@ struct PawlyHomeCareSection: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(dueTasks) { task in
-                            taskRow(task)
+                            if wide { routineSelection(task) }
+                            else { taskRow(task) }
                             if task.id != dueTasks.last?.id {
                                 Divider().padding(.leading, 42)
                             }
@@ -206,6 +252,8 @@ struct PawlyHomeCareSection: View {
             }
             .id("pawly.home.\(scope).today")
 
+        } detail: { wide in
+            if wide, let selectedRoutine { routineDetails(selectedRoutine) }
             actionLayout {
                 quickAction("Paseo", icon: "figure.walk") {
                     quickCareAction = "Paseo"
@@ -363,6 +411,7 @@ struct PawlyHomeCareSection: View {
                     .disabled(isLoading)
                     .accessibilityIdentifier("home.sync.retry")
             }
+            PawlyPetLoadNotice()
         }
         .task(id: requestID) {
             do {
@@ -501,7 +550,7 @@ struct PawlyHomeCareSection: View {
         return "Aún quedan \(dueTasks.count - completedCount) cuidados por completar."
     }
 
-    @ViewBuilder private func taskRow(_ task: PawlyCareTask) -> some View {
+    @ViewBuilder private func taskRow(_ task: PawlyCareTask, compact: Bool = false) -> some View {
         let complete = isCompleteToday(task)
         let clock = Calendar.current.dateComponents([.hour, .minute], from: now)
         let currentTime = String(format: "%02d:%02d", clock.hour ?? 0, clock.minute ?? 0)
@@ -514,21 +563,25 @@ struct PawlyHomeCareSection: View {
                     "circle")
                     .font(.title3)
                     .foregroundStyle(complete ? Color.green : overdue ? Color.orange : PawlyColors.primary)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(task.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PawlyColors.ink)
-                        .strikethrough(complete)
-                    Text(complete ? "Completada" : overdue ? "Atrasada" : "Pendiente").font(.caption2)
-                    let detail = [
-                        task.responsible.isEmpty ? nil : "Responsable: \(task.responsible)",
-                        task.time.isEmpty ? nil : task.time,
-                        task.dose.isEmpty ? nil : task.dose
-                    ].compactMap { $0 }.joined(separator: " · ")
-                    Text(detail.isEmpty ? "\(task.action) · \(task.frequency)" : detail)
-                        .font(.caption)
-                        .foregroundStyle(PawlyColors.muted)
-                        .multilineTextAlignment(.leading)
+                if compact {
+                    Text(complete ? "Completada" : overdue ? "Atrasada" : "Pendiente")
+                } else {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(task.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(PawlyColors.ink)
+                            .strikethrough(complete)
+                        Text(complete ? "Completada" : overdue ? "Atrasada" : "Pendiente").font(.caption2)
+                        let detail = [
+                            task.responsible.isEmpty ? nil : "Responsable: \(task.responsible)",
+                            task.time.isEmpty ? nil : task.time,
+                            task.dose.isEmpty ? nil : task.dose
+                        ].compactMap { $0 }.joined(separator: " · ")
+                        Text(detail.isEmpty ? "\(task.action) · \(task.frequency)" : detail)
+                            .font(.caption)
+                            .foregroundStyle(PawlyColors.muted)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
                 Spacer()
                 if pendingTaskIDs.contains(task.id) { ProgressView() }
