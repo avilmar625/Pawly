@@ -42,7 +42,7 @@ struct PawlyFeedBrowser: View {
     @State private var refresh = 0
 
     var body: some View {
-        Group {
+        LazyVStack(spacing: 13) {
             let visible = posts.filter { !store.hiddenFeedAuthors.contains($0.authorId) }
             ForEach(visible) { post in
                 FeedPostCard(post: post, onLike: { Task {
@@ -125,20 +125,11 @@ struct PawlyFeedBrowser: View {
         busy = true
         defer { if request == id { busy = false } }
         do {
-            var q: Query = Firestore.firestore().collection("posts")
             let words = PawlyFeedFilter.words(filter.query)
-            if let author { q = q.whereField("authorId", isEqualTo: author) }
-            else if let term = words.max(by: { $0.count < $1.count }) {
-                q = q.whereField("searchTokens", arrayContains: String(term.prefix(64)))
-            }
-            let size = 40
-            q = q.order(by: filter.order.field, descending: filter.order != .oldest).limit(to: size + 1)
-            if let cursor { q = q.start(afterDocument: cursor) }
-            let result = try await q.getDocuments()
+            let result = try await store.feedPage(filter: filter, author: author, after: cursor)
             guard request == id, !Task.isCancelled, store.uid == uid else { return }
             let existing = Set(posts.map(\.id))
-            let documents = result.documents.prefix(size)
-            let matching = documents.map { PawlyCommunityStore.feedPost($0, uid: uid) }.filter { p in
+            let matching = result.posts.filter { p in
                 let content = [p.text, p.authorName, p.petName, p.category]
                     .map { PawlyFeedFilter.words($0).joined(separator: " ") }
                 return !existing.contains(p.id) && (filter.category.isEmpty || filter.category == p.category)
@@ -150,8 +141,8 @@ struct PawlyFeedBrowser: View {
                         .contains { $0.contains(words.joined(separator: " ")) })
             }
             posts += matching
-            cursor = documents.last
-            more = result.documents.count > size
+            cursor = result.next
+            more = result.next != nil
             error = nil
         } catch {
             if request == id { self.error = PawlyServiceMessage.key(for: error) }

@@ -15,6 +15,27 @@ private extension PawlyFeedComment {
 }
 
 extension PawlyCommunityStore {
+    func feedPage(filter: PawlyFeedFilter, author: String?, after cursor: DocumentSnapshot?) async throws
+        -> (posts: [PawlyFeedPost], next: DocumentSnapshot?)
+    {
+        guard let uid else { throw PawlyCommunityError.notSignedIn }
+        var query: Query = db.collection("posts")
+        if let author {
+            query = query.whereField("authorId", isEqualTo: author)
+        } else if let term = PawlyFeedFilter.words(filter.query).max(by: { $0.count < $1.count }) {
+            query = query.whereField("searchTokens", arrayContains: String(term.prefix(64)))
+        }
+        let size = 40
+        query = query.order(by: filter.order.field, descending: filter.order != .oldest).limit(to: size + 1)
+        if let cursor { query = query.start(afterDocument: cursor) }
+        let result = try await query.getDocuments()
+        try Task.checkCancellation()
+        guard self.uid == uid, feedPrivacyReady else { throw PawlyCommunityError.notSignedIn }
+        let page = result.documents.prefix(size)
+        let posts = page.map { Self.feedPost($0, uid: uid) }
+        return (posts, result.documents.count > size ? page.last : nil)
+    }
+
     private func createActivityNotification(
         targetUID: String,
         type: String,
