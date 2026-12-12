@@ -122,7 +122,12 @@ jobs:
       - name: Test authentication and pet navigation on iPhone
         id: iphone-tests
         run: |
-          firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -destination "platform=iOS Simulator,id=$PAWLY_SIMULATOR_ID" -derivedDataPath build -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/PawlyTests.xcresult" test'
+          firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -destination "platform=iOS Simulator,id=$PAWLY_SIMULATOR_ID" -derivedDataPath build -parallel-testing-enabled NO -enableCodeCoverage YES -resultBundlePath "$RUNNER_TEMP/PawlyTests.xcresult" test'
+
+      - name: Check application line coverage
+        run: |
+          xcrun xccov view --report --json "$RUNNER_TEMP/PawlyTests.xcresult" > "$RUNNER_TEMP/pawly-coverage.json"
+          python3 ios/Tests/check-coverage.py "$RUNNER_TEMP/pawly-coverage.json" --minimum 25
 
       - name: Export large-text screenshots
         if: always() && steps.iphone-tests.outcome != 'skipped'

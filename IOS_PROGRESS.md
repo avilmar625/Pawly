@@ -206,3 +206,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Stores.** Se separaron modelos de dominio, acceso a Firestore y estado observable tanto para mascotas como para comunidad. Las 34 pruebas de integración y presentación volvieron a pasar tras el traslado.
 
 **Recurrencia iOS/Android.** Los dos clientes usan los mismos nueve casos de calendario. Una rutina diaria creada como `Diario` en Android solo aparecía en la fecha actual en el calendario iOS. Se reprodujo el fallo y se corrigió la lectura de ese valor. Pasaron el contrato Swift y `SharedCareScheduleTest` con Gradle.
+
+**Cobertura.** xccov midió 8.150 de 30.084 líneas ejecutables de Pawly.app (27,09 %) en la ejecución de integración y presentación. CI exige un mínimo inicial del 25 % y rechaza informes sin el binario de la app.
