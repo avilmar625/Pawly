@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 def validate(settings):
-    release = settings["CONFIGURATION"] == "Release"
+    release = settings["CONFIGURATION"] in ("Release", "Distribution")
     bundle = Path(settings["TARGET_BUILD_DIR"]) / settings["UNLOCALIZED_RESOURCES_FOLDER_PATH"]
     development, production = bundle / "FirebaseDevelopment.plist", bundle / "GoogleService-Info.plist"
     expected, forbidden = (production, development) if release else (development, production)
@@ -13,7 +13,7 @@ def validate(settings):
         raise ValueError("Bundle contains Firebase configuration for another environment")
     if not expected.exists():
         if release and settings.get("PLATFORM_NAME") == "iphoneos":
-            raise ValueError("Release requires the production GoogleService-Info.plist")
+            raise ValueError("Distribution or Release requires the production GoogleService-Info.plist")
         return
     with expected.open("rb") as file:
         data = plistlib.load(file)
