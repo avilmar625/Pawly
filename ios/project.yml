@@ -107,3 +107,11 @@ schemes:
       commandLineArguments:
         "-PawlyLocalEmulators": true
       targets: [PawlyIntegrationTests, PawlyUITests]
+  Pawly Emuladores:
+    build:
+      targets:
+        Pawly: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "-PawlyLocalEmulators": true

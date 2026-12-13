@@ -290,3 +290,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Transacciones.** La prueba de chat con Swift 6 reprodujo una infracción de aislamiento al sincronizar perfiles. Se han sustituido las dos transacciones directas por el adaptador Sendable. Pasaron las dos pruebas nuevas de transacciones, el alta de mascota y el chat con Swift 6 en una copia temporal. La rama sigue en Swift 5 estricto hasta el verde del CI.
 
 **CI y cobertura.** `6a09d40b` tardó 33 min 06 s. La unión de Xcode informó de un 38,25 % y falló, aunque todas las suites pasaron. En `6d0b4246` fueron 26 min 24 s y 38,28 %. El nuevo cálculo exige las mismas funciones y el mismo total en todas las suites. Cuenta el máximo observado por función sin sumar ramas solapadas. Con los artefactos originales se reprodujo el fallo y se verificó un mínimo de 49,54 % y 49,56 % respectivamente. Se conserva el umbral del 45 %.
+
+### Prueba en iPhone · codex/ios-probar-en-iphone
+
+**Emuladores.** El esquema compartido Pawly Emuladores activa los servicios locales solo al ejecutar en Debug del simulador. Pasó la compilación, se comprobó el XML de Run y se pudieron consultar Auth y Firestore con `tools/emulators/start.sh`. El esquema Pawly sigue separado.
