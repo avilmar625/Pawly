@@ -17,7 +17,12 @@ private enum TestFailure: Error { case denied }
         return profiles
     }
     func loadSelection(uid: String) async -> PawlyPetSelection { choice }
-    func saveSelection(_ pet: PawlyPet, names: [String], uid: String, onError: @escaping (Error) -> Void) {
+    func saveSelection(
+        _ pet: PawlyPet,
+        names: [String],
+        uid: String,
+        onError: @escaping @MainActor @Sendable (Error) -> Void
+    ) {
         saved.append(pet.id)
     }
     func insert(_ pet: PawlyPet) async throws {

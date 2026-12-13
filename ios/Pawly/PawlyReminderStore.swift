@@ -126,10 +126,15 @@ import FirebaseFirestore
         item.petScope = path
         if Auth.auth().currentUser?.isEmailVerified == true {
             let ref = db.collection(path).document(item.id)
-            let mutable: [String: Any] = ["title": item.title, "date": Int64(item.date.timeIntervalSince1970 * 1000),
-                                          "category": item.category, "updatedAt": FieldValue.serverTimestamp()]
+            let saved = item
             let id = item.id
-            _ = try await db.runTransaction { transaction, failure -> Any? in
+            _ = try await db.pawlyTransaction(Void.self) { transaction, failure -> Any? in
+                let mutable: [String: Any] = [
+                    "title": saved.title,
+                    "date": Int64(saved.date.timeIntervalSince1970 * 1000),
+                    "category": saved.category,
+                    "updatedAt": FieldValue.serverTimestamp()
+                ]
                 do {
                     if try transaction.getDocument(ref).exists { transaction.updateData(mutable, forDocument: ref) }
                     else { transaction.setData(

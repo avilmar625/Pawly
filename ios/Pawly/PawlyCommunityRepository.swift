@@ -107,9 +107,11 @@ enum PawlyCommunityEvent {
         guard document.exists, let data = document.data() else { return nil }
         let authorID = data["authorId"] as? String ?? ""
         guard !authorID.isEmpty else { return nil }
-        async let blockedByMe = db.collection("users").document(uid).collection("blocked").document(authorID)
+        async let blockedByMe = Firestore.firestore().collection("users").document(uid).collection("blocked")
+            .document(authorID)
             .getDocument()
-        async let blockedAuthor = db.collection("users").document(authorID).collection("blocked").document(uid)
+        async let blockedAuthor = Firestore.firestore().collection("users").document(authorID).collection("blocked")
+            .document(uid)
             .getDocument()
         let (blocked, blockedBack) = try await(blockedByMe, blockedAuthor)
         guard !blocked.exists && !blockedBack.exists else { return nil }
@@ -231,7 +233,7 @@ enum PawlyCommunityEvent {
         let pending = ids.map { collection.document($0) }
         for offset in stride(from: 0, to: pending.count, by: 400) {
             let group = pending[offset ..< min(offset + 400, pending.count)]
-            _ = try await db.runTransaction { transaction, failure -> Any? in
+            _ = try await db.pawlyTransaction(Void.self) { transaction, failure -> Any? in
                 do {
                     // Another device may have acknowledged a message since this snapshot.
                     let snapshots = try group.map { try transaction.getDocument($0) }

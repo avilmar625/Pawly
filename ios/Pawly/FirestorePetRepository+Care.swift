@@ -140,7 +140,10 @@ extension FirestorePetRepository: PawlyCareRepository {
                             .yield(entries.sorted { ($0.occurredAt ?? .distantPast) > ($1.occurredAt ?? .distantPast) })
                     }
             }
-            stream.onTermination = { _ in listeners.forEach { $0.remove() } }
+            let cleanup = PawlySubscriptions(listeners)
+            stream.onTermination = { _ in Task { @MainActor in
+                cleanup.stop()
+            } }
         }
     }
 
@@ -274,7 +277,10 @@ extension FirestorePetRepository: PawlyCareRepository {
                 if let error { stream.finish(throwing: error) }
                 else if let snap { stream.yield(Self.decodeTasks(snap.documents)) }
             }
-            stream.onTermination = { _ in listener.remove() }
+            let cleanup = PawlySubscriptions([listener])
+            stream.onTermination = { _ in Task { @MainActor in
+                cleanup.stop()
+            } }
         }
     }
 
@@ -355,7 +361,10 @@ extension FirestorePetRepository: PawlyCareRepository {
                         if groups.count == starts.count { stream.yield(Set(groups.values.flatMap { $0 })) }
                     }
             }
-            stream.onTermination = { _ in subscriptions.forEach { $0.remove() } }
+            let cleanup = PawlySubscriptions(subscriptions)
+            stream.onTermination = { _ in Task { @MainActor in
+                cleanup.stop()
+            } }
         }
     }
 
@@ -366,7 +375,7 @@ extension FirestorePetRepository: PawlyCareRepository {
         let log = try careLogsRoot(pet).document("routine_" + task.id + "_" + day)
         let profile = try await db.collection("users").document(uid).getDocument()
         let actor = profile.get("displayName") as? String ?? "Pawly"
-        _ = try await db.runTransaction { transaction, failure in
+        _ = try await db.pawlyTransaction(Void.self) { transaction, failure in
             do {
                 let current = try transaction.getDocument(taskRef)
                 let record = try transaction.getDocument(log)
@@ -604,4 +613,10 @@ extension FirestorePetRepository: PawlyCareRepository {
         try await ensureSharedPet(pet)
         try await sharedRoot(pet).collection("diary").document(id).delete()
     }
+}
+
+@MainActor final class PawlySubscriptions {
+    private let listeners: [ListenerRegistration]
+    init(_ listeners: [ListenerRegistration]) { self.listeners = listeners }
+    func stop() { listeners.forEach { $0.remove() } }
 }

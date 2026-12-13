@@ -29,7 +29,12 @@ enum PawlyPetEvent {
     var care: any PawlyCareRepository { get }
     func loadProfiles(uid: String) async throws -> [PawlyPet]
     func loadSelection(uid: String) async -> PawlyPetSelection
-    func saveSelection(_ pet: PawlyPet, names: [String], uid: String, onError: @escaping (Error) -> Void)
+    func saveSelection(
+        _ pet: PawlyPet,
+        names: [String],
+        uid: String,
+        onError: @escaping @MainActor @Sendable (Error) -> Void
+    )
     func insert(_ pet: PawlyPet) async throws
     func update(_ pet: PawlyPet) async throws
     func delete(_ pet: PawlyPet) async throws
@@ -175,14 +180,21 @@ struct PawlyGalleryPage {
         }
     }
 
-    func saveSelection(_ pet: PawlyPet, names: [String], uid: String, onError: @escaping (Error) -> Void) {
+    func saveSelection(
+        _ pet: PawlyPet,
+        names: [String],
+        uid: String,
+        onError: @escaping @MainActor @Sendable (Error) -> Void
+    ) {
         db.collection("users").document(uid).collection("privateData").document("home").setData([
             "dogName": pet.name,
             "dogProfiles": names,
             "selectedPetId": pet.id,
             "updatedAt": FieldValue.serverTimestamp()
         ], merge: true) { error in
-            if let error { onError(error) }
+            if let error { Task { @MainActor in
+                onError(error)
+            } }
         }
     }
 

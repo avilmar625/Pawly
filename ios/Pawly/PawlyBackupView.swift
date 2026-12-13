@@ -94,11 +94,13 @@ enum PawlyBackupManager {
 
         let db = Firestore.firestore()
         let userRef = db.collection("users").document(uid)
-        if let raw = payload["profile"] as? [String: Any], let source = restoreValue(raw) as? [String: Any] {
-            _ = try await db.runTransaction { transaction, failure -> Any? in
+        if let raw = payload["profile"] as? [String: Any], let profile = restoreValue(raw) as? [String: Any] {
+            let snapshot = try PawlyBackupFields(profile)
+            _ = try await db.pawlyTransaction(Void.self) { transaction, failure -> Any? in
                 do {
                     let current = try transaction.getDocument(userRef)
                     guard let fields = current.data() else { throw PawlyBackupError.profileMissing }
+                    let source = snapshot.values
                     var changes = source
                         .filter { PawlyBackupPolicy.profileFields.contains($0.key) && fields[$0.key] == nil }
                     if let imported = source["dogProfiles"] as? [[String: Any]] {
@@ -318,18 +320,18 @@ enum PawlyBackupManager {
         var count = 0
         // Read the whole group before queuing writes. Firestore retries if a device creates a record concurrently.
         for start in stride(from: 0, to: writes.count, by: 20) {
-            let group = Array(writes[start ..< min(start + 20, writes.count)])
-            let result = try await Firestore.firestore().runTransaction { transaction, failure -> Any? in
+            let group = try writes[start ..< min(start + 20, writes.count)].map { ($0.0, try PawlyBackupFields($0.1)) }
+            let result = try await Firestore.firestore().pawlyTransaction(Int.self) { transaction, failure -> Any? in
                 do {
                     let missing = try group.filter { try !transaction.getDocument($0.0).exists }
-                    for (ref, data) in missing { transaction.setData(data, forDocument: ref) }
+                    for (ref, data) in missing { transaction.setData(data.values, forDocument: ref) }
                     return missing.count
                 } catch {
                     failure?.pointee = error as NSError
                     return nil
                 }
             }
-            count += result as? Int ?? 0
+            count += result ?? 0
         }
         return count
     }

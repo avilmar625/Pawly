@@ -37,7 +37,10 @@ struct PawlyChatAvatar: View {
                     let url = (data?["photoUrl"] as? String).flatMap(URL.init(string:))
                     continuation.yield(data?["isPublic"] as? Bool == true && url?.scheme == "https" ? url : nil)
                 }
-                continuation.onTermination = { _ in listener.remove() }
+                let cleanup = PawlySubscriptions([listener])
+                continuation.onTermination = { _ in Task { @MainActor in
+                    cleanup.stop()
+                } }
             }
             for await url in updates {
                 guard !Task.isCancelled else { return }

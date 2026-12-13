@@ -119,7 +119,7 @@ struct PawlyExploreCollection: Identifiable {
         )).uuidString.lowercased()
         do {
             let ref = root.document(id)
-            let created = try await Firestore.firestore().runTransaction { transaction, failure -> Any? in
+            let created = try await Firestore.firestore().pawlyTransaction(Bool.self) { transaction, failure -> Any? in
                 do {
                     guard !(try transaction.getDocument(ref)).exists else { return false }
                     transaction.setData(
@@ -133,7 +133,7 @@ struct PawlyExploreCollection: Identifiable {
                     return nil
                 }
             }
-            guard created as? Bool == true else { message = "Ya existe esta colección."
+            guard created == true else { message = "Ya existe esta colección."
                 return false
             }
             await load()

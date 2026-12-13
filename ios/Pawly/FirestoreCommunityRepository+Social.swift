@@ -156,7 +156,7 @@ extension FirestoreCommunityRepository: PawlySocialRepository {
         let textEdited = clean != original.text
         let post = db.collection("posts").document(original.id)
         let alert = db.collection("lostPetAlerts").document(original.id)
-        let result = try await db.runTransaction { transaction, failure -> Any? in
+        let result = try await db.pawlyTransaction(DocumentSnapshot.self) { transaction, failure -> Any? in
             do {
                 let current = try transaction.getDocument(post)
                 guard current.exists, current.get("authorId") as? String == uid,
@@ -213,7 +213,7 @@ extension FirestoreCommunityRepository: PawlySocialRepository {
                 return nil
             }
         }
-        guard let snapshot = result as? DocumentSnapshot else { throw PawlyCommunityError.invalidPost }
+        guard let snapshot = result else { throw PawlyCommunityError.invalidPost }
         var updated = Self.feedPost(snapshot, uid: uid)
         if textEdited { updated.text = clean }
         if let media { updated.imageURL = media.image

@@ -106,14 +106,14 @@ final class PawlySavedPlacesStore: ObservableObject {
     }
 
     private static func mutate(uid: String,
-                               change: @escaping ([PawlySavedPlace]) -> [PawlySavedPlace]) async throws -> [
+                               change: @escaping @Sendable ([PawlySavedPlace]) -> [PawlySavedPlace]) async throws -> [
         PawlySavedPlace
     ] {
         guard Auth.auth().currentUser?.uid == uid else { throw PawlyBackupError.accountMismatch }
         let document = privateDocument(uid)
         let legacy = legacyDocument(uid)
         let cached = PawlySavedPlace.cached(for: uid)
-        let result = try await Firestore.firestore().runTransaction { transaction, failure -> Any? in
+        let result = try await Firestore.firestore().pawlyTransaction([String].self) { transaction, failure -> Any? in
             do {
                 let current = try transaction.getDocument(document)
                 var places = try PawlySavedPlace.decodeEntries(current.get("entries") as? [String] ?? [])
@@ -135,7 +135,7 @@ final class PawlySavedPlacesStore: ObservableObject {
                 return nil
             }
         }
-        guard let entries = result as? [String] else { throw PawlyBackupError.invalidFormat }
+        guard let entries = result else { throw PawlyBackupError.invalidFormat }
         return try PawlySavedPlace.decodeEntries(entries)
     }
 }

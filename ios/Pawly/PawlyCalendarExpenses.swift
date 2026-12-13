@@ -88,15 +88,15 @@ final class PawlyExpensesStore: ObservableObject {
         let ownerUID = pet.ownerUID ?? uid
         let ref = db.collection("sharedPets").document("\(ownerUID)_\(pet.id)")
             .collection("expenses").document(entry.id)
-        let fields: [String: Any] = [
-            "kind": entry.kind,
-            "title": entry.title.trimmingCharacters(in: .whitespacesAndNewlines),
-            "detail": entry.detail.trimmingCharacters(in: .whitespacesAndNewlines),
-            "amount": entry.amount,
-            "date": Int64(entry.date.timeIntervalSince1970 * 1000),
-            "updatedAt": FieldValue.serverTimestamp()
-        ]
-        _ = try await db.runTransaction { transaction, failure -> Any? in
+        _ = try await db.pawlyTransaction(Void.self) { transaction, failure -> Any? in
+            let fields: [String: Any] = [
+                "kind": entry.kind,
+                "title": entry.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                "detail": entry.detail.trimmingCharacters(in: .whitespacesAndNewlines),
+                "amount": entry.amount,
+                "date": Int64(entry.date.timeIntervalSince1970 * 1000),
+                "updatedAt": FieldValue.serverTimestamp()
+            ]
             do {
                 if try transaction.getDocument(ref).exists { transaction.updateData(fields, forDocument: ref) }
                 else { transaction.setData(
