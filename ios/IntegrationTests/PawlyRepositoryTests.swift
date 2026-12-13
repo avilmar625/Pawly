@@ -5,7 +5,12 @@ private enum TestFailure: Error { case denied }
 
 @MainActor private final class FakePets: PawlyPetRepository {
     var uid: String? = "fake-" + UUID().uuidString
-    var care: any PawlyCareRepository { fatalError("Unexpected care request") }
+    var care: any PawlyCareRepository { fatalError("Unexpected domain request") }
+    var routines: any PawlyRoutineRepository { fatalError("Unexpected domain request") }
+    var passport: any PawlyPassportRepository { fatalError("Unexpected domain request") }
+    var diary: any PawlyDiaryRepository { fatalError("Unexpected domain request") }
+    var gallery: any PawlyGalleryRepository { fatalError("Unexpected domain request") }
+    var invitations: any PawlyInvitationRepository { fatalError("Unexpected domain request") }
     var profiles: [PawlyPet] = []
     var choice = PawlyPetSelection(id: nil, name: nil)
     var saved = [String]()

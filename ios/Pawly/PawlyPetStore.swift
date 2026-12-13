@@ -201,13 +201,13 @@ final class PawlyPetStore: ObservableObject {
         guard let uid else { throw PawlyStoreError.notSignedIn }
         guard pet.ownerUID == nil else { throw PawlyStoreError.noSharedAccess }
         guard role == "editor" || role == "reader" else { throw PawlyStoreError.invalidTask }
-        try await repository.care.ensureSharedPet(pet)
-        try await repository.care.enableSharedCareSync(for: pet)
+        try await repository.invitations.ensureSharedPet(pet)
+        try await repository.invitations.enableSharedCareSync(for: pet)
         guard self.uid == uid else { throw PawlyStoreError.notSignedIn }
         if let index = pets.firstIndex(where: { $0.id == pet.id && $0.ownerUID == nil }) {
             pets[index].isShared = true
         }
-        try await repository.care.invite(username, role: role, pet: pet)
+        try await repository.invitations.invite(username, role: role, pet: pet)
     }
     typealias DiaryCursor = PawlyDiaryCursor
     typealias CareCursor = PawlyCareCursor
@@ -252,63 +252,63 @@ final class PawlyPetStore: ObservableObject {
         try await repository.care.deleteCareLog(id, pet: pet)
     }
     func loadPassport(_ pet: PawlyPet) async throws -> [PawlyPassportEntry] {
-        try await repository.care.loadPassport(pet)
+        try await repository.passport.loadPassport(pet)
     }
     func savePassport(_ e: PawlyPassportEntry, pet: PawlyPet) async throws {
-        try await repository.care.savePassport(e, pet: pet)
+        try await repository.passport.savePassport(e, pet: pet)
     }
     func deletePassport(_ id: String, pet: PawlyPet) async throws {
-        try await repository.care.deletePassport(id, pet: pet)
+        try await repository.passport.deletePassport(id, pet: pet)
     }
     func loadTasks(_ pet: PawlyPet) async throws -> [PawlyCareTask] {
-        try await repository.care.loadTasks(pet)
+        try await repository.routines.loadTasks(pet)
     }
     func taskChanges(_ pet: PawlyPet) async throws -> AsyncThrowingStream<[PawlyCareTask], Error> {
-        try await repository.care.taskChanges(pet)
+        try await repository.routines.taskChanges(pet)
     }
     func saveTasks(_ tasks: [PawlyCareTask], pet: PawlyPet) async throws {
-        try await repository.care.saveTasks(tasks, pet: pet)
+        try await repository.routines.saveTasks(tasks, pet: pet)
     }
     func routineChecks(pet: PawlyPet, taskIDs: [String],
                        day: String) throws -> AsyncThrowingStream<Set<String>, Error>
     {
-        try repository.care.routineChecks(pet: pet, taskIDs: taskIDs, day: day)
+        try repository.routines.routineChecks(pet: pet, taskIDs: taskIDs, day: day)
     }
     func setRoutine(_ task: PawlyCareTask, completed: Bool, day: String, pet: PawlyPet) async throws {
-        try await repository.care.setRoutine(task, completed: completed, day: day, pet: pet)
+        try await repository.routines.setRoutine(task, completed: completed, day: day, pet: pet)
     }
     func deleteTask(_ id: String, pet: PawlyPet) async throws {
-        try await repository.care.deleteTask(id, pet: pet)
+        try await repository.routines.deleteTask(id, pet: pet)
     }
     func ensureSharedPet(_ pet: PawlyPet) async throws {
-        try await repository.care.ensureSharedPet(pet)
+        try await repository.invitations.ensureSharedPet(pet)
     }
     func pendingInvitations() async throws -> [PawlyPetInvitation] {
-        try await repository.care.pendingInvitations()
+        try await repository.invitations.pendingInvitations()
     }
     func respondToInvitation(_ invitation: PawlyPetInvitation, accept: Bool) async throws {
-        try await repository.care.respondToInvitation(invitation, accept: accept)
+        try await repository.invitations.respondToInvitation(invitation, accept: accept)
     }
     func loadDiary(_ pet: PawlyPet) async throws -> [PawlyDiaryEntry] {
-        try await repository.care.loadDiary(pet)
+        try await repository.diary.loadDiary(pet)
     }
     func diaryPage(_ pet: PawlyPet, after: DiaryCursor? = nil, limit: Int = 30) async throws
         -> (rows: [PawlyDiaryEntry], next: DiaryCursor?)
     {
-        try await repository.care.diaryPage(pet, after: after, limit: limit)
+        try await repository.diary.diaryPage(pet, after: after, limit: limit)
     }
     func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
-        try await repository.care.addDiaryEntry(text, pet: pet)
+        try await repository.diary.addDiaryEntry(text, pet: pet)
     }
     func galleryPage(_ pet: PawlyPet, newest: Bool,
                      after cursor: PawlyGalleryCursor?) async throws -> PawlyGalleryPage
     {
-        try await repository.care.galleryPage(pet, newest: newest, after: cursor)
+        try await repository.gallery.galleryPage(pet, newest: newest, after: cursor)
     }
     func addGalleryMedia(_ pet: PawlyPet, image: String, video: String) async throws {
-        try await repository.care.addGalleryMedia(pet, image: image, video: video)
+        try await repository.gallery.addGalleryMedia(pet, image: image, video: video)
     }
     func deleteDiaryEntry(_ id: String, pet: PawlyPet) async throws {
-        try await repository.care.deleteDiaryEntry(id, pet: pet)
+        try await repository.diary.deleteDiaryEntry(id, pet: pet)
     }
 }

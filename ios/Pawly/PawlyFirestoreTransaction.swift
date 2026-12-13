@@ -15,3 +15,9 @@ extension Firestore {
         }
     }
 }
+
+@MainActor final class PawlySubscriptions {
+    private let listeners: [ListenerRegistration]
+    init(_ listeners: [ListenerRegistration]) { self.listeners = listeners }
+    func stop() { listeners.forEach { $0.remove() } }
+}
