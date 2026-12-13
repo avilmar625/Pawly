@@ -272,3 +272,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 7. **Capturas.** [Generador](docs/IOS_APP_STORE_CAPTURAS.md) local y optativo con siete idiomas, cuatro pantallas y dos tamaños. Español e inglés por defecto. El exportador rechaza dimensiones incorrectas, capturas duplicadas y ausencias. Los tests no añaden tiempo a la ejecución normal del CI.
 
 **Medición adicional.** Los jobs interrumpidos de `3a39747b` dedicaron entre 162 y 235 s a Homebrew. Se sustituyó por el binario oficial de XcodeGen 2.48.0 con SHA-256 verificado. La descarga local duró 1,16 s. El resumen de Actions incluye el tiempo transcurrido desde la selección de suites y los aciertos de caché. Los runs cancelados no sirven como medición de extremo a extremo.
+
+**Revisión de capturas.** Se encontraron contadores en castellano en las capturas inglesas. Se han corregido las claves de interpolación de Hoy y de los encabezados de sección en los siete idiomas y se verifica el contador inglés en la prueba de capturas. Pasaron 806 claves, estilo, contratos y la comprobación de concurrencia del módulo.

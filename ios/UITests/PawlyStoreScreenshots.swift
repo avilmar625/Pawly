@@ -75,6 +75,9 @@ struct PawlyStoreFixture {
                 let ready = app.descendants(matching: .any)
                     .matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
                 XCTAssertTrue(ready.waitForExistence(timeout: 12), name)
+                if code == "en" && name == "01-today" {
+                    XCTAssertTrue(app.staticTexts["2 care tasks left."].waitForExistence(timeout: 5))
+                }
                 XCTAssertFalse(app.buttons["home.sync.retry"].exists)
                 XCTAssertFalse(app.buttons["home.sync.resend"].exists)
                 let shot = XCTAttachment(screenshot: app.screenshot())
