@@ -4,8 +4,8 @@ import ContactsUI
 
 /// Apple's single-contact property picker: never enumerates or uploads the address book.
 struct PawlyContactPicker: UIViewControllerRepresentable {
-    var onSelect: (String, String) -> Void
-    var onCancel: () -> Void
+    var onSelect: @MainActor @Sendable (String, String) -> Void
+    var onCancel: @MainActor @Sendable () -> Void
     func makeUIViewController(context: Context) -> CNContactPickerViewController {
         let picker = CNContactPickerViewController()
         picker.delegate = context.coordinator
@@ -18,15 +18,26 @@ struct PawlyContactPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     final class Coordinator: NSObject, CNContactPickerDelegate {
-        let parent: PawlyContactPicker
-        init(parent: PawlyContactPicker) { self.parent = parent }
-        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { parent.onCancel() }
+        let select: @MainActor @Sendable (String, String) -> Void
+        let cancel: @MainActor @Sendable () -> Void
+        @MainActor init(parent: PawlyContactPicker) {
+            select = parent.onSelect
+            cancel = parent.onCancel
+        }
+        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { Task { @MainActor [cancel] in
+            cancel()
+        } }
         func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
-            guard let phone = property.value as? CNPhoneNumber else { parent.onCancel()
-                return
+            guard let phone = property.value as? CNPhoneNumber else { Task { @MainActor [cancel] in
+                cancel()
+            }
+            return
             }
             let name = CNContactFormatter.string(from: property.contact, style: .fullName) ?? "Contacto"
-            parent.onSelect(name, phone.stringValue)
+            let digits = phone.stringValue
+            Task { @MainActor [select] in
+                select(name, digits)
+            }
         }
     }
 }

@@ -6,14 +6,16 @@ import ImageIO
 import UniformTypeIdentifiers
 import FirebaseFirestore
 
-struct PawlyCloudinaryUploader {
-    private let setting: (String) -> String
-    private let send: (URLRequest) async throws -> (Data, URLResponse)
+struct PawlyCloudinaryUploader: Sendable {
+    private let setting: @Sendable (String) -> String
+    private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
-    init(setting: @escaping (String) -> String = { Bundle.main.object(forInfoDictionaryKey: $0) as? String ?? "" },
-         send: @escaping (URLRequest) async throws
-             -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) })
-    {
+    init(
+        setting: @escaping @Sendable (String)
+            -> String = { Bundle.main.object(forInfoDictionaryKey: $0) as? String ?? "" },
+        send: @escaping @Sendable (URLRequest) async throws
+            -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+    ) {
         self.setting = setting
         self.send = send
     }

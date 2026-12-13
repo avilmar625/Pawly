@@ -50,7 +50,13 @@ final class PawlyAppleSignIn: NSObject, ASAuthorizationControllerDelegate,
             {
                 throw PawlySessionError.recentSignIn
             }
-            _ = try await user.reauthenticate(with: credential)
+            try await withCheckedThrowingContinuation { (pending: CheckedContinuation<Void, Error>) in
+                user.reauthenticate(with: credential) { result, error in
+                    if let error { pending.resume(throwing: error) }
+                    else if result != nil { pending.resume() }
+                    else { pending.resume(throwing: PawlySessionError.recentSignIn) }
+                }
+            }
             try await Auth.auth().revokeToken(withAuthorizationCode: code)
         } else {
             let session = try await Auth.auth().signIn(with: credential)

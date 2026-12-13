@@ -218,7 +218,12 @@ struct PawlyProfileEditorView: View {
             }
             let change = user.createProfileChangeRequest()
             change.displayName = name
-            try await change.commitChanges()
+            try await withCheckedThrowingContinuation { (pending: CheckedContinuation<Void, Error>) in
+                change.commitChanges { error in
+                    if let error { pending.resume(throwing: error) }
+                    else { pending.resume() }
+                }
+            }
             message = professional ? "Perfil profesional actualizado." : "Perfil actualizado."
             hasError = false
         } catch {

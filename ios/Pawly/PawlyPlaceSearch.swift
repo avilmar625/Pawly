@@ -31,7 +31,7 @@ import OSLog
             let cause = error as NSError
             log
                 .notice(
-                    "Map search failed: domain \\(cause.domain, privacy: .public), code \\(cause.code, privacy: .public)"
+                    "Map search failed: domain \(cause.domain, privacy: .public), code \(cause.code, privacy: .public)"
                 )
             throw error
         }

@@ -10,7 +10,7 @@ final class PawlySession: ObservableObject {
     @Published private(set) var isLoading = true
     let firebaseConfigured: Bool
     private var registering = false
-    private var authListener: AuthStateDidChangeListenerHandle?
+    private var authObservation: PawlyObservation?
 
     init() {
         firebaseConfigured = FirebaseApp.app() != nil
@@ -18,17 +18,14 @@ final class PawlySession: ObservableObject {
             isLoading = false
             return
         }
-        authListener = Auth.auth().addStateDidChangeListener { [weak self] _, _ in
+        let handle = Auth.auth().addStateDidChangeListener { [weak self] _, _ in
             Task { @MainActor in
                 guard let self, !self.registering else { return }
                 self.user = Auth.auth().currentUser
                 self.isLoading = false
             }
         }
-    }
-
-    deinit {
-        if let authListener { Auth.auth().removeStateDidChangeListener(authListener) }
+        authObservation = PawlyObservation { Auth.auth().removeStateDidChangeListener(handle) }
     }
 
     func signIn(email: String, password: String) async throws {
@@ -191,8 +188,14 @@ final class PawlySession: ObservableObject {
         if user.providerData.contains(where: { $0.providerID == "apple.com" }) {
             try await PawlyAppleSignIn.shared.authenticate(deleting: user)
         }
-        let token = try await user.getIDTokenResult(forcingRefresh: true)
-        guard Date().timeIntervalSince(token.authDate) < 295 else {
+        let authenticated: Date = try await withCheckedThrowingContinuation { pending in
+            user.getIDTokenResult(forcingRefresh: true) { token, error in
+                if let error { pending.resume(throwing: error) }
+                else if let token { pending.resume(returning: token.authDate) }
+                else { pending.resume(throwing: PawlySessionError.recentSignIn) }
+            }
+        }
+        guard user.uid == Auth.auth().currentUser?.uid, Date().timeIntervalSince(authenticated) < 295 else {
             throw PawlySessionError.recentSignIn
         }
         try await ref.setData(["status": "queued", "nextAt": FieldValue.serverTimestamp()])

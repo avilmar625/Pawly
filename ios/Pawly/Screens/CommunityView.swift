@@ -197,7 +197,7 @@ struct CommunityView: View {
                 }
                 .sheet(isPresented: $composer) {
                     PostComposerSheet(initialCategory: composerCategory) { text, pet, category, imageURL, videoURL, mention in
-                        try await store.publish(
+                        _ = try await store.publish(
                             text: text,
                             petName: pet,
                             category: category,

@@ -155,21 +155,21 @@ final class PawlyModerationStore: ObservableObject {
         guard let user = Auth.auth().currentUser, user.isEmailVerified else {
             throw PawlyModerationError.notAuthorized
         }
-        let claims = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<
-            [String: Any],
+        let admin = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<
+            Bool,
             Error
         >) in
             user.getIDTokenResult(forcingRefresh: true) { result, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else if let result {
-                    continuation.resume(returning: result.claims)
+                    continuation.resume(returning: result.claims["admin"] as? Bool == true)
                 } else {
                     continuation.resume(throwing: PawlyModerationError.notAuthorized)
                 }
             }
         }
-        guard claims["admin"] as? Bool == true else { throw PawlyModerationError.notAuthorized }
+        guard admin, Auth.auth().currentUser?.uid == user.uid else { throw PawlyModerationError.notAuthorized }
         return user
     }
 }

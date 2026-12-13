@@ -6,21 +6,21 @@ import FirebaseFirestore
 import FirebaseMessaging
 
 final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
-    private var authHandle: AuthStateDidChangeListenerHandle?
+    private var authObservation: PawlyObservation?
 
-    private static let notificationPreferenceKey = "pawly.notificationsEnabled"
-    private static let registeredUIDKey = "pawly.push.registeredUID"
-    private static let registeredTokenKey = "pawly.push.registeredToken"
+    nonisolated private static let notificationPreferenceKey = "pawly.notificationsEnabled"
+    nonisolated private static let registeredUIDKey = "pawly.push.registeredUID"
+    nonisolated private static let registeredTokenKey = "pawly.push.registeredToken"
 
-    private static var remoteNotificationsAvailable: Bool {
+    nonisolated private static var remoteNotificationsAvailable: Bool {
         Bundle.main.object(forInfoDictionaryKey: "FirebaseMessagingAutoInitEnabled") as? Bool == true
     }
 
-    private static var notificationsEnabled: Bool {
+    nonisolated private static var notificationsEnabled: Bool {
         UserDefaults.standard.object(forKey: notificationPreferenceKey) as? Bool ?? true
     }
 
-    private static var pushNotificationsEnabled: Bool {
+    nonisolated private static var pushNotificationsEnabled: Bool {
         remoteNotificationsAvailable && notificationsEnabled
     }
 
@@ -49,16 +49,11 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
             }
         }
 
-        authHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+        let handle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
             self?.reconcilePushRegistration(for: user)
         }
+        authObservation = PawlyObservation { Auth.auth().removeStateDidChangeListener(handle) }
         return true
-    }
-
-    deinit {
-        if let authHandle {
-            Auth.auth().removeStateDidChangeListener(authHandle)
-        }
     }
 
     private func reconcilePushRegistration(for user: User?) {
@@ -72,16 +67,18 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
             Self.delete(token: previousToken, uid: previousUID)
         }
 
-        guard let user, Self.pushNotificationsEnabled else { return }
+        guard let uid = user?.uid, Self.pushNotificationsEnabled else { return }
         Messaging.messaging().token { token, error in
-            if let error {
-                print("Pawly FCM token refresh failed: \(error.localizedDescription)")
-                return
+            Task { @MainActor in
+                if let error {
+                    print("Pawly FCM token refresh failed: \(error.localizedDescription)")
+                    return
+                }
+                guard let token,
+                      Auth.auth().currentUser?.uid == uid,
+                      Self.pushNotificationsEnabled else { return }
+                Self.save(token: token, uid: uid)
             }
-            guard let token,
-                  Auth.auth().currentUser?.uid == user.uid,
-                  Self.pushNotificationsEnabled else { return }
-            Self.save(token: token, uid: user.uid)
         }
     }
 
@@ -100,11 +97,13 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         print("Pawly APNs registration failed: \(error.localizedDescription)")
     }
 
-    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
-        guard Self.pushNotificationsEnabled,
-              let token = fcmToken,
-              let user = Auth.auth().currentUser else { return }
-        Self.save(token: token, uid: user.uid)
+    nonisolated func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        Task { @MainActor in
+            guard Self.pushNotificationsEnabled,
+                  let token = fcmToken,
+                  let user = Auth.auth().currentUser else { return }
+            Self.save(token: token, uid: user.uid)
+        }
     }
 
     private static func save(token: String, uid: String) {
@@ -131,13 +130,16 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
                     print("Pawly FCM token could not be saved: \(error.localizedDescription)")
                     return
                 }
-                // The account or preference may have changed while the Firestore write was in flight.
-                guard Auth.auth().currentUser?.uid == uid, pushNotificationsEnabled else {
-                    delete(token: token, uid: uid)
-                    return
+                Task { @MainActor in
+                    let defaults = UserDefaults.standard
+                    // The account or preference may have changed while the Firestore write was in flight.
+                    guard Auth.auth().currentUser?.uid == uid, pushNotificationsEnabled else {
+                        delete(token: token, uid: uid)
+                        return
+                    }
+                    defaults.set(uid, forKey: registeredUIDKey)
+                    defaults.set(token, forKey: registeredTokenKey)
                 }
-                defaults.set(uid, forKey: registeredUIDKey)
-                defaults.set(token, forKey: registeredTokenKey)
             }
     }
 
@@ -167,13 +169,15 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         guard pushNotificationsEnabled else { return }
         UIApplication.shared.registerForRemoteNotifications()
 
-        guard let user = Auth.auth().currentUser else { return }
+        guard let uid = Auth.auth().currentUser?.uid else { return }
         Messaging.messaging().token { token, error in
-            guard let token,
-                  error == nil,
-                  Auth.auth().currentUser?.uid == user.uid,
-                  pushNotificationsEnabled else { return }
-            save(token: token, uid: user.uid)
+            Task { @MainActor in
+                guard let token,
+                      error == nil,
+                      Auth.auth().currentUser?.uid == uid,
+                      pushNotificationsEnabled else { return }
+                save(token: token, uid: uid)
+            }
         }
     }
 
@@ -197,7 +201,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         }
     }
 
-    func userNotificationCenter(
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
@@ -210,12 +214,16 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         completionHandler([.banner, .sound, .badge])
     }
 
-    func userNotificationCenter(
+    nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let payload = response.notification.request.content.userInfo
+        let fields = response.notification.request.content.userInfo
+        let nested = fields["data"] as? [String: Any]
+        let payload = ["type", "relatedId", "sourceEventId"].reduce(into: [String: String]()) { result, key in
+            result[key] = (fields[key] as? String) ?? (nested?[key] as? String)
+        }
         Task { @MainActor in
             PawlyPushRouter.shared.open(userInfo: payload)
         }
