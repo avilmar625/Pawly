@@ -537,7 +537,7 @@ struct CareView: View {
         do {
             async let p = pets.loadPassport(pet)
             async let t = pets.loadTasks(pet)
-            let values = try await(p, t)
+            let values = try await (p, t)
             guard !Task.isCancelled, pets.selectedPet == pet else { return }
             (passport, tasks) = values
             exportReady = true

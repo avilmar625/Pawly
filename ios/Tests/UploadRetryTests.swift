@@ -28,7 +28,7 @@ private actor Attempt {
         let first = try? await resolve()
         precondition(first == nil)
         async let a = resolve(), b = resolve()
-        let urls = try await[a, b]
+        let urls = try await [a, b]
         precondition(Set(urls) == ["https://example.org/photo"])
         await attempt.verify()
         print("A failed ownership write and concurrent retries reused one upload")

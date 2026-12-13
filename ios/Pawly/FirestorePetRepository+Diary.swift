@@ -26,7 +26,7 @@ extension FirestorePetRepository: PawlyDiaryRepository {
                     isGreaterThanOrEqualTo: Timestamp(seconds: 0, nanoseconds: 0)
                 )
                 .count.getAggregation(source: .server)
-                let counts = try await(all, dated)
+                let counts = try await (all, dated)
                 if counts.0.count == counts.1.count { field = "updatedAt" }
             } catch {
                 try Task.checkCancellation()

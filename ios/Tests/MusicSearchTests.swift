@@ -32,7 +32,7 @@ struct MusicSearchTests {
         let service = PawlyMusicSearchService(now: { clock.read() }, fetch: { try await fixture.respond($0) })
         async let first = service.search(" A & B ", country: "es")
         async let second = service.search("a & b", country: "ES")
-        let pair = try await(first, second)
+        let pair = try await (first, second)
         precondition(pair.0.count == 1 && pair.1.first?.title == "Paseo — Pawly")
         _ = try await service.search(" A & B ", country: "ES")
         let urls = await fixture.urls

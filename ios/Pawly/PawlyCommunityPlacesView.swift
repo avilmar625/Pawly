@@ -35,7 +35,7 @@ final class PawlyCommunityPlacesStore: ObservableObject {
                 .whereField("status", isEqualTo: "approved").limit(to: 100).getDocuments()
             async let ownSnapshot = Firestore.firestore().collection("communityPlaces")
                 .whereField("authorUid", isEqualTo: uid).limit(to: 100).getDocuments()
-            let (approvedResult, ownResult) = try await(approvedSnapshot, ownSnapshot)
+            let (approvedResult, ownResult) = try await (approvedSnapshot, ownSnapshot)
             approved = approvedResult.documents.compactMap(Self.mapPlace)
                 .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
             mine = ownResult.documents.compactMap(Self.mapPlace)

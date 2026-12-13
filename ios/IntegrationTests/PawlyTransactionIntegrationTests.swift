@@ -39,7 +39,7 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
         )
         async let insertFirst: Void = store.insert(first)
         async let insertSecond: Void = store.insert(second)
-        _ = try await(insertFirst, insertSecond)
+        _ = try await (insertFirst, insertSecond)
         let both = try await store.loadProfiles(uid: uid)
         XCTAssertEqual(Set(both.map(\.id)), ["one", "two"])
         var renamed = first

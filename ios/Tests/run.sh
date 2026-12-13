@@ -6,7 +6,7 @@ trap 'rm -rf "$artifacts"' EXIT
 run_test() {
     local name=$1
     shift
-    swiftc "$@" "Tests/${name}Tests.swift" -o "$artifacts/$name"
+    swiftc -swift-version 6 -strict-concurrency=complete "$@" "Tests/${name}Tests.swift" -o "$artifacts/$name"
     "$artifacts/$name"
 }
 run_test UploadContract Pawly/PawlyUploadContract.swift

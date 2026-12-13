@@ -28,7 +28,7 @@ final class PawlyModerationStore: ObservableObject {
         defer { isLoading = false }
         do {
             let user = try await verifiedAdminUser()
-            let (reportSnapshot, placeSnapshot) = try await(
+            let (reportSnapshot, placeSnapshot) = try await (
                 db.collection("reports").whereField("status", isEqualTo: "open").order(by: "createdAt").limit(to: 100)
                     .getDocuments(),
                 db.collection("communityPlaces").whereField("status", isEqualTo: "pending").limit(to: 100)

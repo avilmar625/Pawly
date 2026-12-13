@@ -1,9 +1,14 @@
-# Concurrencia estricta
+# Swift 6 y concurrencia estricta
 
-El target Pawly utiliza Swift 5 con SWIFT_STRICT_CONCURRENCY=complete. La prueba local de generación de SIL con Apple Swift 6.4.2 y las dependencias de Debug pasó en ambos modos de lenguaje (5 y 6). No sustituye a la compilación, firma ni pruebas con el Xcode de GitHub.
+Pawly, PawlyIntegrationTests y PawlyUITests usan el modo de lenguaje Swift 6 con `SWIFT_STRICT_CONCURRENCY=complete`. Los contratos que lanza `bash ios/Tests/run.sh` también se compilan en Swift 6. XcodeGen lee la configuración de `ios/project.yml`.
 
-En el módulo de la app se pasó de 63 diagnósticos a dos avisos de API, sin avisos de aislamiento pendientes en ese compilador.
+## Verificación local
 
-- Pawly/PawlyAppDelegate.swift:71 y :173. Firebase Messaging marca `token(completion:)` como obsoleto. El flujo actual requiere un token compatible con el Worker que utilizan iOS y Android. No cambiar al nuevo registro de instalaciones sin verificar el destinatario con FCM.
+Se compiló para simulador con servicios locales de demo-pawly. Pasaron 52 pruebas de integración, incluidas las transacciones concurrentes, la restauración y la paginación. El código de preparación de las pruebas de interfaz y los documentos de chat permanece en el actor principal. La prueba de transacciones refresca la sesión de Firebase sin transferir el objeto User entre actores.
 
-Mantener el idioma Swift 5 hasta validar el CI de la revisión con comprobación completa. Para probar el cambio futuro, en `ios/project.yml` cambiar únicamente `targets.Pawly.settings.base.SWIFT_VERSION` a `"6.0"`, regenerar con XcodeGen, verificar compilación y suites completas e inspeccionar las transacciones Firestore, cancelación de escuchas y cambios de cuenta. No desactivar la comprobación estricta ni ocultar avisos del SDK.
+## Avisos observados
+
+- En Pawly/PawlyAppDelegate.swift, líneas 71 y 173, Firebase Messaging marca `token(completion:)` como obsoleto. Antes de cambiar el registro hay que comprobar la entrega a los destinatarios de iOS y Android con el Worker.
+- En IntegrationTests/PawlyScreenLayoutTests.swift, línea 18, al medir PawlyMyPetView fuera de una escena real SwiftUI avisa de que SceneStorage usa su valor predeterminado. Esa prueba mide tamaño, no persistencia de escena.
+
+Quedan separadas la validación del nuevo commit en GitHub y las pruebas de firma, notificaciones y sesión en un iPhone físico.

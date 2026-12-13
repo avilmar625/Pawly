@@ -165,7 +165,7 @@ struct PawlyRecipientPicker: View {
                     let mine = db.collection("users").document(me)
                     async let a = mine.collection("blocked").getDocuments()
                     async let b = mine.collection("blockedBy").getDocuments()
-                    let blocks = try await(a, b)
+                    let blocks = try await (a, b)
                     let hidden = Set((blocks.0.documents + blocks.1.documents).map(\.documentID))
                     let chats = try await db.collection("conversations").whereField("participants", arrayContains: me)
                         .order(by: "updatedAt", descending: true).limit(to: 25).getDocuments()

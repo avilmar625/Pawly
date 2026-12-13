@@ -113,7 +113,7 @@ enum PawlyCommunityEvent {
         async let blockedAuthor = Firestore.firestore().collection("users").document(authorID).collection("blocked")
             .document(uid)
             .getDocument()
-        let (blocked, blockedBack) = try await(blockedByMe, blockedAuthor)
+        let (blocked, blockedBack) = try await (blockedByMe, blockedAuthor)
         guard !blocked.exists && !blockedBack.exists else { return nil }
         return Self.feedPost(document, uid: uid)
     }
