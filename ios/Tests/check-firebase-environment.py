@@ -22,7 +22,9 @@ def validate(settings):
         raise ValueError("Unexpected Firebase project for this configuration")
     if data.get("BUNDLE_ID") != settings["PRODUCT_BUNDLE_IDENTIFIER"]:
         raise ValueError("Wrong Firebase bundle ID")
-    if data.get("CLIENT_ID") != settings.get("GOOGLE_CLIENT_ID") or not data.get("CLIENT_ID"):
+    # Email-only staging is valid before Google OAuth has been enabled.
+    client = data.get("CLIENT_ID") or ""
+    if client != settings.get("GOOGLE_CLIENT_ID", "") or (release and not client):
         raise ValueError("Google sign-in client and Firebase app must belong to the same environment")
     origin = urlparse(settings.get("PAWLY_BACKEND_URL",""))
     host = "pawly-api" if release else "pawly-api-staging"

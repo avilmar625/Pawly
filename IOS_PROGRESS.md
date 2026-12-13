@@ -296,3 +296,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Emuladores.** El esquema compartido Pawly Emuladores activa los servicios locales solo al ejecutar en Debug del simulador. Pasó la compilación, se comprobó el XML de Run y se pudieron consultar Auth y Firestore con `tools/emulators/start.sh`. El esquema Pawly sigue separado.
 
 **Configuración.** En Debug la pantalla indica FirebaseDevelopment.plist y las claves de staging. Para Release identifica GoogleService-Info.plist. Los diagnósticos no muestran valores. Pasaron los contratos Swift de ambos entornos y las comprobaciones de estilo y traducción.
+
+**Diagnóstico.** Siete pruebas de ejemplo y ejecución real de `tools/staging/doctor.py`. Se verifican el plist, el proyecto, las reglas desplegadas, la configuración de App Check y la salud del Worker. `python3 -B tools/staging/sync.py` descarga el archivo y actualiza los ajustes ignorados por Git. En Debug se admite correo sin cliente OAuth si el proyecto aún no tiene Google. Release sigue exigiendo el cliente correcto.
