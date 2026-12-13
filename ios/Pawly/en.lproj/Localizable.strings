@@ -818,3 +818,6 @@
 "Activadas · radio de %lld km" = "On · %lld km radius";
 "Desactivadas" = "Off";
 "%@" = "%@";
+"Alertas de mascotas perdidas cerca de ti" = "Lost pet alerts near you";
+"Ficha de emergencia" = "Emergency information";
+"Rutinas de cuidado" = "Care routines";

@@ -316,11 +316,13 @@ struct PawlyHomeCareSection: View {
                                 .font(.subheadline.weight(.bold))
                                 .foregroundStyle(PawlyColors.ink)
                                 .lineLimit(1)
-                            Text(
-                                "\(upcoming.category) · \(upcoming.date.formatted(date: .abbreviated, time: upcoming.date == today ? .shortened : .omitted))"
+                            let category = Text(LocalizedStringKey(upcoming.category))
+                            let date = upcoming.date.formatted(
+                                date: .abbreviated, time: upcoming.date == today ? .shortened : .omitted
                             )
-                            .font(.caption)
-                            .foregroundStyle(PawlyColors.muted)
+                            Text("\(category) · \(date)")
+                                .font(.caption)
+                                .foregroundStyle(PawlyColors.muted)
                         }
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right")
