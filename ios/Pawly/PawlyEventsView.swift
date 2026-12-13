@@ -205,34 +205,30 @@ final class PawlyEventsStore: ObservableObject {
             throw PawlyEventError.emailVerificationRequired
         }
         let eventRef = db.collection("events").document(event.id)
-        let interestRef = eventRef.collection("interested").document(user.uid)
+        let uid = user.uid
+        let interestRef = eventRef.collection("interested").document(uid)
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            db.runTransaction({ transaction, errorPointer -> Any? in
-                do {
-                    let eventSnapshot = try transaction.getDocument(eventRef)
-                    let interestSnapshot = try transaction.getDocument(interestRef)
-                    guard eventSnapshot.exists else { throw PawlyEventError.eventNoLongerAvailable }
-                    let count = eventSnapshot.get("interestedCount") as? Int ?? 0
-                    if interestSnapshot.exists {
-                        transaction.deleteDocument(interestRef)
-                        transaction.updateData(["interestedCount": max(0, count - 1)], forDocument: eventRef)
-                    } else {
-                        transaction.setData([
-                            "uid": user.uid,
-                            "createdAt": FieldValue.serverTimestamp()
-                        ], forDocument: interestRef)
-                        transaction.updateData(["interestedCount": count + 1], forDocument: eventRef)
-                    }
-                    return nil
-                } catch {
-                    errorPointer?.pointee = error as NSError
-                    return nil
+        _ = try await db.pawlyTransaction(Void.self) { transaction, errorPointer in
+            do {
+                let eventSnapshot = try transaction.getDocument(eventRef)
+                let interestSnapshot = try transaction.getDocument(interestRef)
+                guard eventSnapshot.exists else { throw PawlyEventError.eventNoLongerAvailable }
+                let count = eventSnapshot.get("interestedCount") as? Int ?? 0
+                if interestSnapshot.exists {
+                    transaction.deleteDocument(interestRef)
+                    transaction.updateData(["interestedCount": max(0, count - 1)], forDocument: eventRef)
+                } else {
+                    transaction.setData([
+                        "uid": uid,
+                        "createdAt": FieldValue.serverTimestamp()
+                    ], forDocument: interestRef)
+                    transaction.updateData(["interestedCount": count + 1], forDocument: eventRef)
                 }
-            }, completion: { _, error in
-                if let error { continuation.resume(throwing: error) }
-                else { continuation.resume(returning: ()) }
-            })
+                return nil
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
         }
     }
 

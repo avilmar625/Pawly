@@ -126,25 +126,20 @@ struct PawlyGalleryPage {
     }
 
     private func updateOwnedPetProfiles(
-        _ transform: @escaping ([[String: Any]]) throws -> [[String: Any]]
+        _ transform: @escaping @Sendable ([[String: Any]]) throws -> [[String: Any]]
     ) async throws {
         guard let uid else { throw PawlyStoreError.notSignedIn }
         let userRef = db.collection("users").document(uid)
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            db.runTransaction({ transaction, errorPointer -> Any? in
-                do {
-                    let snapshot = try transaction.getDocument(userRef)
-                    let current = snapshot.data()?["dogProfiles"] as? [[String: Any]] ?? []
-                    transaction.updateData(["dogProfiles": try transform(current)], forDocument: userRef)
-                    return nil
-                } catch {
-                    errorPointer?.pointee = error as NSError
-                    return nil
-                }
-            }, completion: { _, error in
-                if let error { continuation.resume(throwing: error) }
-                else { continuation.resume(returning: ()) }
-            })
+        _ = try await db.pawlyTransaction(Void.self) { transaction, errorPointer in
+            do {
+                let snapshot = try transaction.getDocument(userRef)
+                let current = snapshot.data()?["dogProfiles"] as? [[String: Any]] ?? []
+                transaction.updateData(["dogProfiles": try transform(current)], forDocument: userRef)
+                return nil
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
         }
     }
 
@@ -219,9 +214,8 @@ struct PawlyGalleryPage {
     }
 
     func insert(_ pet: PawlyPet) async throws {
-        let value = encode(pet)
         try await updateOwnedPetProfiles { current in
-            current.filter { ($0["id"] as? String) != pet.id } + [value]
+            current.filter { ($0["id"] as? String) != pet.id } + [Self.encode(pet)]
         }
     }
 
@@ -250,18 +244,17 @@ struct PawlyGalleryPage {
             try await batch.commit()
             guard owner == uid else { return }
         }
-        let fields = encode(updated)
         try await updateOwnedPetProfiles { current in
             var profiles = current
             guard let index = profiles.firstIndex(where: { ($0["id"] as? String) == updated.id }) else {
                 throw PawlyStoreError.petNotFound
             }
-            profiles[index].merge(fields) { _, new in new }
+            profiles[index].merge(Self.encode(updated)) { _, new in new }
             return profiles
         }
     }
 
-    private func encode(_ pet: PawlyPet) -> [String: Any] {
+    nonisolated private static func encode(_ pet: PawlyPet) -> [String: Any] {
         [
             "id": pet.id,
             "name": pet.name,
