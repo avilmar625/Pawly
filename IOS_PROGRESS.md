@@ -276,3 +276,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Revisión de capturas.** Se encontraron contadores en castellano en las capturas inglesas. Se han corregido las claves de interpolación de Hoy y de los encabezados de sección en los siete idiomas y se verifica el contador inglés en la prueba de capturas. Pasaron 806 claves, estilo, contratos y la comprobación de concurrencia del módulo.
 
 **Encabezados localizados.** La comprobación de títulos reprodujo tres ausencias en las secciones de Salud y alertas. Se han traducido y se localiza el tipo del próximo cuidado en Hoy sin alterar los valores de Firestore. Pasaron 809 claves en siete idiomas, 461 textos directos, 69 opciones, contratos, estilo y la comprobación del módulo en Swift 6.
+
+### Ronda de cierre desde 6a09d40b · codex/ios-cierre-2026-12-c
+
+**Traducciones.** [Copias para revisión](docs/traducciones/README.md) con 809 claves por idioma y 30 términos contextualizados. Se compararon las 5.663 filas con los catálogos mediante plutil. Para regenerarlas, ejecutar `python3 ios/Tests/export-localizations.py`. Falta la revisión lingüística humana.
