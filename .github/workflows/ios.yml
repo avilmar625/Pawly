@@ -121,6 +121,10 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Validate distribution metadata in isolation
+        if: matrix.suite == 'unit'
+        run: python3 ios/ReleaseOptions/test_prepare.py
+
       - name: Generate Xcode project
         working-directory: ios
         run: |
