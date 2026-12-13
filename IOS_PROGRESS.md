@@ -294,3 +294,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ### Prueba en iPhone · codex/ios-probar-en-iphone
 
 **Emuladores.** El esquema compartido Pawly Emuladores activa los servicios locales solo al ejecutar en Debug del simulador. Pasó la compilación, se comprobó el XML de Run y se pudieron consultar Auth y Firestore con `tools/emulators/start.sh`. El esquema Pawly sigue separado.
+
+**Configuración.** En Debug la pantalla indica FirebaseDevelopment.plist y las claves de staging. Para Release identifica GoogleService-Info.plist. Los diagnósticos no muestran valores. Pasaron los contratos Swift de ambos entornos y las comprobaciones de estilo y traducción.

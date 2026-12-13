@@ -12,6 +12,7 @@
 </array>
 <key>PawlyAppleLogin</key><string>$(PAWLY_APPLE_LOGIN)</string>
 <key>FirebaseMessagingAutoInitEnabled</key><false/>
+<key>PawlyFirebaseProject</key><string>$(PAWLY_FIREBASE_PROJECT_ID)</string>
 <key>PAWLY_BACKEND_URL</key><string>$(PAWLY_BACKEND_URL)</string>
 <key>CLOUDINARY_CLOUD_NAME</key><string>$(CLOUDINARY_CLOUD_NAME)</string>
 <key>NSCameraUsageDescription</key><string>Pawly usa la cámara para fotografiar o grabar a tus mascotas.</string>

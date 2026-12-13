@@ -109,24 +109,35 @@ struct LoadingView: View {
 }
 
 struct FirebaseSetupView: View {
+    private let report = PawlySetupReport.current
+    private let guide = "https://github.com/avilmar625/Pawly/blob/codex/ios-probar-en-iphone/docs/IOS_PROBAR_EN_IPHONE.md"
+
     var body: some View {
-        ZStack {
-            PawlyColors.canvas.ignoresSafeArea()
-            VStack(spacing: 18) {
-                PawlyLogo()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PawlyLogo().frame(maxWidth: .infinity)
                 Text("Conecta Pawly con Firebase")
                     .font(.title2.bold()).foregroundStyle(PawlyColors.ink)
-                Text(
-                    "Añade GoogleService-Info.plist al proyecto iOS desde Firebase Console para activar el inicio de sesión y la sincronización."
-                )
-                .multilineTextAlignment(.center)
-                .foregroundStyle(PawlyColors.muted)
                 Label("Configuración pendiente", systemImage: "wrench.and.screwdriver")
-                    .font(.footnote.weight(.semibold)).foregroundStyle(PawlyColors.primary)
+                    .font(.headline).foregroundStyle(PawlyColors.primary)
+                Text(verbatim: "ios/" + report.settingsFile).font(.subheadline.bold())
+                ForEach(report.missing.isEmpty ? [report.firebaseFile] : report.missing, id: \.self) { issue in
+                    Label {
+                        Text(verbatim: issue).font(.callout.monospaced())
+                    } icon: { Image(systemName: "exclamationmark.circle") }
+                }
+                if let url = URL(string: guide) {
+                    Link(destination: url) {
+                        Label("setup.guide", systemImage: "book")
+                    }
+                    .padding(.vertical, 8)
+                }
             }
-            .padding(28)
+            .foregroundStyle(PawlyColors.ink)
+            .padding(22)
             .pawlyCard()
-            .padding(24)
+            .padding(18)
         }
+        .background(PawlyColors.canvas.ignoresSafeArea())
     }
 }

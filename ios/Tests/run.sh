@@ -19,4 +19,5 @@ run_test CareRecurrence Pawly/PawlyPetModels.swift
 run_test MusicContract Pawly/PawlyMusicSearchService.swift
 run_test MusicSearch Pawly/PawlyMusicSearchService.swift
 run_test Weight Pawly/PawlyWeight.swift
+run_test SetupReport Pawly/PawlySetupReport.swift
 python3 Tests/check-localizations.py
