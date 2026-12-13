@@ -28,9 +28,15 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
             photoURL: "",
             species: "Perro"
         )
-        var second = first
-        second.id = "two"
-        second.name = "Nora"
+        let second = PawlyPet(
+            id: "two",
+            name: "Nora",
+            breed: "",
+            age: "",
+            description: "",
+            photoURL: "",
+            species: "Perro"
+        )
         async let insertFirst: Void = store.insert(first)
         async let insertSecond: Void = store.insert(second)
         _ = try await(insertFirst, insertSecond)
@@ -44,6 +50,12 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
         XCTAssertEqual(remaining, [renamed])
     }
 
+    private static func refreshVerifiedSession() async throws {
+        let user = try XCTUnwrap(Auth.auth().currentUser)
+        try await user.reload()
+        _ = try await user.getIDToken(forcingRefresh: true)
+    }
+
     @MainActor func testEventInterestAndCounterCommitTogether() async throws {
         let uid = try await register()
         defer { try? Auth.auth().signOut() }
@@ -55,9 +67,7 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
         request.httpBody = try JSONSerialization.data(withJSONObject: ["localId": uid, "emailVerified": true])
         let (_, response) = try await URLSession.shared.data(for: request)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
-        let user = try XCTUnwrap(Auth.auth().currentUser)
-        try await user.reload()
-        _ = try await user.getIDToken(forcingRefresh: true)
+        try await Self.refreshVerifiedSession()
         let events = PawlyEventsStore()
         let item = PawlyEventItem(id: UUID().uuidString, title: "Paseo", description: "Paseo por el parque",
                                   category: "Ruta", location: "Parque", dateText: "Mañana",

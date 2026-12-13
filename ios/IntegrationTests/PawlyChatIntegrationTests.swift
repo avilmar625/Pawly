@@ -6,7 +6,7 @@ import FirebaseFirestore
 
 final class PawlyChatIntegrationTests: XCTestCase {
     // The emulator accepts a local fixture credential for setup. The store always uses the signed-in SDK.
-    private func seed(_ documents: [(String, [String: Any])], delete: Bool = false) async throws {
+    @MainActor private func seed(_ documents: [(String, [String: Any])], delete: Bool = false) async throws {
         let base = "projects/demo-pawly/databases/(default)/documents"
         let url = try XCTUnwrap(URL(string: "http://127.0.0.1:8080/v1/" + base + ":commit"))
         var request = URLRequest(url: url)

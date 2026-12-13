@@ -2,8 +2,8 @@ import UIKit
 import XCTest
 
 final class PawlyPetNavigationUITests: XCTestCase {
-    private func send(to url: URL, method: String, body: [String: Any],
-                      token: String? = nil) async throws -> [String: Any]
+    @MainActor private func send(to url: URL, method: String, body: [String: Any],
+                                 token: String? = nil) async throws -> [String: Any]
     {
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -19,7 +19,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
-    private func seedDetails(_ root: URL, fixture: PawlyStoreFixture) async throws {
+    @MainActor private func seedDetails(_ root: URL, fixture: PawlyStoreFixture) async throws {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"

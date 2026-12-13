@@ -1,7 +1,7 @@
 import XCTest
 
 final class PawlyAuthenticationUITests: XCTestCase {
-    func testPasswordSurvivesVisibilityAndModeChanges() {
+    @MainActor func testPasswordSurvivesVisibilityAndModeChanges() {
         let app = XCUIApplication()
         app.launchArguments = ["-PawlyLocalEmulators", "-PawlyResetTestSession"]
         app.launch()
