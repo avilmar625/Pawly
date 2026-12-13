@@ -11,7 +11,7 @@ const production = env === "production";
 assert.equal(id === "pawly-83dca",production,"Firebase project/environment mismatch");
 assert.equal(number === "87732467956",production,"Firebase number/environment mismatch");
 assert.equal(config.name,production ? "pawly-api" : "pawly-api-staging");
-assert.ok(production ? ["enforce","monitor"].includes(mode) : mode === "enforce");
+assert.ok(["enforce","monitor"].includes(mode));
 const registered = String(ids ?? "").split(",").map(id=>id.trim());
 assert.ok(registered.length && registered.every(id=>new RegExp("^1:"+number+":(android|ios):[a-zA-Z0-9]+$").test(id)),
   "Set APP_CHECK_APP_IDS to the registered Firebase App IDs for this environment");

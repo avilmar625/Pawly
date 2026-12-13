@@ -103,6 +103,10 @@ schemes:
     build:
       targets:
         Pawly: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "-FIRDebugEnabled": true
     test:
       commandLineArguments:
         "-PawlyLocalEmulators": true

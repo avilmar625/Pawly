@@ -38,10 +38,10 @@ workers_dev = true
 crons = ["* * * * *"]
 
 [env.staging.vars]
-FIREBASE_PROJECT_ID = "REPLACE_STAGING_PROJECT"
-FIREBASE_PROJECT_NUMBER = "REPLACE_STAGING_NUMBER"
-APP_CHECK_APP_IDS = ""
-APP_CHECK_MODE = "enforce"
+FIREBASE_PROJECT_ID = "pawly-staging-avilmar625"
+FIREBASE_PROJECT_NUMBER = "50662028388"
+APP_CHECK_APP_IDS = "1:50662028388:android:db3a7273ec7318f4f11b71,1:50662028388:ios:1f315deb7da6a9fef11b71"
+APP_CHECK_MODE = "monitor"
 
 [[env.staging.ratelimits]]
 name = "UPLOAD_LIMIT"
