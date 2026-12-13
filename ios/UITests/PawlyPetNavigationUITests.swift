@@ -187,12 +187,14 @@ final class PawlyPetNavigationUITests: XCTestCase {
             ]
         }
         app.launch()
-        XCTAssertTrue(header.waitForExistence(timeout: 20))
-        if empty { return (app, header) }
-        let loaded = NSPredicate(format: "value == %@ OR value == %@", "Uma", "Nora")
-        let petReady = XCTNSPredicateExpectation(predicate: loaded, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [petReady], timeout: 12), .completed)
-        return (app, header)
+        // A new launch creates a new accessibility tree. Match the loaded profile in one snapshot.
+        let selection = app.buttons.matching(identifier: "pet.selection")
+        let ready = empty ? selection.firstMatch : selection.matching(
+            NSPredicate(format: "value == %@ OR value == %@", "Uma", "Nora")
+        ).firstMatch
+        XCTAssertTrue(ready.waitForExistence(timeout: 30), "Expected pet selector after restoring the session")
+        let restoredHeader = selection.firstMatch
+        return (app, restoredHeader)
     }
 
     @MainActor func testMainNavigationAdaptsToDevice() async throws {
