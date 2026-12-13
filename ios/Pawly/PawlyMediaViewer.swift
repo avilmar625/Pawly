@@ -297,56 +297,88 @@ struct PawlyPetGallery: View {
         }
     }
 
+    @State private var highlighted: PawlyMediaItem?
+
     var body: some View {
-        ScrollView {
-            HStack {
-                Picker("Filtrar", selection: $filter) { Text("Todos").tag(0)
-                    Text("Fotografía").tag(1)
-                    Text("Vídeo").tag(2)
-                }.pickerStyle(.menu)
-                Spacer()
-                Button { newest.toggle()
-                    Task {
-                        await load()
+        let items = visible
+        let selection = highlighted.flatMap { items.contains($0) ? $0 : nil } ?? items.first
+        PawlyListDetail(identifier: "gallery") { wide in
+            ScrollView {
+                HStack {
+                    Picker("Filtrar", selection: $filter) { Text("Todos").tag(0)
+                        Text("Fotografía").tag(1)
+                        Text("Vídeo").tag(2)
+                    }.pickerStyle(.menu)
+                    Spacer()
+                    Button { newest.toggle()
+                        Task {
+                            await load()
+                        }
+                    } label: { Label(
+                        newest ? "Más recientes" : "Más antiguos",
+                        systemImage: "arrow.up.arrow.down"
+                    ) }.disabled(busy)
+                }
+                if adding {
+                    PawlyMediaActions { PawlyDraftButtons(draft: image, video: false)
+                        PawlyDraftButtons(draft: clip, video: true)
                     }
-                } label: { Label(
-                    newest ? "Más recientes" : "Más antiguos",
-                    systemImage: "arrow.up.arrow.down"
-                ) }.disabled(busy)
-            }
-            if adding {
-                PawlyMediaActions { PawlyDraftButtons(draft: image, video: false)
-                    PawlyDraftButtons(draft: clip, video: true)
+                    PawlyDraftPreview(draft: image)
+                    PawlyDraftPreview(draft: clip)
+                    Button("Guardar") { Task {
+                        await save()
+                    } }
+                    .disabled(busy || image.loading || clip
+                        .loading || (!image.hasAttachment && !clip.hasAttachment))
                 }
-                PawlyDraftPreview(draft: image)
-                PawlyDraftPreview(draft: clip)
-                Button("Guardar") { Task {
-                    await save()
-                } }
-                .disabled(busy || image.loading || clip.loading || (!image.hasAttachment && !clip.hasAttachment))
-            }
-            if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red)
-                Button("Reintentar") { Task {
-                    await load()
-                } }.disabled(busy)
-            }
-            if busy { ProgressView() }
-            let items = visible
-            if !busy && error == nil && items.isEmpty && !more {
-                Text("gallery.empty").foregroundStyle(.secondary).padding()
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 3)], spacing: 3) {
-                ForEach(items, id: \.self) { item in
-                    Color.clear.aspectRatio(1, contentMode: .fit).overlay {
-                        if item.isVideo { PawlyVideoPreview(url: item.url).poster }
-                        else { PawlyThumbnail(url: item.url, width: 360) }
-                    }.clipped().modifier(PawlyMediaLink(item: item, items: items))
+                if let error { Text(LocalizedStringKey(error)).foregroundStyle(.red)
+                    Button("Reintentar") { Task {
+                        await load()
+                    } }.disabled(busy)
                 }
+                if busy { ProgressView() }
+                if !busy && error == nil && items.isEmpty && !more {
+                    Text("gallery.empty").foregroundStyle(.secondary).padding()
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 3)], spacing: 3) {
+                    ForEach(items, id: \.self) { item in
+                        let thumbnail = Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+                            if item.isVideo { PawlyVideoPreview(url: item.url).poster }
+                            else { PawlyThumbnail(url: item.url, width: 360) }
+                        }.clipped()
+                        if wide {
+                            Button { highlighted = item } label: { thumbnail.contentShape(Rectangle()) }
+                                .buttonStyle(.plain)
+                                .overlay(Rectangle().strokeBorder(
+                                    selection == item ? PawlyColors.primary : .clear,
+                                    lineWidth: 3
+                                ).allowsHitTesting(false))
+                                .accessibilityLabel(item.isVideo ? "Vídeo" : "Fotografía")
+                                .accessibilityIdentifier("gallery.select")
+                                .accessibilityAddTraits(selection == item ? .isSelected : [])
+                        } else { thumbnail.modifier(PawlyMediaLink(item: item, items: items)) }
+                    }
+                }
+                if more { Button("Cargar más") { Task {
+                    await load(next: true)
+                } }.disabled(busy) }
+            }.padding(.horizontal)
+        } detail: {
+            if let item = selection {
+                Color.clear.aspectRatio(1, contentMode: .fit).overlay {
+                    if item.isVideo { PawlyVideoPreview(url: item.url).poster }
+                    else { PawlyThumbnail(url: item.url, width: 1200) }
+                }.clipped().modifier(PawlyMediaLink(item: item, items: items))
+                    .accessibilityIdentifier("gallery.open")
+                if let date = dates[item], date != .distantPast {
+                    Text(date, format: .dateTime.day().month(.wide).year()).font(.headline)
+                        .accessibilityIdentifier("gallery.date")
+                }
+            } else if !busy {
+                Label("Galería", systemImage: "photo.on.rectangle").font(.headline)
+                Text("gallery.empty").foregroundStyle(.secondary)
             }
-            if more { Button("Cargar más") { Task {
-                await load(next: true)
-            } }.disabled(busy) }
-        }.padding(.horizontal).navigationTitle("Galería").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Galería").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button { adding.toggle() } label: { Label("Añadir", systemImage: "plus") } }
             .task(id: pet) { await load() }
     }

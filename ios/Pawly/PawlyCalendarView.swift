@@ -55,6 +55,7 @@ struct PawlyCalendarView: View {
     @ObservedObject private var reminders = PawlyReminderStore.shared
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    @AppStorage("pawly.language") private var language = "es"
     @State private var passport: [PawlyPassportEntry] = []
     @State private var tasks: [PawlyCareTask] = []
     @State private var diary: [PawlyDiaryEntry] = []
@@ -206,8 +207,17 @@ struct PawlyCalendarView: View {
                                         .joined(separator: "/") || (!past && !calendar.isDateInToday(item.date)))
                             }
                         }
+                        if wide {
+                            let fields = detailFields(item)
+                            if !fields.isEmpty {
+                                Text(verbatim: fields.joined(separator: " · ")).font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Divider()
+                        }
                     }
-                    if careOnly {
+                    if careOnly || (wide && !tasks.isEmpty) {
                         Text("Próximas actuaciones").font(.headline).accessibilityAddTraits(.isHeader)
                         ForEach(
                             (1 ... 7).compactMap { calendar.date(byAdding: .day, value: $0, to: day) },
@@ -331,10 +341,19 @@ struct PawlyCalendarView: View {
         }
     }
 
+    private func detailFields(_ item: AgendaItem) -> [String] {
+        let categories = item.kind == .routine ? 2 : 1
+        return item.details.enumerated().compactMap { index, text in
+            guard !text.isEmpty, text != item.routine?.time else { return nil }
+            return index < categories ? PawlyLanguage.text(text, language: language) : text
+        }
+    }
+
     private func monthButton(_ step: Int) -> some View {
         Button {
             if let month = calendar.dateInterval(of: .month, for: day)?.start {
-                day = calendar.date(byAdding: .month, value: step, to: month) ?? day
+                let destination = calendar.date(byAdding: .month, value: step, to: month) ?? day
+                day = calendar.isDate(destination, equalTo: Date(), toGranularity: .month) ? Date() : destination
             }
         } label: { Image(systemName: step < 0 ? "chevron.left" : "chevron.right").frame(width: 44, height: 44) }
             .buttonStyle(.borderless).accessibilityLabel(step < 0 ? "Mes anterior" : "Mes siguiente")

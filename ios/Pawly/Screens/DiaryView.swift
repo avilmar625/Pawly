@@ -72,6 +72,42 @@ struct DiaryView: View {
         }
     }
 
+    @State private var highlightedID: String?
+    private var highlighted: PawlyDiaryEntry? {
+        filteredEntries.first { $0.id == highlightedID } ?? filteredEntries.first
+    }
+    private func memory(_ entry: PawlyDiaryEntry, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entry.title.isEmpty ? "Un recuerdo especial" : entry.title)
+                        .font(.headline)
+                    Text(
+                        "\(Text(LocalizedStringKey(entry.category))) · \(entry.date ?? entry.updatedAt ?? Date(), format: .dateTime.day().month(.abbreviated).year())"
+                    )
+                    .font(.caption).foregroundStyle(PawlyColors.primary)
+                }
+                Spacer()
+                Image(systemName: "pawprint.fill").foregroundStyle(PawlyColors.primary)
+                    .padding(9).background(PawlyColors.mint, in: Circle())
+            }
+            if !compact {
+                if !entry.text
+                    .isEmpty
+                {
+                    Text(entry.text).font(.subheadline).foregroundStyle(PawlyColors.ink)
+                }
+                PawlyDiaryGallery(
+                    photos: entry.photos,
+                    videos: entry.videoURLs,
+                    order: entry.mediaOrder
+                )
+
+            }
+        }
+        .padding(.vertical, 5)
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -82,175 +118,181 @@ struct DiaryView: View {
                         detail: "Añade una mascota para guardar recuerdos."
                     )
                 } else {
-                    List {
-                        Section {
-                            Button {
-                                editorExpanded.toggle()
-                                UserDefaults.standard.set(editorExpanded, forKey: editorStorageKey)
-                            } label: {
-                                HStack {
-                                    Label("Un recuerdo nuevo", systemImage: "book.closed.fill")
-                                    Spacer()
-                                    Image(systemName: editorExpanded ? "chevron.up" : "chevron.down")
-                                }
-                            }.buttonStyle(.borderless)
-                            if editorExpanded {
-                                TextField("Título del recuerdo", text: $title)
-                                    .textInputAutocapitalization(.sentences).textFieldStyle(.roundedBorder)
-                                TextField(
-                                    "Cuenta qué habéis hecho y qué lo hizo especial…",
-                                    text: $note,
-                                    axis: .vertical
-                                )
-                                .lineLimit(3 ... 7).textFieldStyle(.roundedBorder)
-                                Picker("Categoría", selection: $category) {
-                                    ForEach(
-                                        ["Paseos", "Viajes", "Juegos", "Amigos", "Celebraciones", "Otros"],
-                                        id: \.self
-                                    ) { Text(LocalizedStringKey($0)) }
-                                }
-                                .pickerStyle(.menu).buttonStyle(.borderless)
-                                DatePicker("Fecha del recuerdo", selection: $date, displayedComponents: .date)
-                                PawlyMediaActions {
-                                    PhotosPicker(
-                                        selection: $selectedPhotos,
-                                        maxSelectionCount: max(1, 8 - cameraPhotos.count),
-                                        selectionBehavior: .ordered,
-                                        matching: .images
-                                    ) {
-                                        Label("Elegir de la galería", systemImage: "photo")
-                                    }.buttonStyle(.borderless).disabled(cameraPhotos.count >= 8)
-                                    PawlyCameraButton(requestCapture: $launchCamera) { data in
-                                        if selectedPhotos.count + cameraPhotos.count < 8 { cameraPhotos.append(data) }
-                                    }
-                                    .disabled(selectedPhotos.count + cameraPhotos.count >= 8)
-                                    PhotosPicker(
-                                        selection: $pickedClips,
-                                        maxSelectionCount: max(1, 8 - recordedClips.count),
-                                        selectionBehavior: .ordered,
-                                        matching: .videos
-                                    ) {
-                                        Label("Elegir vídeo", systemImage: "film")
-                                    }.disabled(recordedClips.count >= 8)
-                                    PawlyCameraButton(kind: .video, label: "Grabar vídeo") { data in
-                                        guard pickedClips.count + recordedClips.count < 8 else { return }
-                                        do {
-                                            recordedClips.append(try PawlyRecordedClip(data: data))
-                                        }
-                                        catch {
-                                            self.error = PawlyServiceMessage.key(for: error)
-                                        }
-                                    }.disabled(pickedClips.count + recordedClips.count >= 8)
-                                }.disabled(busy)
-                                if selectedPhotos.count + cameraPhotos.count > 0 {
-                                    PawlyPhotoSelection(gallery: $selectedPhotos, camera: $cameraPhotos)
-                                    LabeledContent(
-                                        "Fotografías seleccionadas",
-                                        value: "\(selectedPhotos.count + cameraPhotos.count)/8"
-                                    )
-                                    Button("Quitar selección", role: .destructive) { selectedPhotos = []
-                                        cameraPhotos = []
-                                    }.buttonStyle(.borderless)
-                                }
-
-                                if !pickedClips.isEmpty || !recordedClips.isEmpty {
+                    PawlyListDetail(identifier: "diary") { wide in
+                        let activeID = wide ? highlighted?.id : nil
+                        List {
+                            Section {
+                                Button {
+                                    editorExpanded.toggle()
+                                    UserDefaults.standard.set(editorExpanded, forKey: editorStorageKey)
+                                } label: {
                                     HStack {
-                                        LabeledContent("Vídeo", value: "\(pickedClips.count + recordedClips.count)/8")
-                                        Button(role: .destructive) { pickedClips = []
-                                            recordedClips = []
-                                        } label: {
-                                            Label("Quitar", systemImage: "trash").labelStyle(.iconOnly)
-                                        }
-                                    }.disabled(busy)
-                                }
-
-                            }
-                        }
-                        Section {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Button { searchOpen.toggle()
-                                        if !searchOpen { search = "" }
-                                    } label: { Image(systemName: "magnifyingglass") }
-                                        .accessibilityLabel("Buscar").buttonStyle(.borderless)
-                                    if searchOpen { TextField("Buscar", text: $search).textFieldStyle(.roundedBorder) }
-                                    Picker("Filtrar recuerdos", selection: $diaryFilter) {
-                                        ForEach(diaryCategories, id: \.self) { Text(LocalizedStringKey($0)).tag($0) }
-                                    }.pickerStyle(.menu).labelsHidden().lineLimit(1)
-                                    Spacer(minLength: 2)
-                                    Button { newestFirst.toggle() } label: {
-                                        Label(
-                                            newestFirst ? "Más recientes" : "Más antiguos",
-                                            systemImage: newestFirst ? "arrow.down" : "arrow.up"
-                                        ).labelStyle(.iconOnly)
-                                            .font(.caption.weight(.semibold))
-                                    }.buttonStyle(.borderless)
-                                }
-                            }
-                        }
-                        if filteredEntries.isEmpty && !loadingPage && error == nil && cursor == nil {
-                            Section {
-                                VStack(spacing: 8) {
-                                    Image(systemName: "book.closed.fill").font(.title2)
-                                        .foregroundStyle(PawlyColors.primary)
-                                    Text(entries
-                                        .isEmpty ? "Todavía no hay recuerdos. El primero siempre es especial." :
-                                        "No hay recuerdos de esta categoría.")
-                                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                                }.frame(maxWidth: .infinity).padding(.vertical, 18)
-                            }
-                        } else {
-                            Section {
-                                ForEach(filteredEntries) { entry in
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: 3) {
-                                                Text(entry.title.isEmpty ? "Un recuerdo especial" : entry.title)
-                                                    .font(.headline)
-                                                Text(
-                                                    "\(Text(LocalizedStringKey(entry.category))) · \(entry.date ?? entry.updatedAt ?? Date(), format: .dateTime.day().month(.abbreviated).year())"
-                                                )
-                                                .font(.caption).foregroundStyle(PawlyColors.primary)
-                                            }
-                                            Spacer()
-                                            Image(systemName: "pawprint.fill").foregroundStyle(PawlyColors.primary)
-                                                .padding(9).background(PawlyColors.mint, in: Circle())
-                                        }
-                                        if !entry.text
-                                            .isEmpty
-                                        {
-                                            Text(entry.text).font(.subheadline).foregroundStyle(PawlyColors.ink)
-                                        }
-                                        PawlyDiaryGallery(
-                                            photos: entry.photos,
-                                            videos: entry.videoURLs,
-                                            order: entry.mediaOrder
-                                        )
-
+                                        Label("Un recuerdo nuevo", systemImage: "book.closed.fill")
+                                        Spacer()
+                                        Image(systemName: editorExpanded ? "chevron.up" : "chevron.down")
                                     }
-                                    .padding(.vertical, 5)
-                                    .swipeActions { Button(role: .destructive) { remove(entry) } label: { Label(
-                                        "Eliminar",
-                                        systemImage: "trash"
-                                    ) } }
+                                }.buttonStyle(.borderless)
+                                if editorExpanded {
+                                    TextField("Título del recuerdo", text: $title)
+                                        .textInputAutocapitalization(.sentences).textFieldStyle(.roundedBorder)
+                                    TextField(
+                                        "Cuenta qué habéis hecho y qué lo hizo especial…",
+                                        text: $note,
+                                        axis: .vertical
+                                    )
+                                    .lineLimit(3 ... 7).textFieldStyle(.roundedBorder)
+                                    Picker("Categoría", selection: $category) {
+                                        ForEach(
+                                            ["Paseos", "Viajes", "Juegos", "Amigos", "Celebraciones", "Otros"],
+                                            id: \.self
+                                        ) { Text(LocalizedStringKey($0)) }
+                                    }
+                                    .pickerStyle(.menu).buttonStyle(.borderless)
+                                    DatePicker("Fecha del recuerdo", selection: $date, displayedComponents: .date)
+                                    PawlyMediaActions {
+                                        PhotosPicker(
+                                            selection: $selectedPhotos,
+                                            maxSelectionCount: max(1, 8 - cameraPhotos.count),
+                                            selectionBehavior: .ordered,
+                                            matching: .images
+                                        ) {
+                                            Label("Elegir de la galería", systemImage: "photo")
+                                        }.buttonStyle(.borderless).disabled(cameraPhotos.count >= 8)
+                                        PawlyCameraButton(requestCapture: $launchCamera) { data in
+                                            if selectedPhotos.count + cameraPhotos
+                                                .count < 8 { cameraPhotos.append(data) }
+                                        }
+                                        .disabled(selectedPhotos.count + cameraPhotos.count >= 8)
+                                        PhotosPicker(
+                                            selection: $pickedClips,
+                                            maxSelectionCount: max(1, 8 - recordedClips.count),
+                                            selectionBehavior: .ordered,
+                                            matching: .videos
+                                        ) {
+                                            Label("Elegir vídeo", systemImage: "film")
+                                        }.disabled(recordedClips.count >= 8)
+                                        PawlyCameraButton(kind: .video, label: "Grabar vídeo") { data in
+                                            guard pickedClips.count + recordedClips.count < 8 else { return }
+                                            do {
+                                                recordedClips.append(try PawlyRecordedClip(data: data))
+                                            }
+                                            catch {
+                                                self.error = PawlyServiceMessage.key(for: error)
+                                            }
+                                        }.disabled(pickedClips.count + recordedClips.count >= 8)
+                                    }.disabled(busy)
+                                    if selectedPhotos.count + cameraPhotos.count > 0 {
+                                        PawlyPhotoSelection(gallery: $selectedPhotos, camera: $cameraPhotos)
+                                        LabeledContent(
+                                            "Fotografías seleccionadas",
+                                            value: "\(selectedPhotos.count + cameraPhotos.count)/8"
+                                        )
+                                        Button("Quitar selección", role: .destructive) { selectedPhotos = []
+                                            cameraPhotos = []
+                                        }.buttonStyle(.borderless)
+                                    }
+
+                                    if !pickedClips.isEmpty || !recordedClips.isEmpty {
+                                        HStack {
+                                            LabeledContent(
+                                                "Vídeo",
+                                                value: "\(pickedClips.count + recordedClips.count)/8"
+                                            )
+                                            Button(role: .destructive) { pickedClips = []
+                                                recordedClips = []
+                                            } label: {
+                                                Label("Quitar", systemImage: "trash").labelStyle(.iconOnly)
+                                            }
+                                        }.disabled(busy)
+                                    }
+
                                 }
                             }
+                            Section {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    HStack {
+                                        Button { searchOpen.toggle()
+                                            if !searchOpen { search = "" }
+                                        } label: { Image(systemName: "magnifyingglass") }
+                                            .accessibilityLabel("Buscar").buttonStyle(.borderless)
+                                        if searchOpen {
+                                            TextField("Buscar", text: $search).textFieldStyle(.roundedBorder)
+                                        }
+                                        Picker("Filtrar recuerdos", selection: $diaryFilter) {
+                                            ForEach(diaryCategories, id: \.self) { Text(LocalizedStringKey($0)).tag($0)
+                                            }
+                                        }.pickerStyle(.menu).labelsHidden().lineLimit(1)
+                                        Spacer(minLength: 2)
+                                        Button { newestFirst.toggle() } label: {
+                                            Label(
+                                                newestFirst ? "Más recientes" : "Más antiguos",
+                                                systemImage: newestFirst ? "arrow.down" : "arrow.up"
+                                            ).labelStyle(.iconOnly)
+                                                .font(.caption.weight(.semibold))
+                                        }.buttonStyle(.borderless)
+                                    }
+                                }
+                            }
+                            if filteredEntries.isEmpty && !loadingPage && error == nil && cursor == nil {
+                                Section {
+                                    VStack(spacing: 8) {
+                                        Image(systemName: "book.closed.fill").font(.title2)
+                                            .foregroundStyle(PawlyColors.primary)
+                                        Text(entries
+                                            .isEmpty ? "Todavía no hay recuerdos. El primero siempre es especial." :
+                                            "No hay recuerdos de esta categoría.")
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                            .multilineTextAlignment(.center)
+                                    }.frame(maxWidth: .infinity).padding(.vertical, 18)
+                                }
+                            } else {
+                                Section {
+                                    ForEach(filteredEntries) { entry in
+                                        Group {
+                                            if wide {
+                                                Button { highlightedID = entry.id } label: {
+                                                    memory(entry, compact: true)
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .accessibilityIdentifier("diary.select." + entry.id)
+                                                .accessibilityAddTraits(activeID == entry
+                                                    .id ? .isSelected : [])
+                                            } else { memory(entry, compact: false) }
+                                        }
+                                        .listRowBackground(wide && activeID == entry.id ? PawlyColors.mint : nil)
+                                        .swipeActions { Button(role: .destructive) { remove(entry) } label: { Label(
+                                            "Eliminar",
+                                            systemImage: "trash"
+                                        ) } }
+                                    }
+                                }
+                            }
+                            if loadingPage { ProgressView() }
+                            else if let error {
+                                Text(LocalizedStringKey(error)).foregroundStyle(.red)
+                                Button("Reintentar") { Task {
+                                    await load(more: cursor != nil)
+                                } }
+                            } else if cursor != nil {
+                                Button("Cargar más") { Task {
+                                    await load(more: true)
+                                } }
+                            }
                         }
-                        if loadingPage { ProgressView() }
-                        else if let error {
-                            Text(LocalizedStringKey(error)).foregroundStyle(.red)
-                            Button("Reintentar") { Task {
-                                await load(more: cursor != nil)
-                            } }
-                        } else if cursor != nil {
-                            Button("Cargar más") { Task {
-                                await load(more: true)
-                            } }
+                        .listStyle(.plain).refreshable { await load() }
+                        .task(id: needsCompleteDiary) {
+                            if needsCompleteDiary && cursor != nil { await load() }
                         }
-                    }
-                    .listStyle(.plain).refreshable { await load() }
-                    .task(id: needsCompleteDiary) {
-                        if needsCompleteDiary && cursor != nil { await load() }
+                    } detail: {
+                        if let entry = highlighted {
+                            memory(entry, compact: false)
+                        } else if !loadingPage {
+                            Label("Diario", systemImage: "book.closed.fill").font(.headline)
+                            Text(entries
+                                .isEmpty ? "Todavía no hay recuerdos. El primero siempre es especial." :
+                                "No hay recuerdos de esta categoría.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

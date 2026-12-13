@@ -10,9 +10,7 @@ struct PawlyDayColumns<Primary: View, Detail: View>: View {
 
     var body: some View {
         GeometryReader { bounds in
-            if UIDevice.current.userInterfaceIdiom == .pad && bounds.size.width >= 680 &&
-                !typeSize.isAccessibilitySize
-            {
+            if PawlyColumnLayout.isWide(bounds.size.width, typeSize) {
                 HStack(alignment: .top, spacing: 0) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: spacing) { primary(true) }
@@ -41,6 +39,39 @@ struct PawlyDayColumns<Primary: View, Detail: View>: View {
                     .frame(maxWidth: .infinity)
                 }
                 .accessibilityIdentifier(identifier + ".scroll")
+            }
+        }
+    }
+}
+
+@MainActor private enum PawlyColumnLayout {
+    static func isWide(_ width: CGFloat, _ typeSize: DynamicTypeSize) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && width >= 680 && !typeSize.isAccessibilitySize
+    }
+}
+
+/// Keep native List sections, editing and swipe actions in the primary pane.
+struct PawlyListDetail<Primary: View, Detail: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let identifier: String
+    @ViewBuilder let primary: (Bool) -> Primary
+    @ViewBuilder let detail: () -> Detail
+
+    var body: some View {
+        GeometryReader { bounds in
+            if PawlyColumnLayout.isWide(bounds.size.width, typeSize) {
+                HStack(alignment: .top, spacing: 0) {
+                    primary(true).frame(width: bounds.size.width * 0.49)
+                    Divider()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) { detail() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(18)
+                    }
+                    .accessibilityIdentifier(identifier + ".detail")
+                }
+            } else {
+                primary(false)
             }
         }
     }
