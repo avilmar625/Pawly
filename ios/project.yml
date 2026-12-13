@@ -87,6 +87,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexvilarrubla.pawly.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Pawly
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(PAWLY_SCREENSHOT_FLAG)"
   PawlyIntegrationTests:
     type: bundle.unit-test
     platform: iOS

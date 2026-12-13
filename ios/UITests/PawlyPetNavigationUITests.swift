@@ -19,28 +19,25 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
-    private func seedDetails(_ root: URL, english: Bool) async throws {
+    private func seedDetails(_ root: URL, fixture: PawlyStoreFixture) async throws {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         for index in 0 ... 1 {
             let when = Calendar.current.date(byAdding: .day, value: -index, to: Date()) ?? Date()
-            let health = english ? ["Annual checkup", "Vaccination"] : ["Revisión anual", "Vacunación"]
-            let titles = english ? ["A morning in the park", "Our first hike"] : [
-                "Una mañana en el parque",
-                "Nuestra primera excursión"
-            ]
-            let stories = english ? ["We found a new path by the lake.", "We walked up to the lookout."] :
-                ["Descubrimos un sendero junto al lago.", "Subimos hasta el mirador."]
             _ = try await send(to: root.appendingPathComponent("passport/entry" + String(index)),
                                method: "PATCH", body: ["fields": [
-                                   "title": ["stringValue": health[index]],
+                                   "title": ["stringValue": fixture.health[index]],
                                    "type": ["stringValue": index == 0 ? "Revisión" : "Vacuna"],
                                    "date": ["stringValue": formatter.string(from: when)],
                                    "clinic": ["stringValue": "Canis"]
                                ]], token: "owner")
-            let entry: [String: Any] = ["title": titles[index], "text": stories[index], "category": "Paseos",
-                                        "date": Int64(when.timeIntervalSince1970 * 1000)]
+            let entry: [String: Any] = [
+                "title": fixture.titles[index],
+                "text": fixture.stories[index],
+                "category": "Paseos",
+                "date": Int64(when.timeIntervalSince1970 * 1000)
+            ]
             let data = try JSONSerialization.data(withJSONObject: entry)
             let stamp = ISO8601DateFormatter().string(from: when)
             _ = try await send(to: root.appendingPathComponent("diary/story" + String(index)),
@@ -63,7 +60,8 @@ final class PawlyPetNavigationUITests: XCTestCase {
         chat: Bool = false,
         empty: Bool = false,
         routines: Bool = false,
-        fixtures: Bool = false
+        fixtures: Bool = false,
+        storeLanguage: String? = nil
     ) async throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
         let email = "ui-\(UUID().uuidString)@example.test"
@@ -106,6 +104,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
             "isPublic": ["booleanValue": false],
             "dogProfiles": ["arrayValue": ["values": pets]]
         ]], token: "owner")
+        let fixture = PawlyStoreFixture(storeLanguage ?? "es")
         if large || routines {
             for name in ["Uma", "Nora"] {
                 var root = profile.appendingPathComponent("petCare/" + name)
@@ -136,14 +135,14 @@ final class PawlyPetNavigationUITests: XCTestCase {
                 }
                 let routine = root.appendingPathComponent("tasks/walk")
                 _ = try await send(to: routine, method: "PATCH", body: ["fields": [
-                    "title": ["stringValue": "Paseo de la mañana"], "time": ["stringValue": "09:00"],
+                    "title": ["stringValue": fixture.walk], "time": ["stringValue": "09:00"],
                     "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
                 ]], token: "owner")
                 if routines {
-                    try await seedDetails(root, english: false)
+                    try await seedDetails(root, fixture: fixture)
                     let meal = root.appendingPathComponent("tasks/meal")
                     _ = try await send(to: meal, method: "PATCH", body: ["fields": [
-                        "title": ["stringValue": "Cena"], "time": ["stringValue": "20:00"],
+                        "title": ["stringValue": fixture.meal], "time": ["stringValue": "20:00"],
                         "action": ["stringValue": "Comida"], "frequency": ["stringValue": "Diaria"]
                     ]], token: "owner")
                 }
@@ -165,6 +164,16 @@ final class PawlyPetNavigationUITests: XCTestCase {
         // Reopen the authenticated session to test persistence and dismiss the OS credential sheet.
         app.terminate()
         app.launchArguments = ["-PawlyLocalEmulators"]
+        if let storeLanguage {
+            app.launchArguments += [
+                "-pawly.language",
+                storeLanguage,
+                "-AppleLanguages",
+                "(" + storeLanguage + ")",
+                "-AppleLocale",
+                storeLanguage
+            ]
+        }
         if fixtures { app.launchArguments.append("-PawlyFixtureFiles") }
         if large {
             app.launchArguments += [
