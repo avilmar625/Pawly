@@ -17,6 +17,15 @@ describe("signed media relay",()=>{
     expect((await uploadMedia(file("image/jpeg",new Uint8Array(15),12),cfg,"post-photos","me",send)).status).toBe(413);
     expect(send).not.toHaveBeenCalled();
   });
+  it("never contacts a provider when a Cloudinary binding is missing", async () => {
+    const send = vi.fn();
+    for (const binding of Object.keys(cfg)) {
+      const result = await uploadMedia(file(), {...cfg, [binding]: ""}, "post-photos", "me", send);
+      expect(result.status).toBe(503);
+      expect(await result.json()).toEqual({error:"Upload service not configured"});
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
   it("binds the owner, format and non-overwrite policy with a server signature",async()=>{
     const send=vi.fn(async (url:RequestInfo|URL,init?:RequestInit)=>{
       expect(String(url)).toBe("https://api.cloudinary.com/v1_1/test/image/upload");

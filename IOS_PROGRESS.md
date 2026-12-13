@@ -310,3 +310,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Restauración.** En la rama de cierre falló la espera del selector tras relanzar la app. Se consulta en un solo paso el perfil cargado en el árbol de accesibilidad actual. Pasaron localmente copia y restauración, alta de mascota, chat y dos transacciones contra demo-pawly en una copia de la app con Swift 6.
 
 **Cloudinary.** El diagnóstico distingue si falta el nombre local, si falta alguno de los tres secretos en el Worker de staging o si Wrangler no pudo consultarlo. Pasaron las diez pruebas sin red. La comprobación de staging confirma que faltan nombre y secretos. Sin un entorno de pruebas separado quedan pendientes las subidas y el borrado completo. No se conectó con producción ni se contrató ningún servicio.
+
+**Medios sin credenciales.** Pasaron el contrato de iOS en Swift 6, el análisis de TypeScript y las 74 pruebas locales del Worker. Se verifica que el cliente no prepara una petición con el nombre vacío o sin resolver y que, si falta cualquiera de los tres secretos, el Worker devuelve 503 sin transmitir datos a Cloudinary.

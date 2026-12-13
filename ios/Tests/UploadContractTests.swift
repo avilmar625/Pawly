@@ -2,6 +2,12 @@ import Foundation
 
 @main enum UploadContractTests {
     static func main() throws {
+        for missing in ["", "  ", "$(CLOUDINARY_CLOUD_NAME)"] {
+            do {
+                _ = try PawlyUploadContract(cloud: missing, resource: "image", folder: "post-photos", owner: "owner")
+                preconditionFailure("An unconfigured build must not create upload requests")
+            } catch PawlyMediaError.notConfigured {}
+        }
         let contract = try PawlyUploadContract(
             cloud: " cloud ",
             resource: "image",
