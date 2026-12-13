@@ -27,29 +27,25 @@ extension FirestorePetRepository: PawlyCareRepository {
             sources.append(db.collection("users").document(uid).collection("petCare")
                 .document(pet.id).collection("careLogs"))
         }
-        var seen = Set<String>()
-        var items = [(QueryDocumentSnapshot, Timestamp)]()
-        for source in sources {
+        let histories = sources.map { FirestoreCareHistory(source: $0) }
+        return try await PawlyCarePager.page(sources: histories, after: after, limit: limit)
+    }
+
+    private struct FirestoreCareHistory: PawlyCareHistory {
+        let source: CollectionReference
+
+        func fetch(after: PawlyCareCursor?, limit: Int) async throws -> [PawlyCareRecord] {
             var query = source.order(by: "occurredAt", descending: true)
                 .order(by: FieldPath.documentID(), descending: true)
             if let after { query = query.start(after: [after.timestamp, after.id]) }
-            let result = try await query.limit(to: limit + 1).getDocuments()
+            let result = try await query.limit(to: limit).getDocuments()
             try Task.checkCancellation()
-            for doc in result.documents {
-                guard let stamp = doc.get("occurredAt") as? Timestamp,
-                      seen.insert(doc.documentID).inserted else { continue }
-                items.append((doc, stamp))
+            return result.documents.compactMap { document in
+                guard let stamp = document.get("occurredAt") as? Timestamp else { return nil }
+                return PawlyCareRecord(cursor: PawlyCareCursor(timestamp: stamp, id: document.documentID),
+                                       entry: FirestorePetRepository.careEntry(document))
             }
         }
-        items.sort { a, b in
-            if a.1.seconds != b.1.seconds { return a.1.seconds > b.1.seconds }
-            if a.1.nanoseconds != b.1.nanoseconds { return a.1.nanoseconds > b.1.nanoseconds }
-            return b.0.documentID.utf8.lexicographicallyPrecedes(a.0.documentID.utf8)
-        }
-        let page = items.prefix(limit)
-        let next = items.count > limit ? page.last
-            .map { PawlyCareCursor(timestamp: $0.1, id: $0.0.documentID) } : nil
-        return (page.compactMap { Self.careEntry($0.0) }, next)
     }
 
     private static func careEntry(_ document: QueryDocumentSnapshot) -> PawlyCareLogEntry? {

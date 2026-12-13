@@ -7,26 +7,35 @@ import FirebaseAuth
 import FirebaseFirestore
 
 @MainActor final class PawlyReminderStore: ObservableObject {
-    static let shared = PawlyReminderStore()
+    static let shared = PawlyReminderStore(
+        repository: FirestoreReminderRepository(),
+        defaults: .standard,
+        center: .current()
+    )
     @Published private(set) var reminders: [PawlyLocalReminder] = []
     @Published var statusMessage: String?
-    private let center = UNUserNotificationCenter.current()
-    private let db = Firestore.firestore()
-    private var agendaListener: ListenerRegistration?
+    private let center: UNUserNotificationCenter?
+    private let defaults: UserDefaults
+    private let repository: any PawlyReminderRepository
+    private var agendaListener: PawlyObservation?
     private var agendaPath: String?
     @Published private(set) var systemAllowsNotifications = false
     private var activeUID: String?
     private var key: String { "pawly.localReminders.\(activeUID ?? "local")" }
 
-    private init() { activeUID = Auth.auth().currentUser?.uid
+    init(repository: any PawlyReminderRepository, defaults: UserDefaults, center: UNUserNotificationCenter? = nil) {
+        self.repository = repository
+        self.defaults = defaults
+        self.center = center
+        activeUID = repository.uid
         loadStored()
         rescheduleAll()
     }
     func loadForCurrentUser() {
-        let uid = Auth.auth().currentUser?.uid
+        let uid = repository.uid
         guard uid != activeUID else { return }
         stopListening()
-        center.removeAllPendingNotificationRequests()
+        center?.removeAllPendingNotificationRequests()
         activeUID = uid
         loadStored()
         rescheduleAll()
@@ -48,47 +57,38 @@ import FirebaseFirestore
         guard path != agendaPath else { return }
         agendaListener?.remove()
         agendaPath = path
-        agendaListener = db.collection(path).order(by: "date")
-            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
-                Task { @MainActor in
-                    guard let self, self.agendaPath == path,
-                          self.activeUID == Auth.auth().currentUser?.uid else { return }
-                    if let error { self.statusMessage = PawlyServiceMessage.key(for: error)
-                        return
-                    }
-                    guard let snapshot, !snapshot.metadata.isFromCache,
-                          !snapshot.metadata.hasPendingWrites else { return }
-                    let remote = snapshot.documents.compactMap { document -> PawlyLocalReminder? in
-                        guard let title = document.get("title") as? String,
-                              let millis = document.get("date") as? NSNumber else { return nil }
-                        return PawlyLocalReminder(id: document.documentID, title: title, petName: petName,
-                                                  date: Date(timeIntervalSince1970: millis.doubleValue / 1000),
-                                                  category: document.get("category") as? String ?? "Personal")
-                    }
-                    self.reminders = PawlyAgendaCache.merge(
-                        local: self.reminders,
-                        remote: remote,
-                        scope: path,
-                        name: petName
-                    )
-                    self.persist()
-                    self.rescheduleAll()
-                    self.statusMessage = "Agenda sincronizada con la mascota."
-                }
+        let account = activeUID
+        agendaListener = repository.observe(path: path, petName: petName) { [weak self] result in
+            guard let self, self.agendaPath == path, self.activeUID == account,
+                  account == self.repository.uid else { return }
+            switch result {
+            case let .failure(error): self.statusMessage = PawlyServiceMessage.key(for: error)
+            case let .success(remote):
+                self.reminders = PawlyAgendaCache.merge(
+                    local: self.reminders,
+                    remote: remote,
+                    scope: path,
+                    name: petName
+                )
+                self.persist()
+                self.rescheduleAll()
+                self.statusMessage = "Agenda sincronizada con la mascota."
             }
+        }
     }
     func stopListening() { agendaListener?.remove()
         agendaListener = nil
         agendaPath = nil
     }
     private func loadStored() {
-        if let data = UserDefaults.standard.data(forKey: key), let values = try? JSONDecoder().decode(
+        if let data = defaults.data(forKey: key), let values = try? JSONDecoder().decode(
             [PawlyLocalReminder].self,
             from: data
         ) { reminders = values }
         else { reminders = [] }
     }
     func requestPermission() async -> String {
+        guard let center else { return "" }
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .sound, .badge])
             statusMessage = granted ? "Notificaciones activadas en este dispositivo." : "Permiso denegado. Actívalo en Ajustes de iOS."
@@ -103,6 +103,7 @@ import FirebaseFirestore
         return statusMessage ?? ""
     }
     func refreshAuthorizationStatus() {
+        guard let center else { return }
         Task {
             let settings = await center.notificationSettings()
             systemAllowsNotifications = [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
@@ -110,7 +111,7 @@ import FirebaseFirestore
     }
 
     func scope(for pet: PawlyPet) -> String? {
-        guard let uid = Auth.auth().currentUser?.uid else { return nil }
+        guard let uid = repository.uid else { return nil }
         return "sharedPets/\(pet.ownerUID ?? uid)_\(pet.id)/agenda"
     }
 
@@ -124,31 +125,11 @@ import FirebaseFirestore
         guard let path = scope(for: pet), let uid = activeUID else { throw PawlyStoreError.notSignedIn }
         var item = reminder
         item.petScope = path
-        if Auth.auth().currentUser?.isEmailVerified == true {
-            let ref = db.collection(path).document(item.id)
-            let saved = item
-            let id = item.id
-            _ = try await db.pawlyTransaction(Void.self) { transaction, failure -> Any? in
-                let mutable: [String: Any] = [
-                    "title": saved.title,
-                    "date": Int64(saved.date.timeIntervalSince1970 * 1000),
-                    "category": saved.category,
-                    "updatedAt": FieldValue.serverTimestamp()
-                ]
-                do {
-                    if try transaction.getDocument(ref).exists { transaction.updateData(mutable, forDocument: ref) }
-                    else { transaction.setData(
-                        mutable.merging(["id": id, "createdBy": uid]) { original, _ in original },
-                        forDocument: ref
-                    ) }
-                } catch {
-                    failure?.pointee = error as NSError
-                }
-                return nil
-            }
+        if repository.verified {
+            try await repository.save(item, path: path, uid: uid)
             item.synced = true
         }
-        guard activeUID == uid, Auth.auth().currentUser?.uid == uid else { return }
+        guard activeUID == uid, repository.uid == uid else { return }
         reminders.removeAll { $0.id == item.id && $0.belongs(to: path, name: pet.name) }
         reminders.append(item)
         persist()
@@ -166,24 +147,25 @@ import FirebaseFirestore
     func remove(id: String, pet: PawlyPet) async throws {
         guard let path = scope(for: pet), let uid = activeUID else { return }
         let local = items(for: pet).first { $0.id == id }
-        if Auth.auth().currentUser?.isEmailVerified == true && local?.synced != false {
-            try await db.collection(path).document(id).delete()
+        if repository.verified && local?.synced != false {
+            try await repository.remove(path: path, id: id)
         }
-        guard activeUID == uid, Auth.auth().currentUser?.uid == uid else { return }
+        guard activeUID == uid, repository.uid == uid else { return }
         reminders.removeAll { $0.id == id && $0.belongs(to: path, name: pet.name) }
         persist()
         rescheduleAll()
     }
-    func cancelAllNotifications() { center.removeAllPendingNotificationRequests()
+    func cancelAllNotifications() { center?.removeAllPendingNotificationRequests()
         statusMessage = "Avisos pausados. Los recordatorios siguen guardados."
     }
-    private func persist() { if let data = try? JSONEncoder().encode(reminders) { UserDefaults.standard.set(
+    private func persist() { if let data = try? JSONEncoder().encode(reminders) { defaults.set(
         data,
         forKey: key
     ) } }
     func rescheduleAll() {
+        guard let center else { return }
         center.removeAllPendingNotificationRequests()
-        guard UserDefaults.standard.object(forKey: "pawly.notificationsEnabled") as? Bool != false else { return }
+        guard defaults.object(forKey: "pawly.notificationsEnabled") as? Bool != false else { return }
         for occurrence in PawlyNotificationSchedule.requests(for: reminders, after: Date(), calendar: .current) {
             let item = occurrence.reminder
             let content = UNMutableNotificationContent()
