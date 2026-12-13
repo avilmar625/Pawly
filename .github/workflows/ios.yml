@@ -7,20 +7,41 @@ concurrency:
 on:
   push:
     branches: ["**"]
-    paths:
-      - "tools/operations/**"
-      - "ios/**"
-      - "backend/cloudflare-worker/**"
-      - ".github/workflows/ios.yml"
   pull_request:
-    paths:
-      - "tools/operations/**"
-      - "ios/**"
-      - "backend/cloudflare-worker/**"
-      - ".github/workflows/ios.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.plan.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          suites='["unit","navigation","flows"]'
+          if [[ "$BASE" != main && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            if [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+              BEFORE=$(git merge-base HEAD origin/main || true)
+            fi
+            if [[ -n "$BEFORE" ]] && git diff --quiet "$BEFORE" HEAD -- ios/; then
+              suites='["unit","smoke"]'
+            fi
+          fi
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+
   validate-worker:
     name: Type-check and test Cloudflare Worker
     runs-on: ubuntu-latest
@@ -47,7 +68,7 @@ jobs:
       - name: Run Worker unit tests
         run: npm test
 
-  build-ios:
+  static-checks:
     runs-on: macos-15
     steps:
       - name: Checkout
@@ -71,6 +92,32 @@ jobs:
           )
           PATH="$tools_dir:$PATH" bash ios/Tests/check-swift-style.sh
 
+      - name: Test Swift contracts and translations
+        run: bash ios/Tests/run.sh
+
+  tests:
+    needs: scope
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.scope.outputs.suites) }}
+    env:
+      SUITE: ${{ matrix.suite }}
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+
+      - name: Start test iPhone
+        run: |
+          device=$(python3 ios/Tests/simulator-id.py)
+          echo "PAWLY_SIMULATOR_ID=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          echo "TOOLCHAIN=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_ENV"
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -81,28 +128,53 @@ jobs:
           sed -i '' 's/^GOOGLE_CLIENT_ID =$/GOOGLE_CLIENT_ID = fixture.apps.example.invalid/; s/^GOOGLE_REVERSED_CLIENT_ID =$/GOOGLE_REVERSED_CLIENT_ID = invalid.example.apps.fixture/; s/^CLOUDINARY_CLOUD_NAME =$/CLOUDINARY_CLOUD_NAME = fixture/' Config.staging.local.xcconfig
           xcodegen generate
 
-      - name: Start test iPhone
-        run: |
-          device=$(python3 ios/Tests/simulator-id.py)
-          echo "PAWLY_SIMULATOR_ID=$device" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$device" -b
-
+      - name: Restore Swift packages
+        id: packages
+        uses: actions/cache/restore@v4
+        with:
+          path: build/SourcePackages
+          key: spm-v1-${{ runner.arch }}-${{ env.TOOLCHAIN }}-${{ hashFiles('ios/project.yml') }}
       - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project ios/Pawly.xcodeproj -scheme Pawly
-
+        run: xcodebuild -resolvePackageDependencies -project ios/Pawly.xcodeproj -scheme Pawly -derivedDataPath build
+      - name: Save Swift packages
+        if: matrix.suite == 'unit' && steps.packages.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/SourcePackages
+          key: ${{ steps.packages.outputs.cache-primary-key }}
+      - name: Restore DerivedData
+        id: derived
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/Build
+            build/ModuleCache.noindex
+          key: dd-v1-${{ runner.arch }}-${{ env.TOOLCHAIN }}-${{ hashFiles('ios/project.yml', 'ios/Pawly.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ hashFiles('ios/Pawly/**', 'ios/IntegrationTests/**', 'ios/UITests/**', 'ios/*.xcconfig') }}
+          restore-keys: |
+            dd-v1-${{ runner.arch }}-${{ env.TOOLCHAIN }}-${{ hashFiles('ios/project.yml', 'ios/Pawly.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
       - name: Check Personal Team device signing settings
+        if: matrix.suite == 'unit'
         run: |
           for config in Debug Release; do
-            xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -configuration "$config" -sdk iphoneos -showBuildSettings -json | python3 ios/Tests/check-push-config.py "$config"
+            xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -configuration "$config" -derivedDataPath build -sdk iphoneos -showBuildSettings -json | python3 ios/Tests/check-push-config.py "$config"
           done
 
-      - name: Test Swift contracts and translations
-        run: bash ios/Tests/run.sh
-
-      - name: Build iOS Simulator
-        run: xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Build app and tests with coverage
+        run: |
+          xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$PAWLY_SIMULATOR_ID" \
+            -enableCodeCoverage YES COMPILER_INDEX_STORE_ENABLE=NO build-for-testing
+      - name: Save DerivedData before test execution
+        if: matrix.suite == 'unit' && steps.derived.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/Build
+            build/ModuleCache.noindex
+          key: ${{ steps.derived.outputs.cache-primary-key }}
 
       - name: Check processed Debug configuration
+        if: matrix.suite == 'unit'
         run: |
           python3 ios/Tests/check-built-config.py build/Build/Products/Debug-iphonesimulator/Pawly.app
           python3 ios/Tests/check-localizations.py --compiled build/Build/Intermediates.noindex/Pawly.build/Debug-iphonesimulator/Pawly.build/Objects-normal
@@ -119,18 +191,22 @@ jobs:
       - name: Install Firebase emulators
         run: npm install -g firebase-tools
 
-      - name: Test authentication and pet navigation on iPhone
+      - name: Test on iPhone
         id: iphone-tests
         run: |
-          firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'xcodebuild -project ios/Pawly.xcodeproj -scheme Pawly -destination "platform=iOS Simulator,id=$PAWLY_SIMULATOR_ID" -derivedDataPath build -parallel-testing-enabled NO -enableCodeCoverage YES -resultBundlePath "$RUNNER_TEMP/PawlyTests.xcresult" test'
-
-      - name: Check application line coverage
-        run: |
-          xcrun xccov view --report --json "$RUNNER_TEMP/PawlyTests.xcresult" > "$RUNNER_TEMP/pawly-coverage.json"
-          python3 ios/Tests/check-coverage.py "$RUNNER_TEMP/pawly-coverage.json" --minimum 45
+          xcrun simctl bootstatus "$PAWLY_SIMULATOR_ID" -b
+          firebase emulators:exec --config firebase.ios-tests.json --only auth,firestore --project demo-pawly 'bash ios/Tests/ci-test.sh'
+      - name: Export coverage
+        run: bash ios/Tests/ci-coverage.sh export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.suite }}
+          path: ${{ runner.temp }}/${{ matrix.suite }}.tar
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Export large-text screenshots
-        if: always() && steps.iphone-tests.outcome != 'skipped'
+        if: always() && matrix.suite == 'navigation' && steps.iphone-tests.outcome != 'skipped'
         run: |
           if [ -d "$RUNNER_TEMP/PawlyTests.xcresult" ]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/PawlyTests.xcresult" --output-path "$RUNNER_TEMP/pawly-attachments"
@@ -138,7 +214,7 @@ jobs:
             python3 ios/Tests/export-accessibility.py "$RUNNER_TEMP/pawly-attachments" "$RUNNER_TEMP/pawly-accessibility"
           fi
       - uses: actions/upload-artifact@v4
-        if: always() && steps.iphone-tests.outcome != 'skipped'
+        if: always() && matrix.suite == 'navigation' && steps.iphone-tests.outcome != 'skipped'
         with:
           name: pawly-accessibility-AX5
           path: ${{ runner.temp }}/pawly-accessibility/*.png
@@ -161,7 +237,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure() && steps.iphone-tests.outcome == 'failure'
         with:
-          name: pawly-simulator-crashes
+          name: pawly-simulator-crashes-${{ matrix.suite }}
           path: ${{ runner.temp }}/pawly-crashes
           if-no-files-found: ignore
           retention-days: 3
+
+  build-ios:
+    needs: [scope, static-checks, validate-worker, tests]
+    if: always() && !cancelled()
+    runs-on: macos-15
+    steps:
+      - name: Require all checks
+        env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: test "$RESULTS" = success,success,success,success
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/coverage
+      - name: Check combined application line coverage
+        run: bash ios/Tests/ci-coverage.sh merge ${{ join(fromJSON(needs.scope.outputs.suites), ' ') }}
