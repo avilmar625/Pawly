@@ -19,6 +19,44 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
+    private func seedDetails(_ root: URL, english: Bool) async throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        for index in 0 ... 1 {
+            let when = Calendar.current.date(byAdding: .day, value: -index, to: Date()) ?? Date()
+            let health = english ? ["Annual checkup", "Vaccination"] : ["Revisión anual", "Vacunación"]
+            let titles = english ? ["A morning in the park", "Our first hike"] : [
+                "Una mañana en el parque",
+                "Nuestra primera excursión"
+            ]
+            let stories = english ? ["We found a new path by the lake.", "We walked up to the lookout."] :
+                ["Descubrimos un sendero junto al lago.", "Subimos hasta el mirador."]
+            _ = try await send(to: root.appendingPathComponent("passport/entry" + String(index)),
+                               method: "PATCH", body: ["fields": [
+                                   "title": ["stringValue": health[index]],
+                                   "type": ["stringValue": index == 0 ? "Revisión" : "Vacuna"],
+                                   "date": ["stringValue": formatter.string(from: when)],
+                                   "clinic": ["stringValue": "Canis"]
+                               ]], token: "owner")
+            let entry: [String: Any] = ["title": titles[index], "text": stories[index], "category": "Paseos",
+                                        "date": Int64(when.timeIntervalSince1970 * 1000)]
+            let data = try JSONSerialization.data(withJSONObject: entry)
+            let stamp = ISO8601DateFormatter().string(from: when)
+            _ = try await send(to: root.appendingPathComponent("diary/story" + String(index)),
+                               method: "PATCH", body: ["fields": [
+                                   "text": ["stringValue": String(decoding: data, as: UTF8.self)],
+                                   "position": ["integerValue": String(2 - index)],
+                                   "updatedAt": ["timestampValue": stamp]
+                               ]], token: "owner")
+            _ = try await send(to: root.appendingPathComponent("gallery/image" + String(index)),
+                               method: "PATCH", body: ["fields": [
+                                   "url": ["stringValue": "https://example.invalid/photo" + String(index) + ".jpg"],
+                                   "kind": ["stringValue": "photo"], "createdAt": ["timestampValue": stamp]
+                               ]], token: "owner")
+        }
+    }
+
     @MainActor func launchSignedIn(
         large: Bool = false,
         verified: Bool = false,
@@ -102,6 +140,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
                     "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
                 ]], token: "owner")
                 if routines {
+                    try await seedDetails(root, english: false)
                     let meal = root.appendingPathComponent("tasks/meal")
                     _ = try await send(to: meal, method: "PATCH", body: ["fields": [
                         "title": ["stringValue": "Cena"], "time": ["stringValue": "20:00"],
@@ -220,7 +259,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let target = header.value as? String == "Nora" ? "Uma" : "Nora"
         let agenda = app.buttons["pet.section.3"]
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: agenda)
-        guard XCTWaiter.wait(for: [hittable], timeout: 10) == .completed else {
+        guard await XCTWaiter.fulfillment(of: [hittable], timeout: 10) == .completed else {
             XCTFail("Agenda is not accessible after restoring the session. " + app.debugDescription)
             return
         }
@@ -305,10 +344,41 @@ final class PawlyPetNavigationUITests: XCTestCase {
         let days = app.buttons.matching(identifier: "calendar.day")
         let day = days.element(boundBy: 0)
         XCTAssertLessThan(day.frame.maxX, title.frame.minX)
+        let today = days.element(boundBy: Calendar.current.component(.day, from: Date()) - 1)
+        XCTAssertTrue(today.isSelected)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Cena")).firstMatch
+            .waitForExistence(timeout: 8))
+        capture("TabletAgenda", app)
         let old = title.label
         days.element(boundBy: day.isSelected ? 1 : 0).tap()
         XCTAssertNotEqual(title.label, old)
-        capture("TabletAgenda", app)
+        app.buttons["pet.section.1"].tap()
+        let vaccine = app.buttons["health.select.entry1"]
+        XCTAssertTrue(vaccine.waitForExistence(timeout: 10))
+        vaccine.tap()
+        let detailTitle = app.staticTexts["health.detail.title"]
+        XCTAssertEqual(detailTitle.label, "Vacunación")
+        XCTAssertLessThan(vaccine.frame.maxX, detailTitle.frame.minX)
+        capture("TabletSalud", app)
+        app.buttons["pet.section.2"].tap()
+        let memory = app.buttons["diary.select.story1"]
+        XCTAssertTrue(memory.waitForExistence(timeout: 10))
+        memory.tap()
+        let note = app.staticTexts["Subimos hasta el mirador."]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertLessThan(memory.frame.maxX, note.frame.minX)
+        capture("TabletDiario", app)
+        app.buttons["pet.section.4"].tap()
+        let tile = app.buttons.matching(identifier: "gallery.select").element(boundBy: 1)
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        let stamp = app.staticTexts["gallery.date"]
+        XCTAssertTrue(stamp.waitForExistence(timeout: 5))
+        let previous = stamp.label
+        tile.tap()
+        XCTAssertNotEqual(stamp.label, previous)
+        let open = app.buttons["gallery.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertLessThan(tile.frame.maxX, open.frame.minX)
     }
 
     @MainActor func testLargeTypeToday() async throws {
