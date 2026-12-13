@@ -11,6 +11,9 @@ Necesitas Xcode con un runtime iOS compatible con iPhone 16 Pro Max e iPad Pro d
 | `bash ios/Tests/app-store-screenshots.sh` | Español e inglés |
 | `bash ios/Tests/app-store-screenshots.sh all` | Español, inglés, catalán, alemán, euskera, francés y portugués |
 | `bash ios/Tests/app-store-screenshots.sh ca pt` | Solo los idiomas indicados |
+| `PAWLY_STORE_IPAD_ONLY=1 bash ios/Tests/app-store-screenshots.sh all` | Solo iPad en los siete idiomas |
+
+Durante las capturas de iPad, el simulador de demostración oculta la barra de estado para que no aparezca la fecha en el idioma del sistema. Se conserva el tamaño nativo y el calendario permanece visible. La opción solo está disponible en Debug con emuladores locales.
 
 El resultado está en `build/AppStore-AAAAMMDD-HHMMSS/<idioma>/<dispositivo>/`. Cada carpeta contiene Hoy, Agenda, Salud y Diario. El exportador exige los cuatro PNG originales de XCTest a 1320 × 2868 o 2064 × 2752 y rechaza duplicados, ausencias o medidas distintas. No cambia la escala. Los archivos temporales se eliminan al terminar.
 

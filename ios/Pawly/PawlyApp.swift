@@ -84,9 +84,14 @@ struct PawlyApp: App {
                     transaction.disablesAnimations = true
                 }
             }
-            .preferredColorScheme(darkMode ? .dark : .light)
-            .tint(PawlyColors.accentColor(accent))
-            .environment(\.colorScheme, darkMode ? .dark : .light)
+            #if DEBUG && targetEnvironment(simulator)
+            // The system date uses the simulator's language, independently of the app.
+            .statusBarHidden(Self.usesLocalEmulators && ProcessInfo.processInfo.arguments
+                .contains("-PawlyHideStoreDate"))
+            #endif
+                .preferredColorScheme(darkMode ? .dark : .light)
+                .tint(PawlyColors.accentColor(accent))
+                .environment(\.colorScheme, darkMode ? .dark : .light)
         }
     }
 }

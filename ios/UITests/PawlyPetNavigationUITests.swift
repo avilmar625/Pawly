@@ -165,6 +165,9 @@ final class PawlyPetNavigationUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-PawlyLocalEmulators"]
         if let storeLanguage {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                app.launchArguments.append("-PawlyHideStoreDate")
+            }
             app.launchArguments += [
                 "-pawly.language",
                 storeLanguage,

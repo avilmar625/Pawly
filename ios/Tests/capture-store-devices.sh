@@ -22,7 +22,9 @@ build=(-project ios/Pawly.xcodeproj -scheme Pawly -configuration Debug
 if [ -n "${PAWLY_STORE_PACKAGES:-}" ]; then
   build+=(-clonedSourcePackagesDirPath "$PAWLY_STORE_PACKAGES")
 fi
-for device in iphone ipad; do
+devices=(iphone ipad)
+if [ "${PAWLY_STORE_IPAD_ONLY:-0}" = 1 ]; then devices=(ipad); fi
+for device in "${devices[@]}"; do
   if [ "$device" = iphone ]; then
     model=iPhone-16-Pro-Max
   else

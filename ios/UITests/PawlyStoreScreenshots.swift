@@ -80,6 +80,9 @@ struct PawlyStoreFixture {
                 }
                 XCTAssertFalse(app.buttons["home.sync.retry"].exists)
                 XCTAssertFalse(app.buttons["home.sync.resend"].exists)
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    XCTAssertFalse(app.statusBars.firstMatch.exists, "The simulator date must be hidden")
+                }
                 let shot = XCTAttachment(screenshot: app.screenshot())
                 shot.name = "PawlyStore-" + code + "-" + name
                 shot.lifetime = .keepAlways
