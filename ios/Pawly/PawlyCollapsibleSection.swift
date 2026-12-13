@@ -4,7 +4,7 @@ import SwiftUI
 struct PawlyPersistentDisclosureGroup<Content: View>: View {
     let indent: CGFloat
     let title: String
-    let subtitle: String?
+    let subtitle: LocalizedStringKey?
     let icon: String?
     let headerIdentifier: String
     let storageKey: String
@@ -16,7 +16,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
 
     init(
         title: String,
-        subtitle: String? = nil,
+        subtitle: LocalizedStringKey? = nil,
         icon: String? = nil,
         indent: CGFloat = 0,
         storageKey: String,
@@ -74,8 +74,8 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalizedStringKey(title)).font(.headline).foregroundStyle(PawlyColors.ink)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(LocalizedStringKey(subtitle)).font(.caption).foregroundStyle(PawlyColors.muted)
+                if let subtitle {
+                    Text(subtitle).font(.caption).foregroundStyle(PawlyColors.muted)
                 }
             }
             Spacer(minLength: 4)

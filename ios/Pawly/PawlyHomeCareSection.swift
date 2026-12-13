@@ -278,7 +278,7 @@ struct PawlyHomeCareSection: View {
             }
 
             Group {
-                PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: pet.name, icon: "clock",
+                PawlyPersistentDisclosureGroup(title: "Cuidados de hoy", subtitle: "\(pet.name)", icon: "clock",
                                                storageKey: "pawly.home.\(scope).recentCare", defaultExpanded: true)
                 {
                     if careLogs.isEmpty {
@@ -541,7 +541,7 @@ struct PawlyHomeCareSection: View {
         .buttonStyle(.plain)
     }
 
-    private var progressMessage: String {
+    private var progressMessage: LocalizedStringKey {
         if dueTasks.isEmpty {
             return tasks.isEmpty ? "Aún no has creado rutinas para hoy." : "No hay cuidados programados para hoy."
         }
