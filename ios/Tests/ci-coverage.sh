@@ -17,10 +17,11 @@ case "$1" in
     for suite in "$@"; do
       [ "$suite" != merge ] || continue
       tar -xf "$dir/$suite.tar" -C "$dir"
-      args+=("$dir/$suite.xccovreport" "$dir/$suite.xccovarchive")
+      xcrun xccov view --json "$dir/$suite.xccovreport" > "$dir/$suite.json"
+      args+=("$dir/$suite.json")
     done
-    xcrun xccov merge --outReport "$dir/all.xccovreport" --outArchive "$dir/all.xccovarchive" "${args[@]}"
-    xcrun xccov view --json "$dir/all.xccovreport" > "$dir/coverage.json"
+    python3 ios/Tests/coverage-floor.py "${args[@]}" > "$dir/coverage.json"
+    echo "Combined coverage lower bound by function"
     python3 ios/Tests/check-coverage.py "$dir/coverage.json" --minimum 45
     ;;
   *) exit 2 ;;
