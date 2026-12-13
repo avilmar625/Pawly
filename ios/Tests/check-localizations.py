@@ -27,6 +27,8 @@ print(f"{len(catalogs['es'])} catalog keys validated in {len(languages)} languag
 # User-entered values and interpolated messages are deliberately outside this static check.
 literal = re.compile(r'(?:Text|Button|Label|Section|Picker|TextField|navigationTitle|accessibilityLabel|LabeledContent|ProgressView|Toggle|DatePicker|alert)\(\s*"([^"\\\n]{2,})"')
 used = {key for source in root.rglob("*.swift") for key in literal.findall(source.read_text())}
+section_title = re.compile(r'PawlyPersistentDisclosureGroup\(\s*title:\s*"([^"\\\n]+)"')
+used.update(key for source in root.rglob("*.swift") for key in section_title.findall(source.read_text()))
 missing = sorted(used - catalogs["es"].keys())
 assert not missing, f"Visible literal keys missing from the catalogs: {missing}"
 print(f"{len(used)} direct UI literals covered")

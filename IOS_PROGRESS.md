@@ -274,3 +274,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Medición adicional.** Los jobs interrumpidos de `3a39747b` dedicaron entre 162 y 235 s a Homebrew. Se sustituyó por el binario oficial de XcodeGen 2.48.0 con SHA-256 verificado. La descarga local duró 1,16 s. El resumen de Actions incluye el tiempo transcurrido desde la selección de suites y los aciertos de caché. Los runs cancelados no sirven como medición de extremo a extremo.
 
 **Revisión de capturas.** Se encontraron contadores en castellano en las capturas inglesas. Se han corregido las claves de interpolación de Hoy y de los encabezados de sección en los siete idiomas y se verifica el contador inglés en la prueba de capturas. Pasaron 806 claves, estilo, contratos y la comprobación de concurrencia del módulo.
+
+**Encabezados localizados.** La comprobación de títulos reprodujo tres ausencias en las secciones de Salud y alertas. Se han traducido y se localiza el tipo del próximo cuidado en Hoy sin alterar los valores de Firestore. Pasaron 809 claves en siete idiomas, 461 textos directos, 69 opciones, contratos, estilo y la comprobación del módulo en Swift 6.
