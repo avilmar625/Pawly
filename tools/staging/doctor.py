@@ -3,10 +3,10 @@
 import argparse
 import json
 import plistlib
-import re
 import shutil
 import subprocess
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -82,7 +82,7 @@ def inspect(root, ping=health, rules=remote_rules):
         values = plistlib.loads(plist.read_bytes())
         if not isinstance(values, dict):
             values = {}
-    except (OSError, ValueError, plistlib.InvalidFileException, TypeError, OverflowError):
+    except (OSError, ValueError, plistlib.InvalidFileException, TypeError, OverflowError, ExpatError):
         values = {}
     conf = ios / "Config.staging.local.xcconfig"
     config = settings(read(ios / "Config.Development.xcconfig") + "\n" + read(conf))

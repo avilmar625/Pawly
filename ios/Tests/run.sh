@@ -21,3 +21,4 @@ run_test MusicSearch Pawly/PawlyMusicSearchService.swift
 run_test Weight Pawly/PawlyWeight.swift
 run_test SetupReport Pawly/PawlySetupReport.swift
 python3 Tests/check-localizations.py
+python3 -B -m unittest discover -s ../tools/staging
