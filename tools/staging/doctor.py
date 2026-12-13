@@ -2,6 +2,7 @@
 """Read-only checks for Pawly Debug. Print labels only, never configuration values."""
 import argparse
 import json
+import os
 import plistlib
 import shutil
 import subprocess
@@ -13,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "pawly-staging-avilmar625"
 ORIGIN = "https://pawly-api-staging.alexvilarrubla619.workers.dev"
 BUNDLE = "com.alexvilarrubla.pawly.dev"
+STAGING_WORKER = "pawly-api-staging"
+MEDIA_SECRETS = {"CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"}
 
 
 def read(path):
@@ -75,7 +78,24 @@ def remote_rules():
         return None
 
 
-def inspect(root, ping=health, rules=remote_rules):
+def media_bindings(root):
+    """Wrangler lists binding names only. Never read or print credentials."""
+    directory = root / "backend/cloudflare-worker"
+    try:
+        # --name plus --env can append a second staging suffix. Use the checked env.staging name.
+        run = subprocess.run(
+            ["./node_modules/.bin/wrangler", "secret", "list", "--config", "wrangler.toml",
+             "--env", "staging", "--format", "json"], cwd=directory, capture_output=True, timeout=16,
+            env={**os.environ, "WRANGLER_SEND_METRICS": "false", "CI": "true"})
+        entries = json.loads(run.stdout) if run.returncode == 0 else None
+        if isinstance(entries, list):
+            return MEDIA_SECRETS.issubset(item.get("name") for item in entries if isinstance(item, dict))
+    except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def inspect(root, ping=health, rules=remote_rules, media=media_bindings):
     ios = root / "ios"
     plist = ios / "Pawly/FirebaseDevelopment.plist"
     try:
@@ -93,6 +113,10 @@ def inspect(root, ping=health, rules=remote_rules):
     reverse = ".".join(reversed(client.split("."))) if isinstance(client, str) else ""
     valid = project == PROJECT and project != "pawly-83dca" and config.get("PAWLY_FIREBASE_PROJECT_ID") == project
     mode = worker.get("APP_CHECK_MODE")
+    name = settings(toml.partition("[env.staging]")[2].split("[")[0]).get("name")
+    staging = (valid and name == STAGING_WORKER and worker.get("FIREBASE_PROJECT_ID") == PROJECT
+               and config.get("PAWLY_BACKEND_URL") == ORIGIN)
+    bindings = media(root) if staging else None
     result = [
         ("FirebaseDevelopment.plist legible", bool(values)),
         ("Bundle iOS de pruebas (.dev)", values.get("BUNDLE_ID") == BUNDLE),
@@ -101,7 +125,9 @@ def inspect(root, ping=health, rules=remote_rules):
         ("GOOGLE_CLIENT_ID coincide con CLIENT_ID", bool(client) and client == config.get("GOOGLE_CLIENT_ID")),
         ("GOOGLE_REVERSED_CLIENT_ID coincide con el plist y el cliente", bool(reverse) and
          values.get("REVERSED_CLIENT_ID") == reverse == config.get("GOOGLE_REVERSED_CLIENT_ID")),
-        ("Cloudinary aislado (nombre configurado)", bool(config.get("CLOUDINARY_CLOUD_NAME"))),
+        ("Nombre de Cloudinary configurado en la app de pruebas", bool(config.get("CLOUDINARY_CLOUD_NAME"))),
+        ("Tres secretos de Cloudinary presentes en el Worker de staging" if bindings is not None
+         else "Verificar secretos de Cloudinary (configuración de staging, Wrangler o sesión)", bindings is True),
         ("Worker y app usan el mismo proyecto y la app está admitida", valid and
          worker.get("FIREBASE_PROJECT_ID") == project and
          values.get("GOOGLE_APP_ID") in worker.get("APP_CHECK_APP_IDS", "").split(",") and
@@ -124,7 +150,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="No consulta Firebase ni Cloudflare")
     offline = parser.parse_args().offline
-    checks = inspect(ROOT, lambda: None, lambda: None) if offline else inspect(ROOT)
+    checks = inspect(ROOT, lambda: None, lambda: None, lambda root: None) if offline else inspect(ROOT)
     for label, good in checks:
         print("OK    " if good else "FALTA ", label)
     raise SystemExit(0 if all(value for _, value in checks) else 1)

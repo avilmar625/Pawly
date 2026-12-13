@@ -304,3 +304,9 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Acceso verificado.** Authentication de staging tiene activos correo con contraseña y Google. Se ha vuelto a descargar el plist, regenerado el proyecto y compilado Debug. Se han verificado el identificador .dev, los esquemas de retorno de Google, el proyecto, la URL de staging y la ausencia del plist de producción. Las pruebas del diagnóstico se ejecutan sin red en el CI. Falta un entorno independiente de Cloudinary para las subidas y el borrado completo.
 
 **Guía.** [Prueba en iPhone](docs/IOS_PROBAR_EN_IPHONE.md) recoge los tres recorridos y lo que debe hacer el titular. Se actualizaron los CSV a 810 claves en siete idiomas. Pendientes firma personal y token en el iPhone real. No se firmó ni se subió ningún binario.
+
+## 13 de diciembre · CI y entorno de pruebas
+
+**Restauración.** En la rama de cierre falló la espera del selector tras relanzar la app. Se consulta en un solo paso el perfil cargado en el árbol de accesibilidad actual. Pasaron localmente copia y restauración, alta de mascota, chat y dos transacciones contra demo-pawly en una copia de la app con Swift 6.
+
+**Cloudinary.** El diagnóstico distingue si falta el nombre local, si falta alguno de los tres secretos en el Worker de staging o si Wrangler no pudo consultarlo. Pasaron las diez pruebas sin red. La comprobación de staging confirma que faltan nombre y secretos. Sin un entorno de pruebas separado quedan pendientes las subidas y el borrado completo. No se conectó con producción ni se contrató ningún servicio.

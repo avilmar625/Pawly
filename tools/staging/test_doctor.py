@@ -1,4 +1,5 @@
 import io
+import json
 import plistlib
 import tempfile
 import unittest
@@ -28,7 +29,9 @@ PAWLY_BACKEND_URL = {doctor.ORIGIN.replace('//','/$()/')}
         (self.root / "firestore.rules").write_text("fixture")
         self.toml = self.root / "backend/cloudflare-worker/wrangler.toml"
         self.toml.parent.mkdir(parents=True)
-        self.toml.write_text(f"""[env.staging.vars]
+        self.toml.write_text(f"""[env.staging]
+name = "pawly-api-staging"
+[env.staging.vars]
 FIREBASE_PROJECT_ID = "{doctor.PROJECT}"
 FIREBASE_PROJECT_NUMBER = "123"
 APP_CHECK_APP_IDS = "test"
@@ -37,10 +40,10 @@ APP_CHECK_MODE = "monitor"
 APP_CHECK_MODE = "enforce"
 """)
 
-    def check(self, rules=lambda: "same", ping=lambda: True):
+    def check(self, rules=lambda: "same", ping=lambda: True, media=lambda root: True):
         output = io.StringIO()
         with redirect_stdout(output):
-            result = doctor.inspect(self.root, ping, rules)
+            result = doctor.inspect(self.root, ping, rules, media)
         self.assertNotIn("fixture", output.getvalue() + str(result))
         return [label for label, good in result if not good]
 
@@ -57,7 +60,31 @@ APP_CHECK_MODE = "enforce"
         self.data.update(PROJECT_ID="pawly-83dca", BUNDLE_ID="com.alexvilarrubla.pawly")
         self.plist.write_bytes(plistlib.dumps(self.data))
         self.config.write_text(self.config.read_text().replace("-staging.", "."))
-        self.assertGreaterEqual(len(self.check(self.fail, self.fail)), 4)
+        self.assertGreaterEqual(len(self.check(self.fail, self.fail, self.fail)), 4)
+
+    def test_wrong_worker_does_not_query_cloudflare(self):
+        self.toml.write_text(self.toml.read_text().replace("pawly-api-staging", "pawly-api"))
+        self.assertIn("Wrangler", self.check(media=self.fail)[0])
+
+    def test_cloudinary_requires_every_secret_and_only_queries_staging(self):
+        with patch("doctor.subprocess.run") as run:
+            run.return_value.returncode = 0
+            keys = ["CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET", "CLOUDINARY_CLOUD_NAME"]
+            for missing in [None, *keys]:
+                run.return_value.stdout = json.dumps([{"name": key} for key in keys if key != missing])
+                self.assertEqual(len(self.check(media=doctor.media_bindings)), int(missing is not None))
+            args = run.call_args.args[0]
+            self.assertEqual(args[1:3], ["secret", "list"])
+            self.assertEqual(args[args.index("--env") + 1], "staging")
+            self.assertNotIn("--name", args)
+
+    def test_cloudflare_offline_does_not_report_absence_or_leak_output(self):
+        with patch("doctor.subprocess.run") as run:
+            run.return_value.returncode = 1
+            run.return_value.stdout = "fixture"
+            self.assertIn("Wrangler", self.check(media=doctor.media_bindings)[0])
+            run.side_effect = FileNotFoundError()
+            self.assertIn("Wrangler", self.check(media=doctor.media_bindings)[0])
 
     def test_google_and_reverse_must_agree(self):
         self.data.update(CLIENT_ID="wrong", REVERSED_CLIENT_ID="wrong")
