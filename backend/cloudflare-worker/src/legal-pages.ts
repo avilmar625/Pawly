@@ -12,7 +12,7 @@ function publicMailbox(value?:string) {
 export async function legalPage(request:Request, env:LegalEnvironment):Promise<Response|undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return;
   const url = new URL(request.url);
-  const route = /^\/(privacy|terms|support)(?:\.html|\/)?$/.exec(url.pathname)?.[1];
+  const route = /^\/(privacy|terms|support|delete-account)(?:\.html|\/)?$/.exec(url.pathname)?.[1];
   if (!route) return;
   const email = publicMailbox(env.SUPPORT_EMAIL);
   if (!email || !env.ASSETS) return new Response("Configura el contacto público de Pawly.",{status:503,headers:{"cache-control":"no-store"}});

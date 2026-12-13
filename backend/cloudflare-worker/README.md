@@ -64,3 +64,9 @@ La inscripción a eventos sigue disponible. El documento de inscripción individ
 ## Eliminación de cuenta
 
 El cron procesa los trabajos confirmados por lotes. La prueba de integración verifica la espera de 65 minutos, el borrado en Auth y Firestore, y la conservación de datos de terceros. [Operación del borrado](../../docs/IOS_FASE1_PUBLICACION.md)
+
+## Solicitud pública de eliminación de cuenta
+
+El Worker sirve `GET /delete-account` y `HEAD /delete-account` desde los assets públicos antes de la validación de App Check. Usa el mismo `SUPPORT_EMAIL` que `/privacy`. Un contacto ausente o inválido devuelve 503. Esta página permite iniciar la solicitud por correo. El equipo debe comprobar la titularidad antes de tramitarla. El enlace por sí solo no ejecuta el borrado.
+
+Después de desplegar primero en staging, comprueba la página en una ventana privada sin iniciar sesión y prueba el enlace de correo con el buzón del entorno. Repite en producción tras aprobar el despliegue. En Play Console, en Seguridad de los datos, usa la URL HTTPS pública de producción terminada en `/delete-account`. Consulta los [requisitos de Google Play](https://support.google.com/googleplay/android-developer/answer/13327111?hl=es).

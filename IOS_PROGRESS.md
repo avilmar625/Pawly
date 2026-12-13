@@ -280,3 +280,5 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ### Ronda de cierre desde 6a09d40b · codex/ios-cierre-2026-12-c
 
 **Traducciones.** [Copias para revisión](docs/traducciones/README.md) con 809 claves por idioma y 30 términos contextualizados. Se compararon las 5.663 filas con los catálogos mediante plutil. Para regenerarlas, ejecutar `python3 ios/Tests/export-localizations.py`. Falta la revisión lingüística humana.
+
+**Eliminación de cuenta.** `/delete-account` explica las solicitudes por correo, Android e iOS y la conservación de datos. Utiliza el contacto validado del entorno. Se reprodujo el 404 y pasaron 73 pruebas del Worker, TypeScript, la comprobación de rutas y las diez peticiones GET y HEAD de Wrangler local. No se ha desplegado. Tras probar el buzón y el dominio real, completar el enlace en Play Console.
