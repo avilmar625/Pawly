@@ -48,7 +48,7 @@ struct PawlyHomeCareSection: View {
     @State private var duplicateMedicationLog: PawlyCareLogEntry?
     @State private var selectedUpcoming: PawlyHomeUpcomingItem?
     @State private var showWeightEntry = false
-    @State private var showDiary = false
+    @State private var diarySheet: DiaryView.HomeSheet?
     @State private var addRoutine = false
     @State private var showQuickCareLog = false
     @State private var quickCareAction = "Paseo"
@@ -263,10 +263,8 @@ struct PawlyHomeCareSection: View {
                     showWeightEntry = true
                 }.disabled(isLoading)
                 quickAction("Foto", icon: "camera.fill") {
-                    let uid = Auth.auth().currentUser?.uid ?? "guest"
-                    UserDefaults.standard.set(true, forKey: "pawly.diary.\(uid).\(pet.id).newMemory")
-                    showDiary = true
-                }
+                    diarySheet = .photo
+                }.accessibilityIdentifier("home.photo")
                 quickAction("Comida", icon: "fork.knife") {
                     if let task = dueTasks.first(where: { $0.action == "Comida" }) {
                         requestToggle(task, checked: !isCompleteToday(task))
@@ -336,7 +334,7 @@ struct PawlyHomeCareSection: View {
             }
 
             if let memory = anniversaryEntry {
-                Button { showDiary = true } label: {
+                Button { diarySheet = .anniversary } label: {
                     HStack(spacing: 12) {
                         if let firstPhoto = memory.photos.first, let url = URL(string: firstPhoto) {
                             AsyncImage(url: url) { image in
@@ -473,7 +471,7 @@ struct PawlyHomeCareSection: View {
                 await load()
             }
         }
-        .sheet(isPresented: $showDiary) { DiaryView(openPhotoPickerOnEnter: true).environmentObject(pets) }
+        .sheet(item: $diarySheet) { sheet in DiaryView(homeSheet: sheet).environmentObject(pets) }
         .sheet(isPresented: $showQuickCareLog) {
             PawlyCareLogForm(pet: pet, initialAction: quickCareAction) { selected, saved in
                 guard selected.id == pet.id, selected.ownerUID == pet.ownerUID else { return }

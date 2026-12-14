@@ -16,6 +16,29 @@ extension PawlyPetNavigationUITests {
         link.tap()
     }
 
+    @MainActor func testHomePhotoReturnsToToday() async throws {
+        let (app, _) = try await launchSignedIn(verified: true, fixtures: true)
+        let photo = app.buttons["home.photo"]
+        reveal(photo, in: app)
+        photo.tap()
+        let fixture = app.buttons["Fixture"]
+        XCTAssertTrue(fixture.waitForExistence(timeout: 8))
+        fixture.tap()
+        let save = app.buttons["Guardar"]
+        XCTAssertTrue(save.waitForExistence(timeout: 6))
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 15))
+        photo.tap()
+        XCTAssertTrue(fixture.waitForExistence(timeout: 8))
+        fixture.tap()
+        let close = app.buttons["diary.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 6))
+        close.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 6))
+        XCTAssertTrue(photo.isHittable)
+    }
+
     @MainActor func testHealthLogSaveReturnsToHealth() async throws {
         let (app, _) = try await launchSignedIn(verified: true)
         app.buttons["pet.section.1"].tap()

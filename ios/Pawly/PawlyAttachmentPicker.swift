@@ -119,6 +119,33 @@ struct PickedMovie: Transferable {
         return ("jpg", jpeg)
     }
 
+    static func photoUploader(owner: String, folder: String) -> PawlyCloudinaryUploader {
+        #if DEBUG && targetEnvironment(simulator)
+            if PawlyApp.usesFixtureFiles {
+                return PawlyCloudinaryUploader(setting: {
+                    $0 == "PAWLY_BACKEND_URL" ? "https://worker.invalid" : "fixture"
+                }) { request in
+                    guard let endpoint = request.url, endpoint.lastPathComponent == folder,
+                          request.httpBody?.starts(with: [0xff, 0xd8]) == true,
+                          let response = HTTPURLResponse(
+                              url: endpoint,
+                              statusCode: 200,
+                              httpVersion: nil,
+                              headerFields: nil
+                          )
+                    else { throw PawlyMediaError.invalidResponse }
+                    let path = "pawly/" + folder + "/" + owner + "/test"
+                    let url = "https://res.cloudinary.com/fixture/image/upload/v1/" + path + ".jpg"
+                    let body = try JSONSerialization.data(withJSONObject: [
+                        "public_id": path, "secure_url": url, "resource_type": "image"
+                    ])
+                    return (body, response)
+                }
+            }
+        #endif
+        return PawlyCloudinaryUploader()
+    }
+
     func upload(owner: String, forPost: Bool) async throws -> (image: String, video: String) {
         try await upload(owner: owner, prefix: forPost ? "post" : "message")
     }
@@ -129,33 +156,7 @@ struct PickedMovie: Transferable {
         if let uploadedURL, uploadedScope == scope {
             url = uploadedURL
         } else {
-            let uploader: PawlyCloudinaryUploader
-            #if DEBUG && targetEnvironment(simulator)
-                if PawlyApp.usesFixtureFiles {
-                    uploader =
-                        PawlyCloudinaryUploader(setting: {
-                            $0 == "PAWLY_BACKEND_URL" ? "https://worker.invalid" : "fixture"
-                        }) { request in
-                            guard let endpoint = request.url, endpoint.lastPathComponent == "post-photos",
-                                  request.httpBody?.starts(with: [0xff, 0xd8]) == true,
-                                  let response = HTTPURLResponse(
-                                      url: endpoint,
-                                      statusCode: 200,
-                                      httpVersion: nil,
-                                      headerFields: nil
-                                  )
-                            else { throw PawlyMediaError.invalidResponse }
-                            let path = "pawly/post-photos/" + owner + "/test"
-                            let url = "https://res.cloudinary.com/fixture/image/upload/v1/" + path + ".jpg"
-                            let body = try JSONSerialization.data(withJSONObject: [
-                                "public_id": path, "secure_url": url, "resource_type": "image"
-                            ])
-                            return (body, response)
-                        }
-                } else { uploader = PawlyCloudinaryUploader() }
-            #else
-                uploader = PawlyCloudinaryUploader()
-            #endif
+            let uploader = Self.photoUploader(owner: owner, folder: prefix + "-photos")
             if kind ==
                 .photo { url = try await uploader.uploadImage(data, folder: prefix + "-photos", ownerUID: owner) }
             else { url = try await uploader.uploadVideo(data, folder: prefix + "-videos", ownerUID: owner) }

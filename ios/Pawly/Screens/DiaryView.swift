@@ -19,12 +19,20 @@ struct DiaryView: View {
             + pickedClips.map(DiaryDraftAttachment.video) + recordedClips.map { .recording($0.url) }
     }
 
-    private let openPhotoPickerOnEnter: Bool
-
-    init(openPhotoPickerOnEnter: Bool = false) {
-        self.openPhotoPickerOnEnter = openPhotoPickerOnEnter
+    enum HomeSheet: String, Identifiable {
+        case photo, anniversary
+        var id: String { rawValue }
     }
 
+    private let homeSheet: HomeSheet?
+
+    init(homeSheet: HomeSheet? = nil) {
+        self.homeSheet = homeSheet
+    }
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var promptedForPhoto = false
+    @State private var saveFailure: String?
     @EnvironmentObject private var pets: PawlyPetStore
     @State private var cursor: PawlyPetStore.DiaryCursor?
     @State private var loadingPage = false
@@ -124,7 +132,9 @@ struct DiaryView: View {
                             Section {
                                 Button {
                                     editorExpanded.toggle()
-                                    UserDefaults.standard.set(editorExpanded, forKey: editorStorageKey)
+                                    if homeSheet == nil {
+                                        UserDefaults.standard.set(editorExpanded, forKey: editorStorageKey)
+                                    }
                                 } label: {
                                     HStack {
                                         Label("Un recuerdo nuevo", systemImage: "book.closed.fill")
@@ -297,7 +307,13 @@ struct DiaryView: View {
                 }
             }
             .toolbar {
-                if editorExpanded && !pets.pets.isEmpty {
+                if homeSheet != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cerrar") { dismiss() }
+                            .accessibilityIdentifier("diary.close")
+                            .disabled(busy)
+                    }
+                } else if editorExpanded && !pets.pets.isEmpty {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") {
                         title = ""
                         note = ""
@@ -308,6 +324,8 @@ struct DiaryView: View {
                         editorExpanded = false
                         UserDefaults.standard.set(false, forKey: editorStorageKey)
                     }.disabled(busy) }
+                }
+                if editorExpanded && !pets.pets.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(busy ? "Guardando…" : "Guardar") { Task {
                             await add()
@@ -318,16 +336,35 @@ struct DiaryView: View {
                     }
                 }
             }
-            .toolbar(editorExpanded ? .visible : .hidden, for: .navigationBar)
+            .toolbar(homeSheet != nil || editorExpanded ? .visible : .hidden, for: .navigationBar)
+            .interactiveDismissDisabled(homeSheet != nil && busy)
+            .alert("Un recuerdo nuevo", isPresented: Binding(
+                get: { saveFailure != nil },
+                set: { if !$0 { saveFailure = nil } }
+            )) {
+                Button("Cerrar", role: .cancel) { saveFailure = nil }
+            } message: { Text(LocalizedStringKey(saveFailure ?? "")) }
             .navigationBarTitleDisplayMode(.inline)
             .task(id: pets.selectedPetID) {
-                editorExpanded = openPhotoPickerOnEnter ||
-                    (UserDefaults.standard.object(forKey: editorStorageKey) as? Bool ?? false)
+                editorExpanded = homeSheet == .photo ||
+                    (homeSheet == nil && UserDefaults.standard.bool(forKey: editorStorageKey))
                 diaryFilter = "Todos"
+                if homeSheet == .photo && !promptedForPhoto {
+                    promptedForPhoto = true
+                    showPhotoSources = true
+                }
                 await load()
-                if openPhotoPickerOnEnter { showPhotoSources = true }
             }
             .confirmationDialog("Añadir fotografía", isPresented: $showPhotoSources, titleVisibility: .visible) {
+                #if DEBUG && targetEnvironment(simulator)
+                    if PawlyApp.usesFixtureFiles {
+                        Button {
+                            let data = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40))
+                                .pngData { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
+                            cameraPhotos.append(data)
+                        } label: { Text(verbatim: "Fixture") }
+                    }
+                #endif
                 Button("Elegir de la galería") { showPhotoPicker = true }
                 Button("Hacer foto") { launchCamera = true }
                 Button("Cancelar", role: .cancel) {}
@@ -378,22 +415,23 @@ struct DiaryView: View {
     }
 
     @MainActor private func add() async {
-        guard let pet = pets.selectedPet, let uid = Auth.auth().currentUser?.uid else { return }
+        guard !busy, let pet = pets.selectedPet, let uid = Auth.auth().currentUser?.uid else { return }
         busy = true
         defer { busy = false }
         do {
+            let uploader = PawlyAttachmentDraft.photoUploader(owner: uid, folder: "diary-photos")
             var urls: [String] = []
             for item in selectedPhotos {
                 guard let data = try await item.loadTransferable(type: Data.self)
                 else { throw PawlyMediaError.invalidImage }
-                urls.append(try await PawlyCloudinaryUploader().uploadImage(
+                urls.append(try await uploader.uploadImage(
                     data,
                     folder: "diary-photos",
                     ownerUID: uid
                 ))
             }
             for data in cameraPhotos {
-                urls.append(try await PawlyCloudinaryUploader().uploadImage(
+                urls.append(try await uploader.uploadImage(
                     data,
                     folder: "diary-photos",
                     ownerUID: uid
@@ -430,6 +468,10 @@ struct DiaryView: View {
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
             guard let raw = String(data: data, encoding: .utf8) else { throw PawlyMediaError.invalidImage }
             try await pets.addDiaryEntry(raw, pet: pet)
+            if homeSheet == .photo {
+                dismiss()
+                return
+            }
             title = ""
             note = ""
             category = "Paseos"
@@ -439,7 +481,7 @@ struct DiaryView: View {
             recordedClips = []
             await load()
         } catch let saveError {
-            self.error = saveError.localizedDescription
+            saveFailure = saveError.localizedDescription
         }
     }
     private func remove(_ entry: PawlyDiaryEntry) {
