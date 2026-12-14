@@ -1,4 +1,4 @@
-import { purgePage, stagingMedia, type MediaEnvironment } from "./staging-media";
+import { purgePage, stagingMedia, type MediaEnvironment } from "./staging-media.ts";
 // Only Firestore rules can admit a client job. The scheduler alone advances it.
 interface Config extends MediaEnvironment {
   FIREBASE_PROJECT_ID: string;
