@@ -831,3 +831,6 @@
 "diary.media.video" = "Subiendo vídeo…";
 "diary.media.timeout" = "El archivo está tardando demasiado. Comprueba la conexión y vuelve a intentarlo. Conservamos tu selección.";
 "diary.save.unconfirmed" = "No hemos podido confirmar el guardado. Puedes volver a intentarlo con este borrador sin duplicar el recuerdo.";
+"diary.media.connect" = "Conectando…";
+"diary.media.process" = "Procesando vídeo…";
+"diary.media.register" = "Registrando vídeo…";

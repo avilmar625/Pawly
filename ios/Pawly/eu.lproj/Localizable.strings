@@ -831,3 +831,6 @@
 "diary.media.video" = "Bideoa igotzen…";
 "diary.media.timeout" = "Fitxategia gehiegi luzatzen ari da. Egiaztatu konexioa eta saiatu berriro. Zure hautapena mantendu dugu.";
 "diary.save.unconfirmed" = "Ezin izan dugu baieztatu oroitzapena gorde denik. Zirriborro honekin berriro saia zaitezke oroitzapena bikoiztu gabe.";
+"diary.media.connect" = "Konektatzen…";
+"diary.media.process" = "Bideoa prozesatzen…";
+"diary.media.register" = "Bideoa erregistratzen…";

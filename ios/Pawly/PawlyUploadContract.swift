@@ -66,7 +66,7 @@ struct PawlyUploadContract {
         self.folder = "pawly/\(folder)/\(owner)"
     }
 
-    func request(backend: URL, token: String, data: Data, mime: String) throws -> URLRequest {
+    func request(backend: URL, token: String, data: Data?, mime: String) throws -> URLRequest {
         guard !staging || backend.absoluteString == Self.stagingOrigin,
               backend.scheme == "https", backend.host != nil, backend.user == nil, backend.password == nil,
               !token.isEmpty else { throw PawlyMediaError.invalidConfiguration }

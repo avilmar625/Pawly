@@ -831,3 +831,6 @@
 "diary.media.video" = "Pujant el vídeo…";
 "diary.media.timeout" = "El fitxer triga massa. Comprova la connexió i torna-ho a provar. Conservem la teva selecció.";
 "diary.save.unconfirmed" = "No hem pogut confirmar que s’hagi desat. Pots tornar-ho a provar amb aquest esborrany sense duplicar el record.";
+"diary.media.connect" = "Connectant…";
+"diary.media.process" = "Processant el vídeo…";
+"diary.media.register" = "Registrant el vídeo…";

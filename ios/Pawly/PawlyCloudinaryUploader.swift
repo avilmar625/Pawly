@@ -6,15 +6,31 @@ import ImageIO
 import UniformTypeIdentifiers
 import FirebaseFirestore
 
+enum PawlyVideoUploadStage: Sendable, Equatable {
+    case authorizing, sending(Int), processing, registering
+}
+
+private final class PawlyVideoTransfer: NSObject, URLSessionTaskDelegate {
+    let report: @Sendable (PawlyVideoUploadStage) -> Void
+    init(_ report: @escaping @Sendable (PawlyVideoUploadStage) -> Void) { self.report = report }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64)
+    {
+        guard totalBytesExpectedToSend > 0 else { return }
+        let percent = Int(100 * totalBytesSent / totalBytesExpectedToSend)
+        report(percent >= 100 ? .processing : .sending(percent))
+    }
+}
+
 struct PawlyCloudinaryUploader: Sendable {
     private let setting: @Sendable (String) -> String
-    private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    private let send: (@Sendable (URLRequest) async throws -> (Data, URLResponse))?
 
     init(
         setting: @escaping @Sendable (String)
             -> String = { Bundle.main.object(forInfoDictionaryKey: $0) as? String ?? "" },
-        send: @escaping @Sendable (URLRequest) async throws
-            -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
+        send: (@Sendable (URLRequest) async throws -> (Data, URLResponse))? = nil
     ) {
         self.setting = setting
         self.send = send
@@ -52,6 +68,18 @@ struct PawlyCloudinaryUploader: Sendable {
         return try await upload(contract, data: data, mime: format.mime, owner: ownerUID)
     }
 
+    func uploadDiaryVideo(file: URL, original: URL, owner: String,
+                          report: @escaping @Sendable (PawlyVideoUploadStage) -> Void) async throws -> String
+    {
+        let contract = try configuration(resource: "video", folder: "diary-videos", owner: owner)
+        let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
+        let format = try PawlyUploadContract.videoFormat(bytes)
+        // Re-exporting the same clip can produce different MP4 bytes. Cache by the original.
+        let source = try file == original ? bytes : Data(contentsOf: original, options: .mappedIfSafe)
+        return try await upload(contract, data: bytes, mime: format.mime, owner: owner,
+                                file: file, original: source, report: report)
+    }
+
     private func configuration(resource: String, folder: String, owner: String) throws -> PawlyUploadContract {
         #if DEBUG
             if setting("PAWLY_BACKEND_URL") == PawlyUploadContract.stagingOrigin,
@@ -71,22 +99,41 @@ struct PawlyCloudinaryUploader: Sendable {
     }
 
     private func upload(_ contract: PawlyUploadContract, data: Data, mime: String,
-                        owner: String) async throws -> String
+                        owner: String, file: URL? = nil, original: Data? = nil,
+                        report: @escaping @Sendable (PawlyVideoUploadStage) -> Void = { _ in }) async throws -> String
     {
         guard Auth.auth().currentUser?.uid == owner else { throw PawlyStoreError.notSignedIn }
         guard let backend = URL(string: setting("PAWLY_BACKEND_URL")) else { throw PawlyMediaError.notConfigured }
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let digest = SHA256.hash(data: original ?? data).map { String(format: "%02x", $0) }.joined()
         let key = "\(contract.endpoint)/\(contract.folder)/\(digest)"
+        report(.authorizing)
         return try await PawlyUploadCache.shared.resolve(key: key) {
             guard let user = Auth.auth().currentUser, user.uid == owner else { throw PawlyStoreError.notSignedIn }
             let token = try await user.getIDToken()
-            var request = try contract.request(backend: backend, token: token, data: data, mime: mime)
+            var request = try contract.request(
+                backend: backend,
+                token: token,
+                data: file != nil && send == nil ? nil : data,
+                mime: mime
+            )
             try await PawlyAppCheck.attach(to: &request)
-            let (responseData, response) = try await send(request)
+            try Task.checkCancellation()
+            let (responseData, response): (Data, URLResponse)
+            report(.sending(0))
+            if let send {
+                (responseData, response) = try await send(request)
+            } else if let file {
+                (responseData, response) = try await URLSession.shared.upload(
+                    for: request, fromFile: file, delegate: PawlyVideoTransfer(report)
+                )
+            } else {
+                (responseData, response) = try await URLSession.shared.data(for: request)
+            }
             guard let http = response as? HTTPURLResponse else { throw PawlyMediaError.invalidResponse }
             guard (200 ..< 300).contains(http.statusCode) else { throw PawlyMediaError.uploadFailed(http.statusCode) }
             return try contract.asset(from: responseData)
         } index: { asset in
+            report(.registering)
             guard Auth.auth().currentUser?.uid == owner else { throw PawlyStoreError.notSignedIn }
             let recordKey = Self.indexID(for: asset.secure_url)
             let ref = Firestore.firestore().collection("cloudinaryAssets").document(recordKey)

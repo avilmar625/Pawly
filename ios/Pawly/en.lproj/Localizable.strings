@@ -831,3 +831,6 @@
 "diary.media.video" = "Uploading video…";
 "diary.media.timeout" = "This file is taking too long. Check your connection and try again. Your selection is still here.";
 "diary.save.unconfirmed" = "We could not confirm the save. You can retry with this draft without creating a duplicate memory.";
+"diary.media.connect" = "Connecting…";
+"diary.media.process" = "Processing video…";
+"diary.media.register" = "Registering video…";

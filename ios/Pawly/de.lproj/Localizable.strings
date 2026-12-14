@@ -831,3 +831,6 @@
 "diary.media.video" = "Video wird hochgeladen…";
 "diary.media.timeout" = "Die Verarbeitung dauert zu lange. Prüfe deine Verbindung und versuche es erneut. Deine Auswahl bleibt erhalten.";
 "diary.save.unconfirmed" = "Das Speichern konnte nicht bestätigt werden. Du kannst es mit diesem Entwurf erneut versuchen, ohne die Erinnerung zu duplizieren.";
+"diary.media.connect" = "Verbinden…";
+"diary.media.process" = "Video verarbeiten…";
+"diary.media.register" = "Video registrieren…";

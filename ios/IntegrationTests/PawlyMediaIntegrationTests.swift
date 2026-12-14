@@ -21,10 +21,11 @@ final class PawlyMediaIntegrationTests: XCTestCase {
             }
         }
 
-        private static func makeDiaryMovie() async throws -> Data {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        private static func makeDiaryMovie(mov: Bool = false) async throws -> Data {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString + (mov ? ".mov" : ".mp4"))
             defer { try? FileManager.default.removeItem(at: url) }
-            let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+            let writer = try AVAssetWriter(outputURL: url, fileType: mov ? .mov : .mp4)
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
                 AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64
             ])
@@ -56,7 +57,9 @@ final class PawlyMediaIntegrationTests: XCTestCase {
             }
             let uid = try await Auth.auth().signInAnonymously().user.uid
             defer { try? Auth.auth().signOut() }
-            let data = try await Self.makeDiaryMovie()
+            let data = try await Task.detached(priority: .utility) {
+                try await Self.makeDiaryMovie()
+            }.value
             let origin = PawlyUploadContract.stagingOrigin
             let key = "pawly/diary-videos/" + uid + "/" + UUID().uuidString.lowercased()
             let link = origin + "/v1/staging-media/" + key + ".mp4"
@@ -80,6 +83,49 @@ final class PawlyMediaIntegrationTests: XCTestCase {
                 .document(PawlyCloudinaryUploader.indexID(for: saved)).getDocument(source: .server)
             XCTAssertEqual(doc.get("uid") as? String, uid)
             XCTAssertEqual(doc.get("resourceType") as? String, "video")
+        }
+
+        @MainActor func testLargeDiaryMOVUsesSmallerMP4AndPreservesOriginal() async throws {
+            guard PawlyApp.usesLocalEmulators, FirebaseApp.app()?.options.projectID == "demo-pawly" else {
+                throw XCTSkip("Local Firebase emulators required")
+            }
+            let uid = try await Auth.auth().signInAnonymously().user.uid
+            defer { try? Auth.auth().signOut() }
+            var movie = try await Task.detached(priority: .utility) {
+                try await Self.makeDiaryMovie(mov: true)
+            }.value
+            // A legal QuickTime free atom exercises the same file-size path without a private video.
+            let padding = 35_100_000 - movie.count
+            var length = UInt32(padding).bigEndian
+            withUnsafeBytes(of: &length) { movie.append(contentsOf: $0) }
+            movie.append(Data("free".utf8))
+            movie.append(Data(count: padding - 8))
+            let clip = try PawlyRecordedClip(data: movie)
+            let origin = PawlyUploadContract.stagingOrigin
+            let key = "pawly/diary-videos/" + uid + "/" + UUID().uuidString.lowercased()
+            let link = origin + "/v1/staging-media/" + key + ".mp4"
+            let uploader = PawlyCloudinaryUploader(setting: {
+                $0 == "PAWLY_BACKEND_URL" ? origin : "pawly-staging-avilmar625"
+            }) { request in
+                let url = try XCTUnwrap(request.url)
+                let bytes = try XCTUnwrap(request.httpBody)
+                XCTAssertLessThan(bytes.count, 35_100_000)
+                XCTAssertEqual(try PawlyUploadContract.videoFormat(bytes).ext, "mp4")
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "video/mp4")
+                let response = try JSONSerialization.data(withJSONObject: [
+                    "resource_type": "video", "public_id": key, "secure_url": link
+                ])
+                return (response, try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                                                headerFields: nil)))
+            }
+            let (events, sink) = AsyncStream<PawlyVideoUploadStage>.makeStream()
+            let saved = try await clip.upload(owner: uid, uploader: uploader) { sink.yield($0) }
+            sink.finish()
+            var stages: [PawlyVideoUploadStage] = []
+            for await event in events { stages.append(event) }
+            XCTAssertEqual(stages, [.authorizing, .sending(0), .registering])
+            XCTAssertEqual(saved, link)
+            XCTAssertEqual(try Data(contentsOf: clip.url), movie)
         }
 
         @MainActor func testStagingPhotoRetainsTheOwnerIndexWithoutACloudinaryName() async throws {

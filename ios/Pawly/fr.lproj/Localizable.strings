@@ -831,3 +831,6 @@
 "diary.media.video" = "Envoi de la vidéo…";
 "diary.media.timeout" = "Le traitement du fichier prend trop de temps. Vérifiez votre connexion et réessayez. Votre sélection est conservée.";
 "diary.save.unconfirmed" = "Impossible de confirmer l’enregistrement. Vous pouvez réessayer avec ce brouillon sans créer de doublon.";
+"diary.media.connect" = "Connexion…";
+"diary.media.process" = "Traitement de la vidéo…";
+"diary.media.register" = "Enregistrement de la vidéo…";

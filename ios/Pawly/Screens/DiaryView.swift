@@ -58,6 +58,8 @@ struct DiaryView: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var deadline: Task<Void, Never>?
     @State private var saveStage = "Guardando…"
+    @State private var currentTransfer: UUID?
+    @State private var sentPercent: Int?
     private var busy: Bool { saveTask != nil }
     @State private var error: String?
 
@@ -337,10 +339,16 @@ struct DiaryView: View {
                 }
                 if editorExpanded && !pets.pets.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(LocalizedStringKey(busy ? saveStage : "Guardar")) { startSave() }
-                            .disabled(busy ||
-                                (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos
-                                    .isEmpty && pickedClips.isEmpty && recordedClips.isEmpty))
+                        Button { startSave() } label: {
+                            if let sentPercent {
+                                Text(LocalizedStringKey(saveStage)) + Text(verbatim: " \(sentPercent)%")
+                            } else {
+                                Text(LocalizedStringKey(busy ? saveStage : "Guardar"))
+                            }
+                        }
+                        .disabled(busy ||
+                            (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos
+                                .isEmpty && pickedClips.isEmpty && recordedClips.isEmpty))
                     }
                 }
             }
@@ -457,7 +465,41 @@ struct DiaryView: View {
         deadline?.cancel()
         deadline = nil
         saveTask = nil
+        currentTransfer = nil
+        sentPercent = nil
         saveStage = "Guardando…"
+    }
+
+    @MainActor private func sendClip(_ clip: PawlyRecordedClip, owner: String) async throws -> String {
+        try stage("diary.media.prepare", seconds: 60)
+        let transfer = UUID()
+        currentTransfer = transfer
+        defer {
+            if currentTransfer == transfer {
+                currentTransfer = nil
+                sentPercent = nil
+            }
+        }
+        return try await clip.upload(owner: owner) { update in
+            Task { @MainActor in
+                guard currentTransfer == transfer, saveStage != "diary.media.register" else { return }
+                switch update {
+                case .authorizing:
+                    if saveStage == "diary.media.prepare" { try? stage("diary.media.connect", seconds: 30) }
+                case .sending(let percent):
+                    guard saveStage != "diary.media.process", percent > (sentPercent ?? -1) else { return }
+                    sentPercent = percent
+                    // Count inactivity, not the total duration of a slow upload.
+                    try? stage("diary.media.video", seconds: 60)
+                case .processing:
+                    sentPercent = nil
+                    try? stage("diary.media.process", seconds: 60)
+                case .registering:
+                    sentPercent = nil
+                    try? stage("diary.media.register", seconds: 30)
+                }
+            }
+        }
     }
 
     @MainActor private func add(pet: PawlyPet, uid: String, id: UUID) async {
@@ -488,12 +530,10 @@ struct DiaryView: View {
                 try stage("diary.media.prepare", seconds: 60)
                 guard let clip = try await item.loadTransferable(type: PawlyRecordedClip.self)
                 else { throw PawlyMediaError.unsupportedVideo }
-                try stage("diary.media.video", seconds: 120)
-                clips.append(try await clip.upload(owner: uid))
+                clips.append(try await sendClip(clip, owner: uid))
             }
             for recorded in recordedClips {
-                try stage("diary.media.video", seconds: 120)
-                clips.append(try await recorded.upload(owner: uid))
+                clips.append(try await sendClip(recorded, owner: uid))
             }
             try stage("Guardando…", seconds: 30)
             guard Auth.auth().currentUser?.uid == uid, pets.selectedPet?.id == pet.id,

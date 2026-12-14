@@ -338,15 +338,58 @@ final class PawlyRecordedClip: Identifiable, Transferable {
 
     deinit { try? FileManager.default.removeItem(at: url) }
 
-    func upload(owner: String, uploader: PawlyCloudinaryUploader = .init()) async throws -> String {
+    func upload(owner: String, uploader: PawlyCloudinaryUploader = .init(),
+                report: @escaping @Sendable (PawlyVideoUploadStage) -> Void = { _ in }) async throws -> String
+    {
         try Task.checkCancellation()
-        // Validate the duration and track without decoding a thumbnail the diary will never show.
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration).seconds
         guard duration.isFinite, duration > 0, duration <= 60 else { throw PawlyMediaError.videoTooLong }
         guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw PawlyMediaError.unsupportedVideo }
         try Task.checkCancellation()
-        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
-        return try await uploader.uploadVideo(bytes, folder: "diary-videos", ownerUID: owner)
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension("mp4")
+        defer {
+            withExtendedLifetime(self) {}
+            try? FileManager.default.removeItem(at: output)
+        }
+        let smaller = try await exportIfUseful(asset, output: output, duration: duration)
+        try Task.checkCancellation()
+        return try await uploader.uploadDiaryVideo(file: smaller ? output : url, original: url, owner: owner,
+                                                   report: report)
+    }
+
+    private func exportIfUseful(_ asset: AVURLAsset, output: URL, duration: Double) async throws -> Bool {
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size > 8 * 1024 * 1024,
+              let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720),
+              session.supportedFileTypes.contains(.mp4) else { return false }
+        session.shouldOptimizeForNetworkUse = true
+        do {
+            if #available(iOS 18, *) {
+                try await session.export(to: output, as: .mp4)
+            } else {
+                session.outputURL = output
+                session.outputFileType = .mp4
+                await session.export()
+                guard session.status == .completed else { return false }
+            }
+            try Task.checkCancellation()
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete],
+                                                  ofItemAtPath: output.path)
+            let bytes = try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard bytes > 0, bytes < size else { return false }
+            let copy = AVURLAsset(url: output)
+            let seconds = try await copy.load(.duration).seconds
+            guard abs(duration - seconds) < 0.2, try await !copy.loadTracks(withMediaType: .video).isEmpty
+            else { return false }
+            if try await !asset.loadTracks(withMediaType: .audio).isEmpty {
+                return try await !copy.loadTracks(withMediaType: .audio).isEmpty
+            }
+            return true
+        } catch {
+            try Task.checkCancellation()
+            return false
+        }
     }
 }

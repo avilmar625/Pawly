@@ -831,3 +831,6 @@
 "diary.media.video" = "A enviar o vídeo…";
 "diary.media.timeout" = "O ficheiro está a demorar demasiado. Verifica a ligação e tenta novamente. Mantivemos a tua seleção.";
 "diary.save.unconfirmed" = "Não foi possível confirmar se a memória foi guardada. Podes tentar novamente com este rascunho sem duplicar a memória.";
+"diary.media.connect" = "A ligar…";
+"diary.media.process" = "A processar o vídeo…";
+"diary.media.register" = "A registar o vídeo…";
