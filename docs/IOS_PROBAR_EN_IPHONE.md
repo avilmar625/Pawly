@@ -26,6 +26,12 @@
 5. Registra el token del dispositivo como se indica más abajo. Crea una **cuenta de prueba** en Pawly, verifica el correo y vuelve a entrar. Las cuentas y mascotas reales no aparecen en staging. Comprueba también Google, crear una mascota, guardar una rutina, cerrar y abrir, y consultar la agenda.
 6. Con Personal Team el perfil caduca a los **7 días**. Vuelve a conectar el iPhone, elige el mismo equipo, identificador y esquema y pulsa ⌘R para renovar e instalar. Evita desinstalar antes de sincronizar tus datos. Consulta los [límites de la cuenta gratuita de Apple](https://developer.apple.com/help/account/basics/about-your-developer-account/).
 
+### Si no puedes entrar con tu cuenta anterior
+
+La app Debug usa una base de cuentas y datos de pruebas independiente. En la primera ejecución elige **Continuar con Google** o **Regístrate**. Puedes usar el mismo correo y una contraseña distinta para pruebas. Tu perfil empezará vacío. Vuelve a entrar siempre con el método que hayas usado aquí.
+
+**He olvidado mi contraseña** permite confirmar o corregir el correo. La recuperación de esta versión solo consulta el proyecto de pruebas. Por privacidad, [Firebase no confirma si existe una cuenta](https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection). Si no recibes el enlace, revisa la carpeta de spam y si entraste con Google, vuelve a usar Google. No cambies el plist de Debug por el de producción.
+
 ### Si cambias de Mac, de copia o de configuración
 
 ```sh

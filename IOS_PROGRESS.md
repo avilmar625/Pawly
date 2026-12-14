@@ -320,3 +320,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 ## 14 de diciembre · Acceso de pruebas y compilación
 
 **CI.** En f56cafb6 pasó Firestore y falló la compilación Swift 6 de iOS en Xcode 16.4 al cruzar fronteras de aislamiento con JSON y resultados de SDK. El cliente JSON hereda el aislamiento del llamador y los trabajos macOS usan el Xcode predeterminado de macos-26. Pasaron actionlint y la compilación local con Swift 6 en Xcode 27.2. Se conserva la concurrencia estricta y queda pendiente validar la nueva ejecución en GitHub.
+
+**Acceso y recuperación.** La compilación física Debug usa el proyecto de pruebas. Allí están habilitados correo con contraseña y protección contra enumeración. Se ha aclarado la separación de cuentas en Debug, unificado el tratamiento del correo y añadido un diálogo para confirmar o corregir la dirección, con una respuesta privada que no promete la entrega. Actualizados los siete idiomas y la guía de iPhone.
+
+En demo-pawly pasaron registro, acceso con espacios y mayúsculas, solicitud de enlace, cambio de contraseña y nuevo acceso conservando el identificador de cuenta. Pasaron las dos pruebas de interfaz de autenticación y la de copia/restauración. Estilo y catálogo validados. Sin envío de correo real ni operaciones en producción. Falta validar la entrega real de correo y el CI del nuevo commit.

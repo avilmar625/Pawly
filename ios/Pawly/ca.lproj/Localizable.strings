@@ -822,3 +822,7 @@
 "Ficha de emergencia" = "Fitxa d’emergència";
 "Rutinas de cuidado" = "Rutines de cura";
 "setup.guide" = "Obre la guia de configuració";
+"auth.testing.account" = "Versió de proves. El compte habitual és independent. Per començar, tria «Continuar amb Google» o «Registra't».";
+"auth.reset.send" = "Envia l’enllaç";
+"auth.reset.requested" = "Si hi ha un compte amb aquest correu en aquesta versió de Pawly, rebràs un enllaç. Revisa també el correu brossa.";
+"auth.testing.register" = "Compte de proves. Pots fer servir el correu habitual. Tria una contrasenya diferent.";

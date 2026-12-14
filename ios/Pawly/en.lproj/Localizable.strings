@@ -822,3 +822,7 @@
 "Ficha de emergencia" = "Emergency information";
 "Rutinas de cuidado" = "Care routines";
 "setup.guide" = "Open setup guide";
+"auth.testing.account" = "Test version. Your regular account is separate. To get started, choose Continue with Google or Sign up.";
+"auth.reset.send" = "Send link";
+"auth.reset.requested" = "If an account uses this email in this version of Pawly, you’ll receive a link. Check your spam folder too.";
+"auth.testing.register" = "Test account. You can use your usual email address. Choose a different password.";

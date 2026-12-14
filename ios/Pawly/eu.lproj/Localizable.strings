@@ -822,3 +822,7 @@
 "Ficha de emergencia" = "Larrialdietako fitxa";
 "Rutinas de cuidado" = "Zaintza-errutinak";
 "setup.guide" = "Ireki konfigurazio-gida";
+"auth.testing.account" = "Proba-bertsioa. Zure ohiko kontua bereizita dago. Hasteko, hautatu «Jarraitu Googlerekin» edo «Eman izena».";
+"auth.reset.send" = "Bidali esteka";
+"auth.reset.requested" = "Pawlyren bertsio honetan helbide hori duen kontu bat badago, esteka bat jasoko duzu. Begiratu zabor-postaren karpetan ere.";
+"auth.testing.register" = "Proba-kontua. Zure ohiko helbide elektronikoa erabil dezakezu. Aukeratu beste pasahitz bat.";

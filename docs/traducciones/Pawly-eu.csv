@@ -809,3 +809,7 @@
 "Ficha de emergencia","Ficha de emergencia","Larrialdietako fitxa"
 "Rutinas de cuidado","Rutinas de cuidado","Zaintza-errutinak"
 "setup.guide","Abrir la guía de configuración","Ireki konfigurazio-gida"
+"auth.testing.account","Versión de pruebas. Tu cuenta habitual está separada. Para empezar, usa «Continuar con Google» o «Regístrate».","Proba-bertsioa. Zure ohiko kontua bereizita dago. Hasteko, hautatu «Jarraitu Googlerekin» edo «Eman izena»."
+"auth.reset.send","Enviar enlace","Bidali esteka"
+"auth.reset.requested","Si hay una cuenta con ese correo en esta versión de Pawly, recibirás un enlace. Revisa también el correo no deseado.","Pawlyren bertsio honetan helbide hori duen kontu bat badago, esteka bat jasoko duzu. Begiratu zabor-postaren karpetan ere."
+"auth.testing.register","Cuenta de pruebas. Puedes usar tu correo habitual. Elige una contraseña distinta.","Proba-kontua. Zure ohiko helbide elektronikoa erabil dezakezu. Aukeratu beste pasahitz bat."

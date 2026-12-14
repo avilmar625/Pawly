@@ -8,11 +8,21 @@ struct AuthenticationView: View {
     @State private var username = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var resetEmail = ""
+    @State private var showResetForm = false
+    @State private var resetResult: String?
+    @State private var isResetting = false
     @State private var showPassword = false
     @State private var message: String?
     @State private var isError = false
     @State private var isWorking = false
     @State private var isGoogleWorking = false
+
+    private var submitDisabled: Bool {
+        isWorking || isResetting || isGoogleWorking || email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || password.isEmpty || (isRegistering && (password.count < 6 ||
+                    name.trimmingCharacters(in: .whitespaces).isEmpty || username.isEmpty))
+    }
 
     private var passwordContentType: UITextContentType {
         #if DEBUG && targetEnvironment(simulator)
@@ -36,9 +46,19 @@ struct AuthenticationView: View {
                         Text(isRegistering ? "Crea tu cuenta" : "Qué alegría verte")
                             .font(.system(size: 31, weight: .bold, design: .rounded))
                             .foregroundStyle(PawlyColors.ink)
-                        Text(isRegistering ? "Empieza a cuidar, recordar y compartir cada aventura." :
-                            "Entra en tu espacio y sigue las aventuras de tu compañero.")
-                            .font(.subheadline).foregroundStyle(PawlyColors.muted)
+                        #if DEBUG
+                            Label(
+                                isRegistering ? "auth.testing.register" : "auth.testing.account",
+                                systemImage: "testtube.2"
+                            )
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(PawlyColors.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        #else
+                            Text(isRegistering ? "Empieza a cuidar, recordar y compartir cada aventura." :
+                                "Entra en tu espacio y sigue las aventuras de tu compañero.")
+                                .font(.subheadline).foregroundStyle(PawlyColors.muted)
+                        #endif
                     }
                     VStack(spacing: 14) {
                         if isRegistering {
@@ -93,8 +113,7 @@ struct AuthenticationView: View {
                         .foregroundStyle(.white)
                     }
                     .accessibilityIdentifier("auth.submit")
-                    .disabled(isWorking || email.isEmpty || password.count < 6 ||
-                        (isRegistering && (name.trimmingCharacters(in: .whitespaces).isEmpty || username.isEmpty)))
+                    .disabled(submitDisabled)
                     .opacity(isWorking ? 0.7 : 1)
                     if !isRegistering && PawlyAppleSignIn.enabled {
                         PawlyAppleButton {
@@ -114,7 +133,7 @@ struct AuthenticationView: View {
                             }
                         }
                         .frame(maxWidth: .infinity).frame(height: 50)
-                        .disabled(isWorking || isGoogleWorking)
+                        .disabled(isWorking || isGoogleWorking || isResetting)
                     }
                     if !isRegistering {
                         Button {
@@ -139,16 +158,33 @@ struct AuthenticationView: View {
                             .background(PawlyColors.surface, in: RoundedRectangle(cornerRadius: 15))
                             .overlay(RoundedRectangle(cornerRadius: 15).stroke(PawlyColors.muted.opacity(0.25)))
                             .foregroundStyle(PawlyColors.ink)
-                        }.disabled(isWorking || isGoogleWorking)
+                        }.disabled(isWorking || isGoogleWorking || isResetting)
                     }
                     if !isRegistering {
-                        Button("He olvidado mi contraseña") {
-                            Task {
-                                await resetPassword()
-                            }
+                        Button {
+                            resetEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                            message = nil
+                            showResetForm = true
+                        } label: {
+                            if isResetting { ProgressView() }
+                            else { Text("He olvidado mi contraseña") }
                         }
+                        .accessibilityIdentifier("auth.reset")
+                        .disabled(isWorking || isGoogleWorking || isResetting)
                         .font(.footnote.weight(.semibold)).foregroundStyle(PawlyColors.primary)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .alert("He olvidado mi contraseña", isPresented: $showResetForm) {
+                            TextField("Correo electrónico", text: $resetEmail)
+                                .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            Button("Cancelar", role: .cancel) {}
+                            Button("auth.reset.send") {
+                                Task {
+                                    await resetPassword()
+                                }
+                            }
+                            .disabled(resetEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
                     }
                     HStack {
                         Text(isRegistering ? "¿Ya tienes cuenta?" : "¿Todavía no tienes cuenta?")
@@ -158,6 +194,7 @@ struct AuthenticationView: View {
                             message = nil
                         }
                         .accessibilityIdentifier("auth.switchMode")
+                        .disabled(isWorking || isGoogleWorking || isResetting)
                         .fontWeight(.bold).foregroundStyle(PawlyColors.primary)
                     }
                     .font(.subheadline).frame(maxWidth: .infinity)
@@ -168,6 +205,14 @@ struct AuthenticationView: View {
                 }
                 .padding(24)
             }
+        }
+        .alert("He olvidado mi contraseña", isPresented: Binding(
+            get: { resetResult != nil },
+            set: { if !$0 { resetResult = nil } }
+        )) {
+            Button("Aceptar", role: .cancel) {}
+        } message: {
+            Text(LocalizedStringKey(resetResult ?? ""))
         }
     }
 
@@ -198,18 +243,16 @@ struct AuthenticationView: View {
     }
 
     @MainActor private func resetPassword() async {
-        guard !email.isEmpty else {
-            message = "Escribe primero tu correo electrónico."
-            isError = true
-            return
-        }
+        guard !isResetting else { return }
+        let address = resetEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        isResetting = true
+        defer { isResetting = false }
         do {
-            try await session.resetPassword(email: email)
-            message = "Te hemos enviado un enlace para restablecer la contraseña."
-            isError = false
+            try await session.resetPassword(email: address)
+            resetResult = "auth.reset.requested"
         } catch {
-            message = PawlyServiceMessage.key(for: error)
-            isError = true
+            resetResult = PawlyServiceMessage.key(for: error)
         }
     }
 }

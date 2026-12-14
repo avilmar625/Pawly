@@ -809,3 +809,7 @@
 "Ficha de emergencia","Ficha de emergencia","Fitxa d’emergència"
 "Rutinas de cuidado","Rutinas de cuidado","Rutines de cura"
 "setup.guide","Abrir la guía de configuración","Obre la guia de configuració"
+"auth.testing.account","Versión de pruebas. Tu cuenta habitual está separada. Para empezar, usa «Continuar con Google» o «Regístrate».","Versió de proves. El compte habitual és independent. Per començar, tria «Continuar amb Google» o «Registra't»."
+"auth.reset.send","Enviar enlace","Envia l’enllaç"
+"auth.reset.requested","Si hay una cuenta con ese correo en esta versión de Pawly, recibirás un enlace. Revisa también el correo no deseado.","Si hi ha un compte amb aquest correu en aquesta versió de Pawly, rebràs un enllaç. Revisa també el correu brossa."
+"auth.testing.register","Cuenta de pruebas. Puedes usar tu correo habitual. Elige una contraseña distinta.","Compte de proves. Pots fer servir el correu habitual. Tria una contrasenya diferent."

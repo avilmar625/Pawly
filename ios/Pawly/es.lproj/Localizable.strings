@@ -822,3 +822,7 @@
 "Ficha de emergencia" = "Ficha de emergencia";
 "Rutinas de cuidado" = "Rutinas de cuidado";
 "setup.guide" = "Abrir la guía de configuración";
+"auth.testing.account" = "Versión de pruebas. Tu cuenta habitual está separada. Para empezar, usa «Continuar con Google» o «Regístrate».";
+"auth.reset.send" = "Enviar enlace";
+"auth.reset.requested" = "Si hay una cuenta con ese correo en esta versión de Pawly, recibirás un enlace. Revisa también el correo no deseado.";
+"auth.testing.register" = "Cuenta de pruebas. Puedes usar tu correo habitual. Elige una contraseña distinta.";

@@ -30,7 +30,7 @@ final class PawlySession: ObservableObject {
 
     func signIn(email: String, password: String) async throws {
         _ = try await Auth.auth().signIn(
-            withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines),
+            withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
             password: password
         )
     }
@@ -176,9 +176,16 @@ final class PawlySession: ObservableObject {
     }
 
     func resetPassword(email: String) async throws {
-        try await Auth.auth().sendPasswordReset(
-            withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
+        do {
+            try await Auth.auth().sendPasswordReset(
+                withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            )
+        } catch let error as NSError
+            where error.domain == AuthErrorDomain && error.code == AuthErrorCode.userNotFound.rawValue
+        {
+            // Keep the response indistinguishable even on Firebase projects without enumeration protection.
+            return
+        }
     }
 
     func requestAccountDeletion() async throws {
