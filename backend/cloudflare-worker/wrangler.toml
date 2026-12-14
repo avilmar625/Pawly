@@ -37,6 +37,10 @@ workers_dev = true
 [env.staging.triggers]
 crons = ["* * * * *"]
 
+[[env.staging.kv_namespaces]]
+binding = "STAGING_MEDIA"
+id = "e6a5fd30e3714739ad4336b3aa7b359e"
+
 [env.staging.vars]
 FIREBASE_PROJECT_ID = "pawly-staging-avilmar625"
 FIREBASE_PROJECT_NUMBER = "50662028388"

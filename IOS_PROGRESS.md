@@ -328,3 +328,5 @@ En demo-pawly pasaron registro, acceso con espacios y mayúsculas, solicitud de 
 ## 14 de diciembre · Salud y multimedia en pruebas
 
 **Salud.** El botón para añadir cuidados abre el formulario directamente. La lista se sigue abriendo desde su enlace de navegación. La prueba en el simulador compacto con demo-pawly guardó un paseo, volvió a Salud y abrió y cerró Compartir. Se eliminó la presentación anidada del historial sin barra de navegación.
+
+**Worker de staging.** Activado un espacio KV solo para el proyecto de pruebas. Los vídeos se dividen en bloques y permiten lecturas parciales. Se mantienen los índices de propiedad y se separan el borrado de archivos y el de cuentas por proveedor. Reglas de eventos desplegadas solo en staging. Pasaron 77 pruebas del Worker y 36 de reglas. Una cuenta temporal subió un JPEG al Worker real, se descargó idéntico y se verificó un rango. Se eliminaron la imagen y la cuenta de prueba. Producción sin despliegues. Los enlaces son legibles por quien los tenga. Usar material ficticio.

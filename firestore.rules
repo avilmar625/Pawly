@@ -1128,7 +1128,10 @@ service cloud.firestore {
         return !data.keys().hasAny([urlKey, idKey]) || (
           data.keys().hasAll([urlKey, idKey]) && data[idKey] is string && data[idKey].matches('^[a-f0-9]{64}$')
           && data[urlKey] is string && data[urlKey].size() <= 2048
-          && data[urlKey].matches('^https://res[.]cloudinary[.]com/[^/]+/' + kind + '/upload/.+')
+          && (data[urlKey].matches('^https://res[.]cloudinary[.]com/[^/]+/' + kind + '/upload/.+')
+            || (request.auth.token.aud in ['pawly-staging-avilmar625', 'demo-pawly']
+              && data[urlKey].matches('^https://pawly-api-staging[.]alexvilarrubla619[.]workers[.]dev/v1/staging-media/pawly/'
+                + folder + '/' + request.auth.uid + '/[a-f0-9-]{36}[.]' + (kind == 'image' ? 'jpg' : '(mp4|mov|webm|3gp)') + '$')))
           && ownedPostAsset(data[idKey], data[urlKey], kind, folder)
         );
       }

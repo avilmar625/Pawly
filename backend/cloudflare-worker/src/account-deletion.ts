@@ -1,5 +1,6 @@
+import { purgePage, stagingMedia, type MediaEnvironment } from "./staging-media";
 // Only Firestore rules can admit a client job. The scheduler alone advances it.
-interface Config {
+interface Config extends MediaEnvironment {
   FIREBASE_PROJECT_ID: string;
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
@@ -133,15 +134,21 @@ export async function deletionTick(config: Config, token: string, now = Date.now
         await checkpoint(1,now+65*60_000);
       } else if (step <= folders.length) {
         const folder = folders[step-1];
-        if (!config.CLOUDINARY_CLOUD_NAME || !config.CLOUDINARY_API_KEY || !config.CLOUDINARY_API_SECRET) throw Error("Cloudinary configuration missing");
-        const kind = folder.endsWith("-videos") ? "video" : "image";
-        const params = new URLSearchParams({prefix:cloudPrefix(folder,uid),invalidate:"true"});
-        const res = await limitedSend(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.CLOUDINARY_CLOUD_NAME)}/resources/${kind}/upload?${params}`,
-          {method:"DELETE",headers:{authorization:"Basic "+btoa(config.CLOUDINARY_API_KEY+":"+config.CLOUDINARY_API_SECRET)}});
-        if (!res.ok) throw Error("Cloudinary deletion failed");
-        const result = await res.json() as {partial?:boolean;deleted?:Record<string,string>};
-        if (!result.deleted || Object.values(result.deleted).some(v=>v!=="deleted" && v!=="not_found")) throw Error("Cloudinary did not confirm deletion");
-        await checkpoint(result.partial ? step : step+1);
+        const storage = stagingMedia(config);
+        if (storage) {
+          const complete = await purgePage(storage,cloudPrefix(folder,uid));
+          await checkpoint(complete ? step+1 : step);
+        } else {
+          if (!config.CLOUDINARY_CLOUD_NAME || !config.CLOUDINARY_API_KEY || !config.CLOUDINARY_API_SECRET) throw Error("Cloudinary configuration missing");
+          const kind = folder.endsWith("-videos") ? "video" : "image";
+          const params = new URLSearchParams({prefix:cloudPrefix(folder,uid),invalidate:"true"});
+          const res = await limitedSend(`https://api.cloudinary.com/v1_1/${encodeURIComponent(config.CLOUDINARY_CLOUD_NAME)}/resources/${kind}/upload?${params}`,
+            {method:"DELETE",headers:{authorization:"Basic "+btoa(config.CLOUDINARY_API_KEY+":"+config.CLOUDINARY_API_SECRET)}});
+          if (!res.ok) throw Error("Cloudinary deletion failed");
+          const result = await res.json() as {partial?:boolean;deleted?:Record<string,string>};
+          if (!result.deleted || Object.values(result.deleted).some(v=>v!=="deleted" && v!=="not_found")) throw Error("Cloudinary did not confirm deletion");
+          await checkpoint(result.partial ? step : step+1);
+        }
       } else if (step <= folders.length+selectors.length) {
         const s = selectors[step-folders.length-1];
         const docs = await query(s.collection,s.field,str(uid),s.array ? "ARRAY_CONTAINS":"EQUAL",s.group);

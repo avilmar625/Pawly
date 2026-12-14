@@ -1,3 +1,4 @@
+import { stagingMedia, serveMedia, deleteMedia, mediaKey, mediaPath, type MediaEnvironment } from "./staging-media";
 import { legalPage } from "./legal-pages";
 import { protectRequest, type RequestProtection } from "./request-protection";
 import { uploadMedia } from "./media-upload";
@@ -10,7 +11,7 @@ import { distanceKm, parseBearerToken } from "./privacy-utils";
 import { normalizeE164Phone, phoneDiscoveryReservationId, PHONE_CONTACT_BATCH_LIMIT, PHONE_DAILY_BATCH_LIMIT, PHONE_MATCH_RESULT_LIMIT } from "./phone-discovery-policy";
 import { canDeleteCloudinaryAsset, isCloudinarySecureUrl } from "./cloudinary-asset-policy";
 
-interface Env extends RequestProtection {
+interface Env extends RequestProtection, MediaEnvironment {
   FIREBASE_PROJECT_ID: string;
   SUPPORT_EMAIL?: string;
   ASSETS?: {fetch(request:Request):Promise<Response>};
@@ -735,14 +736,16 @@ async function handleCloudinaryAssetDelete(request: Request, env: Env): Promise<
     return json({ error: "La sesión no es válida." }, 401);
   }
 
-  if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+  const storage = stagingMedia(env);
+  if (!storage && (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)) {
     return json({ error: "El borrado seguro de fotografías no está configurado en el servidor." }, 503);
   }
   try {
     const raw = await request.text();
     if (new TextEncoder().encode(raw).byteLength > 4096) return json({ error: "Petición demasiado grande." }, 413);
     const body = JSON.parse(raw) as { secureUrl?: unknown; reportId?: unknown };
-    if (!isCloudinarySecureUrl(body.secureUrl)) return json({ error: "La URL de la fotografía no es válida." }, 400);
+    const key = storage && mediaKey(body.secureUrl);
+    if (storage ? !key : !isCloudinarySecureUrl(body.secureUrl)) return json({ error: "La URL de la fotografía no es válida." }, 400);
 
     const accessToken = await googleAccessToken(env);
     let reportAuthor: string | undefined;
@@ -785,6 +788,17 @@ async function handleCloudinaryAssetDelete(request: Request, env: Env): Promise<
     const assetId = String(assetDoc.name ?? "").split("/").pop() ?? "";
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(assetId)) return json({ error: "Registro de archivo no válido." }, 400);
 
+    if (storage && key) {
+      if (key.slice(0,key.lastIndexOf(".")) !== asset.publicId || asset.publicId.split("/")[2] !== asset.uid) {
+        return json({error:"Invalid asset scope"},403);
+      }
+      await deleteMedia(storage,key);
+      await deleteFirestoreDocument(env,accessToken,"cloudinaryAssets/"+assetId);
+      return json({deleted:true});
+    }
+    if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+      return json({error:"Missing media provider"},503);
+    }
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const signature = await sha1Hex(`invalidate=true&public_id=${asset.publicId}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`);
     const form = new URLSearchParams({
@@ -1110,9 +1124,11 @@ export default {
     if (request.method === "OPTIONS") return json({ ok: true });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "pawly-api", status: "ok" });
+      return json({ service: "pawly-api", status: "ok", ...(stagingMedia(env) ? {media:"staging-kv"} : {}) });
     }
     if (request.method === "GET" || request.method === "HEAD") {
+      const storage = stagingMedia(env);
+      if (storage && url.pathname.startsWith(mediaPath)) return serveMedia(request,storage);
       const page = await legalPage(request, env);
       if (page) return page;
     }

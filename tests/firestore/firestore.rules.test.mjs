@@ -520,6 +520,21 @@ test("events accept legacy documents and an optional registered organizer photo"
     uid: "author", resourceType: "image", publicId: "pawly/post-photos/author/test", secureUrl: photoUrl, createdAt: serverTimestamp()
   }));
   await assertSucceeds(setDoc(doc(db, "events/with-photo"), { ...event, photoUrl, photoAssetId }));
+  const kvId = "c".repeat(64);
+  const object = "pawly/post-photos/author/6d5f4011-ba75-4121-a471-3858b0ad14dd";
+  const kvUrl = "https://pawly-api-staging.alexvilarrubla619.workers.dev/v1/staging-media/" + object + ".jpg";
+  const kvEvent = { ...event, photoUrl: kvUrl, photoAssetId: kvId };
+  await assertFails(setDoc(doc(db, "events/kv-missing"), kvEvent));
+  await assertSucceeds(setDoc(doc(db, "cloudinaryAssets", kvId), {
+    uid: "author", resourceType: "image", publicId: object, secureUrl: kvUrl, createdAt: serverTimestamp()
+  }));
+  await assertSucceeds(setDoc(doc(db, "events/kv-photo"), kvEvent));
+  const badUrl = kvUrl.replace("-staging.", ".");
+  const badId = "d".repeat(64);
+  await assertSucceeds(setDoc(doc(db, "cloudinaryAssets", badId), {
+    uid: "author", resourceType: "image", publicId: object, secureUrl: badUrl, createdAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "events/wrong-host"), {...event, photoUrl:badUrl, photoAssetId:badId}));
   await assertFails(setDoc(doc(db, "events/mismatch"), { ...event, photoUrl: photoUrl + "x", photoAssetId }));
   const other = env.authenticatedContext("other", { email_verified: true }).firestore();
   await assertFails(setDoc(doc(other, "events/wrong-owner"), { ...event, organizerUid: "other", photoUrl, photoAssetId }));

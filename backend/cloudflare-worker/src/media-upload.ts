@@ -1,6 +1,7 @@
+import { saveMedia, stagingMedia, type MediaEnvironment } from "./staging-media";
 import { cloudPrefix, folders } from "./account-deletion";
 
-interface MediaConfig {
+interface MediaConfig extends MediaEnvironment {
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_API_KEY?: string;
   CLOUDINARY_API_SECRET?: string;
@@ -26,7 +27,8 @@ export async function uploadMedia(request: Request, config: MediaConfig, folder:
   const limit = (kind === "image" ? 8 : 40)*1024*1024;
   if (!request.body || (length !== undefined && (!Number.isSafeInteger(length) || length < 12 || length > limit))) return reply(413,"Invalid media size");
   const {CLOUDINARY_CLOUD_NAME:cloud,CLOUDINARY_API_KEY:key,CLOUDINARY_API_SECRET:secret}=config;
-  if (!cloud || !key || !secret) return reply(503,"Upload service not configured");
+  const storage = stagingMedia(config);
+  if (!storage && (!cloud || !key || !secret)) return reply(503,"Upload service not configured");
   const reader = request.body.getReader();
   const first:Uint8Array[] = [];
   const maximum = length ?? limit;
@@ -49,6 +51,8 @@ export async function uploadMedia(request: Request, config: MediaConfig, folder:
     }
     if (!matchesHeader(header,ext)) return reply(415,"Invalid file header");
     const publicId = cloudPrefix(folder,uid)+crypto.randomUUID();
+    if (storage) return await saveMedia(storage,publicId,ext,mime,maximum,length,first,reader);
+    if (!cloud || !key || !secret) return reply(503,"Upload service not configured");
     const params = new URLSearchParams({allowed_formats:ext,overwrite:"false",public_id:publicId,timestamp:String(Math.floor(Date.now()/1000))});
     const entries: string[] = [];
     params.forEach((v,k) => entries.push(k+"="+v));
