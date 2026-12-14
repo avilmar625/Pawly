@@ -8,6 +8,23 @@ import Foundation
                 preconditionFailure("An unconfigured build must not create upload requests")
             } catch PawlyMediaError.notConfigured {}
         }
+        let staging = try PawlyUploadContract(
+            cloud: "", resource: "image", folder: "pet-photos", owner: "owner", staging: true
+        )
+        let key = "pawly/pet-photos/owner/" + UUID().uuidString.lowercased()
+        let media = PawlyUploadContract.stagingOrigin + "/v1/staging-media/" + key + ".jpg"
+        func testResponse(_ url: String) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["resource_type": "image", "public_id": key, "secure_url": url])
+        }
+        let stored = try staging.asset(from: testResponse(media))
+        precondition(stored.public_id == key)
+        for link in [media + "?x", media + ".mp4", media.replacingOccurrences(of: "-staging", with: ""),
+                     media.replacingOccurrences(of: "/owner/", with: "/other/")]
+        {
+            precondition((try? staging.asset(from: testResponse(link))) == nil)
+        }
+        let normal = try PawlyUploadContract(cloud: "cloud", resource: "image", folder: "pet-photos", owner: "owner")
+        precondition((try? normal.asset(from: testResponse(media))) == nil)
         let contract = try PawlyUploadContract(
             cloud: " cloud ",
             resource: "image",

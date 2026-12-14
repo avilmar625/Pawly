@@ -53,6 +53,19 @@ struct PawlyCloudinaryUploader: Sendable {
     }
 
     private func configuration(resource: String, folder: String, owner: String) throws -> PawlyUploadContract {
+        #if DEBUG
+            if setting("PAWLY_BACKEND_URL") == PawlyUploadContract.stagingOrigin,
+               setting("PawlyFirebaseProject") == "pawly-staging-avilmar625"
+            {
+                return try PawlyUploadContract(
+                    cloud: "",
+                    resource: resource,
+                    folder: folder,
+                    owner: owner,
+                    staging: true
+                )
+            }
+        #endif
         return try PawlyUploadContract(cloud: setting("CLOUDINARY_CLOUD_NAME"),
                                        resource: resource, folder: folder, owner: owner)
     }

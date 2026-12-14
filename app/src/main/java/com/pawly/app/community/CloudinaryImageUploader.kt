@@ -90,8 +90,15 @@ internal class CloudinaryImageUploader(private val context: Context) {
             val asset = JSONObject(response.body?.string().orEmpty())
             val id = asset.getString("public_id")
             val url = asset.getString("secure_url")
+            val staging = BuildConfig.DEBUG && base == "https://pawly-api-staging.alexvilarrubla619.workers.dev"
+            val validUrl = if (staging) {
+                val ext = url.substringAfterLast('.')
+                val allowed = if (kind == "image") setOf("jpg") else setOf("mp4", "mov", "webm", "3gp")
+                ext in allowed && id.substringAfter("pawly/$folder/$ownerUid/").matches(Regex("[a-f0-9-]{36}")) &&
+                    url == "$base/v1/staging-media/$id.$ext"
+            } else url.startsWith("https://res.cloudinary.com/")
             require(asset.getString("resource_type") == kind && id.startsWith("pawly/$folder/$ownerUid/") &&
-                url.startsWith("https://res.cloudinary.com/")) { "Respuesta multimedia no válida." }
+                validUrl) { "Respuesta multimedia no válida." }
             CloudinaryUploadResult(url, id, kind)
         }
     }

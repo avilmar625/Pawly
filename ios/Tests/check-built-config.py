@@ -8,9 +8,14 @@ from urllib.parse import urlparse
 bundle = Path(sys.argv[1])
 with (bundle / "Info.plist").open("rb") as info:
     config = plistlib.load(info)
-required = ["GIDClientID", "PAWLY_BACKEND_URL", "CLOUDINARY_CLOUD_NAME",
+required = ["GIDClientID", "PAWLY_BACKEND_URL",
             "NSCameraUsageDescription", "NSMicrophoneUsageDescription",
             "NSPhotoLibraryUsageDescription", "NSLocationWhenInUseUsageDescription"]
+staging = (config.get("CFBundleIdentifier") == "com.alexvilarrubla.pawly.dev"
+           and config.get("PawlyFirebaseProject") == "pawly-staging-avilmar625"
+           and config.get("PAWLY_BACKEND_URL") == "https://pawly-api-staging.alexvilarrubla619.workers.dev")
+if not staging:
+    required.append("CLOUDINARY_CLOUD_NAME")
 errors = [key for key in required if not isinstance(config.get(key), str)
           or not config[key].strip() or "$(" in config[key]]
 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(config.get("CFBundleShortVersionString", ""))):
@@ -50,4 +55,4 @@ for scope in ("", "Firebase_FirebaseAuth.bundle", "Firebase_FirebaseFirestore.bu
             plistlib.load(file)
 if errors:
     raise SystemExit("Missing or invalid app settings: " + ", ".join(errors))
-print("Processed Google, backend, Cloudinary, permission and localization settings passed.")
+print("Processed Google, backend, media provider, permission and localization settings passed.")

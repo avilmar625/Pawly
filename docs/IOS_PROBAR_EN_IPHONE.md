@@ -42,23 +42,21 @@ python3 -B tools/staging/doctor.py
 open ios/Pawly.xcodeproj
 ```
 
-El sincronizador lee exclusivamente el proyecto de pruebas. Guarda `ios/Pawly/FirebaseDevelopment.plist` y `ios/Config.staging.local.xcconfig`, ignorados por Git. Conserva el nombre local de Cloudinary y el equipo que hayas puesto en el xcconfig. El diagnóstico no modifica nada. Si falta únicamente Cloudinary puedes probar el acceso y los datos de Firestore. Las subidas y el borrado completo de medios quedan pendientes. No pruebes el borrado de cuenta en staging hasta configurar Cloudinary, porque el proceso espera la confirmación de eliminación de archivos.
+El sincronizador lee exclusivamente el proyecto de pruebas. Guarda `ios/Pawly/FirebaseDevelopment.plist` y `ios/Config.staging.local.xcconfig`, ignorados por Git. Conserva el equipo de firma. El diagnóstico comprueba que el Worker de staging anuncia su almacenamiento KV y no necesita claves de Cloudinary.
 
 ### Registrar App Check en tu propio iPhone
 
 1. En Xcode abre View → Debug Area → Activate Console. Ejecuta Pawly en tu iPhone con ⌘R. Busca **App Check debug token** en la salida de Firebase. Copia únicamente la cadena entre comillas, sin publicarla ni enviarla por chat. Si no aparece, comprueba los argumentos de Run y vuelve a iniciar la app desde Xcode.
 2. Abre [App Check de Pawly Staging](https://console.firebase.google.com/project/pawly-staging-avilmar625/appcheck/apps). Confirma que el proyecto es **Pawly Staging** en Spark. En Apps busca la app de iOS terminada en `.dev`. En el menú ⋮ elige **Administrar tokens de depuración** → **Añadir token de depuración**.
 3. Pon un nombre que identifique tu dispositivo. Pega el token y guarda. Detén y vuelve a ejecutar desde Xcode. Si se filtra o cambia, revoca el anterior desde ese menú. No lo uses en otro iPhone. Sigue la [guía del proveedor de depuración](https://firebase.google.com/docs/app-check/ios/debug-provider).
-4. El Worker de staging comienza en `monitor`. El cliente puede necesitar un token válido antes de llamar al Worker. No habilites la aplicación obligatoria de App Check hasta comprobar iOS y Android. Las versiones distribuidas utilizan App Attest y no llevan tu token de desarrollo.
+4. El Worker de staging comienza en `monitor`. Si el proveedor de depuración no entrega un token, solo la app Debug del proyecto de staging puede continuar con el Worker de staging. El servidor mantiene la autenticación y las cuotas. En modo `enforce` se rechazará una petición sin token. No habilites la aplicación obligatoria de App Check hasta comprobar iOS y Android. Las versiones distribuidas utilizan App Attest y no llevan tu token de desarrollo.
 
 ### Lo que queda en las consolas
 
 1. En [Authentication de staging](https://console.firebase.google.com/project/pawly-staging-avilmar625/authentication/providers) comprueba Correo electrónico/contraseña y Google si falla el inicio. Ambos se habilitaron en esta ronda. No actives Identity Platform ni vincules facturación.
-2. Si tienes un entorno **aislado y gratuito** de Cloudinary, selecciona ese entorno, abre Settings → API Keys y revisa el nombre de nube y sus credenciales. Si solo tienes el entorno real o te pide pagar, omite esta parte. No reutilices claves ni medios reales.
-3. En [Cloudflare](https://dash.cloudflare.com/) entra en Workers & Pages → **pawly-api-staging** → Settings → Variables and Secrets. Añade como secretos `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` solo en ese Worker. Guarda y aplica. En el Mac añade solo el nombre público en `CLOUDINARY_CLOUD_NAME` del xcconfig de pruebas. No pongas la clave ni el secreto en la app.
-4. Repite el diagnóstico. Verifica [salud del Worker](https://pawly-api-staging.alexvilarrubla619.workers.dev/health) y prueba una imagen ficticia. El diagnóstico comprueba el nombre local y la presencia de los tres secretos en el Worker de pruebas. Usa Wrangler desde `backend/cloudflare-worker` (instala con `npm ci` allí y usa `npx wrangler login` si falta la sesión). No lee claves ni comprueba si son válidas. Confirma la subida y la eliminación solo en el entorno de pruebas.
-
-[Cloudinary Free](https://cloudinary.com/documentation/developer_onboarding_faq_find_credentials) incluye un único entorno. Si se usa en producción, una carpeta de pruebas o una segunda API key no lo aíslan. [Las condiciones de uso](https://cloudinary.com/trust/aup) prohíben abrir cuentas adicionales para eludir los límites. Si aparece una petición de pago, detente.
+2. Comprueba [la salud del Worker de pruebas](https://pawly-api-staging.alexvilarrubla619.workers.dev/health). El campo `media` debe indicar `staging-kv`. Solo en staging se enlaza `STAGING_MEDIA`. Release sigue usando Cloudinary. No copies credenciales de producción.
+3. En el iPhone sube una foto de prueba a la ficha de la mascota, guarda, cierra y vuelve a abrir. Comprueba también un vídeo y una invitación a otra cuenta de staging con correo verificado. Solo se puede invitar a personas registradas en este proyecto. Puedes escribir su nombre de usuario directamente.
+4. Utiliza archivos ficticios. Quien tenga el enlace aleatorio podrá abrirlo. No lo compartas fuera de las pruebas. [Cloudflare KV Free](https://developers.cloudflare.com/kv/platform/limits/) admite 1 GB por cuenta y 1.000 escrituras diarias. El Worker divide los vídeos en partes de hasta 8 MiB. La propagación y el borrado pueden tardar entre regiones. En los eventos se comprueban también la carpeta, el propietario y el registro del adjunto. Las URL de KV se admiten solo en staging y en el emulador local.
 
 ## C. Otros iPhone mediante TestFlight
 

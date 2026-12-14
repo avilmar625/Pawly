@@ -42,7 +42,9 @@ def health():
         request = Request(ORIGIN + "/health", headers={"User-Agent": "PawlyStagingDoctor/1.0"})
         with build_opener(NoRedirect()).open(request, timeout=7) as response:
             data = json.loads(response.read(4096))
-            return response.status == 200 and data.get("service") == "pawly-api" and data.get("status") == "ok"
+            if response.status != 200 or data.get("service") != "pawly-api" or data.get("status") != "ok":
+                return False
+            return "staging-kv" if data.get("media") == "staging-kv" else True
     except (OSError, ValueError, AttributeError):
         return False
 
@@ -116,7 +118,10 @@ def inspect(root, ping=health, rules=remote_rules, media=media_bindings):
     name = settings(toml.partition("[env.staging]")[2].split("[")[0]).get("name")
     staging = (valid and name == STAGING_WORKER and worker.get("FIREBASE_PROJECT_ID") == PROJECT
                and config.get("PAWLY_BACKEND_URL") == ORIGIN)
-    bindings = media(root) if staging else None
+    status = ping() if staging else None
+    kv = settings(toml.partition("[[env.staging.kv_namespaces]]")[2].split("[")[0])
+    use_kv = kv.get("binding") == "STAGING_MEDIA" and bool(kv.get("id"))
+    bindings = media(root) if staging and not use_kv else None
     result = [
         ("FirebaseDevelopment.plist legible", bool(values)),
         ("Bundle iOS de pruebas (.dev)", values.get("BUNDLE_ID") == BUNDLE),
@@ -125,9 +130,11 @@ def inspect(root, ping=health, rules=remote_rules, media=media_bindings):
         ("GOOGLE_CLIENT_ID coincide con CLIENT_ID", bool(client) and client == config.get("GOOGLE_CLIENT_ID")),
         ("GOOGLE_REVERSED_CLIENT_ID coincide con el plist y el cliente", bool(reverse) and
          values.get("REVERSED_CLIENT_ID") == reverse == config.get("GOOGLE_REVERSED_CLIENT_ID")),
-        ("Nombre de Cloudinary configurado en la app de pruebas", bool(config.get("CLOUDINARY_CLOUD_NAME"))),
-        ("Tres secretos de Cloudinary presentes en el Worker de staging" if bindings is not None
-         else "Verificar secretos de Cloudinary (configuración de staging, Wrangler o sesión)", bindings is True),
+        *([("Cloudflare KV activo en el Worker de pruebas", status == "staging-kv")] if use_kv else [
+            ("Nombre de Cloudinary configurado en la app de pruebas", bool(config.get("CLOUDINARY_CLOUD_NAME"))),
+            ("Tres secretos de Cloudinary presentes en el Worker de staging" if bindings is not None
+             else "Verificar secretos de Cloudinary (configuración de staging, Wrangler o sesión)", bindings is True),
+        ]),
         ("Worker y app usan el mismo proyecto y la app está admitida", valid and
          worker.get("FIREBASE_PROJECT_ID") == project and
          values.get("GOOGLE_APP_ID") in worker.get("APP_CHECK_APP_IDS", "").split(",") and
@@ -135,7 +142,7 @@ def inspect(root, ping=health, rules=remote_rules, media=media_bindings):
         ("App Check del Worker en la configuración local · " + (mode if mode in ("monitor", "enforce") else "sin definir"),
          mode in ("monitor", "enforce")),
         ("URL de staging", config.get("PAWLY_BACKEND_URL") == ORIGIN),
-        ("Worker de staging /health", config.get("PAWLY_BACKEND_URL") == ORIGIN and ping()),
+        ("Worker de staging /health", bool(status)),
         ("Reglas locales de Firestore", bool(read(root / "firestore.rules").strip())),
     ]
     state = rules() if valid else None

@@ -42,7 +42,7 @@ struct PawlySetupReport {
         if value(info["PAWLY_BACKEND_URL"]) != "https://\(worker).alexvilarrubla619.workers.dev" {
             issues.append("PAWLY_BACKEND_URL · " + worker)
         }
-        if value(info["CLOUDINARY_CLOUD_NAME"]).isEmpty { issues.append("CLOUDINARY_CLOUD_NAME") }
+        if !debug && value(info["CLOUDINARY_CLOUD_NAME"]).isEmpty { issues.append("CLOUDINARY_CLOUD_NAME") }
         missing = issues
     }
 

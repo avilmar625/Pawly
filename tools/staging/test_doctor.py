@@ -86,6 +86,13 @@ APP_CHECK_MODE = "enforce"
             run.side_effect = FileNotFoundError()
             self.assertIn("Wrangler", self.check(media=doctor.media_bindings)[0])
 
+    def test_staging_kv_needs_live_binding_but_no_cloudinary(self):
+        self.config.write_text(self.config.read_text().replace("CLOUDINARY_CLOUD_NAME = fixture", ""))
+        self.toml.write_text(self.toml.read_text() +
+                             '\n[[env.staging.kv_namespaces]]\nbinding = "STAGING_MEDIA"\nid = "fixture"\n')
+        self.assertEqual(self.check(ping=lambda: "staging-kv", media=self.fail), [])
+        self.assertIn("Cloudflare KV", self.check(media=self.fail)[0])
+
     def test_google_and_reverse_must_agree(self):
         self.data.update(CLIENT_ID="wrong", REVERSED_CLIENT_ID="wrong")
         self.plist.write_bytes(plistlib.dumps(self.data))

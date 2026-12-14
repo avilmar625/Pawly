@@ -23,20 +23,29 @@ enum PawlyMediaError: LocalizedError {
 
 struct PawlyUploadContract {
     let endpoint: URL
+    static let stagingOrigin = "https://pawly-api-staging.alexvilarrubla619.workers.dev"
     private let cloudName: String
+    private let staging: Bool
     let folder: String
     let category: String
     let resource: String
 
-    init(cloud: String, resource: String, folder: String, owner: String) throws {
+    init(cloud: String, resource: String, folder: String, owner: String, staging: Bool = false) throws {
         let cloud = cloud.trimmingCharacters(in: .whitespacesAndNewlines)
         self.cloudName = cloud
         self.category = folder
-        guard !cloud.isEmpty, !cloud.contains("$(") else { throw PawlyMediaError.notConfigured }
-        guard cloud.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
-              let endpoint = URL(string: "https://api.cloudinary.com/v1_1/\(cloud)/\(resource)/upload") else
-        {
-            throw PawlyMediaError.invalidConfiguration
+        self.staging = staging
+        if staging {
+            guard let worker = URL(string: Self.stagingOrigin) else { throw PawlyMediaError.invalidConfiguration }
+            endpoint = worker.appendingPathComponent("v1/media/upload").appendingPathComponent(folder)
+        } else {
+            guard !cloud.isEmpty, !cloud.contains("$(") else { throw PawlyMediaError.notConfigured }
+            guard cloud.range(of: #"^[a-zA-Z0-9_-]+$"#, options: .regularExpression) != nil,
+                  let url = URL(string: "https://api.cloudinary.com/v1_1/\(cloud)/\(resource)/upload") else
+            {
+                throw PawlyMediaError.invalidConfiguration
+            }
+            endpoint = url
         }
         let imageFolders = [
             "profile-photos",
@@ -53,13 +62,13 @@ struct PawlyUploadContract {
         {
             throw PawlyMediaError.invalidFolder
         }
-        self.endpoint = endpoint
         self.resource = resource
         self.folder = "pawly/\(folder)/\(owner)"
     }
 
     func request(backend: URL, token: String, data: Data, mime: String) throws -> URLRequest {
-        guard backend.scheme == "https", backend.host != nil, backend.user == nil, backend.password == nil,
+        guard !staging || backend.absoluteString == Self.stagingOrigin,
+              backend.scheme == "https", backend.host != nil, backend.user == nil, backend.password == nil,
               !token.isEmpty else { throw PawlyMediaError.invalidConfiguration }
         let url = backend.appendingPathComponent("v1/media/upload").appendingPathComponent(category)
         var request = URLRequest(url: url)
@@ -82,7 +91,17 @@ struct PawlyUploadContract {
               asset.resource_type == resource, asset.public_id.hasPrefix(folder + "/"),
               asset.public_id.count > folder.count + 1, asset.public_id.count <= 255,
               let url = URL(string: asset.secure_url), url.scheme == "https",
-              url.host?.lowercased() == "res.cloudinary.com", url.port == nil, url.user == nil, url.password == nil,
+              url.port == nil, url.user == nil, url.password == nil else { throw PawlyMediaError.invalidResponse }
+        if staging {
+            let suffix = String(asset.public_id.dropFirst(folder.count + 1))
+            let formats = resource == "image" ? ["jpg"] : ["mp4", "mov", "webm", "3gp"]
+            guard UUID(uuidString: suffix) != nil, formats.contains(url.pathExtension),
+                  asset.secure_url == Self.stagingOrigin + "/v1/staging-media/" + asset.public_id + "." + url
+                      .pathExtension
+            else { throw PawlyMediaError.invalidResponse }
+            return asset
+        }
+        guard url.host?.lowercased() == "res.cloudinary.com",
               url.path.hasPrefix("/" + cloudName + "/" + resource + "/upload/"),
               url.path.hasSuffix("/" + asset.public_id) || url.deletingPathExtension().path
                   .hasSuffix("/" + asset.public_id) else

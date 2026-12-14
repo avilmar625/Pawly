@@ -21,9 +21,27 @@ enum PawlyAppCheck {
         #if DEBUG && targetEnvironment(simulator)
             if await PawlyApp.usesLocalEmulators { return }
         #endif
-        let token = try await AppCheck.appCheck().token(forcingRefresh: false)
-        request.setValue(token.token, forHTTPHeaderField: "X-Firebase-AppCheck")
+        do {
+            let token = try await AppCheck.appCheck().token(forcingRefresh: false)
+            request.setValue(token.token, forHTTPHeaderField: "X-Firebase-AppCheck")
+        } catch {
+            try Task.checkCancellation()
+            #if DEBUG
+                // The staging Worker decides whether a missing proof is allowed in monitor mode.
+                // Keep Firebase authentication and rate limits on every request.
+                if allowsMonitoring(request.url, project: FirebaseApp.app()?.options.projectID) { return }
+            #endif
+            throw error
+        }
     }
+
+    #if DEBUG
+        static func allowsMonitoring(_ url: URL?, project: String?) -> Bool {
+            guard project == "pawly-staging-avilmar625", let url else { return false }
+            return url.scheme == "https" && url.host == "pawly-api-staging.alexvilarrubla619.workers.dev"
+                && url.user == nil && url.password == nil && url.port == nil
+        }
+    #endif
 }
 
 #if DEBUG && targetEnvironment(simulator)
