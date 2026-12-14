@@ -3,7 +3,8 @@ set -euo pipefail
 
 # New UI tests go to the main suite unless explicitly balanced into the other shard.
 nav=PawlyUITests/PawlyPetNavigationUITests
-flows=(testHomePhotoReturnsToToday testHealthLogSaveReturnsToHealth testAddPet testSaveReminder testPublishPhoto testSendChatMessage testBackupAndRestore
+flows=(testHomePhotoReturnsToToday testReopenDiaryWithMixedMedia
+       testHealthLogSaveReturnsToHealth testAddPet testSaveReminder testPublishPhoto testSendChatMessage testBackupAndRestore
        testQueueAccountDeletion testLostMapAcceptsCoordinatesWithoutAddressOrLocationPermission
        testSwitchPetInCalendarAndChangeLanguageWithoutLosingSelection)
 filters=()

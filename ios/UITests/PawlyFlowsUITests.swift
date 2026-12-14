@@ -39,6 +39,30 @@ extension PawlyPetNavigationUITests {
         XCTAssertTrue(photo.isHittable)
     }
 
+    @MainActor func testReopenDiaryWithMixedMedia() async throws {
+        let (app, _) = try await launchSignedIn(verified: true, routines: true, fixtures: true)
+        let diary = app.buttons["pet.section.2"]
+        let photo = app.buttons["Abrir fotografía"].firstMatch
+        let video = app.buttons["Reproducir vídeo"].firstMatch
+        let close = app.buttons["Cerrar"].firstMatch
+        diary.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 12))
+        XCTAssertTrue(video.waitForExistence(timeout: 6))
+        photo.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 6))
+        app.swipeLeft()
+        close.tap()
+        app.buttons["pet.section.0"].tap()
+        XCTAssertTrue(diary.waitForExistence(timeout: 6))
+        diary.tap()
+        XCTAssertTrue(video.waitForExistence(timeout: 12))
+        video.tap()
+        XCTAssertTrue(close.waitForExistence(timeout: 6))
+        close.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 6))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     @MainActor func testHealthLogSaveReturnsToHealth() async throws {
         let (app, _) = try await launchSignedIn(verified: true)
         app.buttons["pet.section.1"].tap()

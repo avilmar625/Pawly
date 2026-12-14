@@ -10,9 +10,6 @@ import FirebaseCore
 @main
 struct PawlyApp: App {
     @UIApplicationDelegateAdaptor(PawlyAppDelegate.self) private var appDelegate
-    @AppStorage("pawly.darkMode") private var darkMode = false
-    @AppStorage("pawly.accent") private var accent = "forest"
-    @AppStorage("pawly.language") private var language = "es"
     @StateObject private var session: PawlySession
 
     init() {
@@ -54,6 +51,20 @@ struct PawlyApp: App {
         }
     #endif
 
+    var body: some Scene {
+        // SwiftUI can invoke the lazy window builder on AsyncRenderer.
+        // Read the session on MainActor and only return the prepared view there.
+        let root = PawlyWindowRoot(session: session)
+        WindowGroup { @Sendable in root }
+    }
+}
+
+private struct PawlyWindowRoot: View {
+    @ObservedObject var session: PawlySession
+    @AppStorage("pawly.darkMode") private var darkMode = false
+    @AppStorage("pawly.accent") private var accent = "forest"
+    @AppStorage("pawly.language") private var language = "es"
+
     private var calendar: Calendar {
         var calendar = Calendar.current
         calendar.locale = Locale(identifier: language)
@@ -62,37 +73,35 @@ struct PawlyApp: App {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some Scene {
-        WindowGroup {
-            Group {
-                if !session.firebaseConfigured {
-                    FirebaseSetupView()
-                } else if session.isLoading {
-                    LoadingView()
-                } else if let user = session.user {
-                    PawlyTabView().id(user.uid)
-                        .environmentObject(session)
-                } else {
-                    AuthenticationView()
-                        .environmentObject(session)
-                }
+    var body: some View {
+        Group {
+            if !session.firebaseConfigured {
+                FirebaseSetupView()
+            } else if session.isLoading {
+                LoadingView()
+            } else if let user = session.user {
+                PawlyTabView().id(user.uid)
+                    .environmentObject(session)
+            } else {
+                AuthenticationView()
+                    .environmentObject(session)
             }
-            .environment(\.locale, Locale(identifier: language))
-            .environment(\.calendar, calendar)
-            .transaction { transaction in
-                if reduceMotion { transaction.animation = nil
-                    transaction.disablesAnimations = true
-                }
-            }
-            #if DEBUG && targetEnvironment(simulator)
-            // The system date uses the simulator's language, independently of the app.
-            .statusBarHidden(Self.usesLocalEmulators && ProcessInfo.processInfo.arguments
-                .contains("-PawlyHideStoreDate"))
-            #endif
-                .preferredColorScheme(darkMode ? .dark : .light)
-                .tint(PawlyColors.accentColor(accent))
-                .environment(\.colorScheme, darkMode ? .dark : .light)
         }
+        .environment(\.locale, Locale(identifier: language))
+        .environment(\.calendar, calendar)
+        .transaction { @Sendable [reduceMotion] transaction in
+            if reduceMotion { transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        // The system date uses the simulator's language, independently of the app.
+        .statusBarHidden(PawlyApp.usesLocalEmulators && ProcessInfo.processInfo.arguments
+            .contains("-PawlyHideStoreDate"))
+        #endif
+            .preferredColorScheme(darkMode ? .dark : .light)
+            .tint(PawlyColors.accentColor(accent))
+            .environment(\.colorScheme, darkMode ? .dark : .light)
     }
 }
 

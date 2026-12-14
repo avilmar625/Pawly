@@ -19,7 +19,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
         return result
     }
 
-    @MainActor private func seedDetails(_ root: URL, fixture: PawlyStoreFixture) async throws {
+    @MainActor private func seedDetails(_ root: URL, fixture: PawlyStoreFixture, mixedMedia: Bool) async throws {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
@@ -32,12 +32,17 @@ final class PawlyPetNavigationUITests: XCTestCase {
                                    "date": ["stringValue": formatter.string(from: when)],
                                    "clinic": ["stringValue": "Canis"]
                                ]], token: "owner")
-            let entry: [String: Any] = [
+            var entry: [String: Any] = [
                 "title": fixture.titles[index],
                 "text": fixture.stories[index],
                 "category": "Paseos",
                 "date": Int64(when.timeIntervalSince1970 * 1000)
             ]
+            if mixedMedia && index == 0 {
+                entry["photos"] = ["https://example.invalid/diary.jpg"]
+                entry["videoUrls"] = ["https://example.invalid/diary.mp4"]
+                entry["mediaOrder"] = [0, 1]
+            }
             let data = try JSONSerialization.data(withJSONObject: entry)
             let stamp = ISO8601DateFormatter().string(from: when)
             _ = try await send(to: root.appendingPathComponent("diary/story" + String(index)),
@@ -139,7 +144,7 @@ final class PawlyPetNavigationUITests: XCTestCase {
                     "action": ["stringValue": "Paseo"], "frequency": ["stringValue": "Diaria"]
                 ]], token: "owner")
                 if routines {
-                    try await seedDetails(root, fixture: fixture)
+                    try await seedDetails(root, fixture: fixture, mixedMedia: fixtures)
                     let meal = root.appendingPathComponent("tasks/meal")
                     _ = try await send(to: meal, method: "PATCH", body: ["fields": [
                         "title": ["stringValue": fixture.meal], "time": ["stringValue": "20:00"],
