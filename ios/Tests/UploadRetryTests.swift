@@ -31,6 +31,22 @@ private actor Attempt {
         let urls = try await [a, b]
         precondition(Set(urls) == ["https://example.org/photo"])
         await attempt.verify()
+        let (started, ready) = AsyncStream<Void>.makeStream()
+        let stalled = Task {
+            try await cache.resolve(key: "cancelled-video") {
+                ready.yield()
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+                throw PawlyMediaError.invalidResponse
+            } index: { _ in }
+        }
+        for await _ in started { break }
+        stalled.cancel()
+        do {
+            _ = try await stalled.value
+            preconditionFailure("An abandoned transfer must be cancelled")
+        } catch is CancellationError {}
+        let retry = try await cache.resolve(key: "cancelled-video") { await attempt.upload() } index: { _ in }
+        precondition(retry == urls[0])
         print("A failed ownership write and concurrent retries reused one upload")
     }
 }
