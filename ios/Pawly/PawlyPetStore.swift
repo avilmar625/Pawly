@@ -297,8 +297,8 @@ final class PawlyPetStore: ObservableObject {
     {
         try await repository.diary.diaryPage(pet, after: after, limit: limit)
     }
-    func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
-        try await repository.diary.addDiaryEntry(text, pet: pet)
+    func addDiaryEntry(_ text: String, pet: PawlyPet, draftID: UUID) async throws {
+        try await repository.diary.addDiaryEntry(text, pet: pet, draftID: draftID)
     }
     func galleryPage(_ pet: PawlyPet, newest: Bool,
                      after cursor: PawlyGalleryCursor?) async throws -> PawlyGalleryPage

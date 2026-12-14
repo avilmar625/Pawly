@@ -76,7 +76,7 @@ struct PawlyUploadContract {
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue(mime, forHTTPHeaderField: "Content-Type")
         request.httpBody = data
-        request.timeoutInterval = 360
+        request.timeoutInterval = category == "diary-videos" ? 60 : 360
         return request
     }
 

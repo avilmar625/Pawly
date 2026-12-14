@@ -24,7 +24,7 @@ import Foundation
     func loadDiary(_ pet: PawlyPet) async throws -> [PawlyDiaryEntry]
     func diaryPage(_ pet: PawlyPet, after: PawlyDiaryCursor?, limit: Int) async throws
         -> (rows: [PawlyDiaryEntry], next: PawlyDiaryCursor?)
-    func addDiaryEntry(_ text: String, pet: PawlyPet) async throws
+    func addDiaryEntry(_ text: String, pet: PawlyPet, draftID: UUID) async throws
     func deleteDiaryEntry(_ id: String, pet: PawlyPet) async throws
 }
 

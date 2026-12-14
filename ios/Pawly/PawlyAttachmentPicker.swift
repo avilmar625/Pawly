@@ -315,7 +315,17 @@ private struct PawlyPhotoThumbnail: View {
     }
 }
 
-final class PawlyRecordedClip: Identifiable {
+final class PawlyRecordedClip: Identifiable, Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            try Task.checkCancellation()
+            let size = try received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            guard let size, size <= 40 * 1024 * 1024 else { throw PawlyMediaError.videoTooLarge }
+            // The picker owns this URL only for the lifetime of the transfer.
+            return try PawlyRecordedClip(data: Data(contentsOf: received.file, options: .mappedIfSafe))
+        }
+    }
+
     let id = UUID()
     let url: URL
 
@@ -327,11 +337,16 @@ final class PawlyRecordedClip: Identifiable {
     }
 
     deinit { try? FileManager.default.removeItem(at: url) }
-}
 
-extension PawlyAttachmentDraft {
-    static func uploadDiaryClip(_ data: Data, owner: String) async throws -> String {
-        _ = try await preview(data, kind: .video, maximumDuration: 60)
-        return try await PawlyCloudinaryUploader().uploadVideo(data, folder: "diary-videos", ownerUID: owner)
+    func upload(owner: String, uploader: PawlyCloudinaryUploader = .init()) async throws -> String {
+        try Task.checkCancellation()
+        // Validate the duration and track without decoding a thumbnail the diary will never show.
+        let asset = AVURLAsset(url: url)
+        let duration = try await asset.load(.duration).seconds
+        guard duration.isFinite, duration > 0, duration <= 60 else { throw PawlyMediaError.videoTooLong }
+        guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw PawlyMediaError.unsupportedVideo }
+        try Task.checkCancellation()
+        let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+        return try await uploader.uploadVideo(bytes, folder: "diary-videos", ownerUID: owner)
     }
 }

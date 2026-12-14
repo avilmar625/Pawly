@@ -99,5 +99,13 @@ final class PawlyPagingTests: XCTestCase {
         XCTAssertEqual(first.rows.map(\.id), ["android", "d7"])
         let second = try await store.diaryPage(pet, after: first.next, limit: 2)
         XCTAssertEqual(second.rows.map(\.id), ["d6", "d5"])
+        let draftID = UUID()
+        let raw = #"{"title":"Test","videoUrls":["https://example.invalid/clip.mp4"]}"#
+        try await store.addDiaryEntry(raw, pet: pet, draftID: draftID)
+        try await store.addDiaryEntry(raw, pet: pet, draftID: draftID)
+        let saved = try await store.diaryPage(pet, limit: 30)
+        XCTAssertEqual(saved.rows.count, 9)
+        XCTAssertEqual(saved.rows.first?.id, "entry_\(draftID.uuidString)")
+        XCTAssertEqual(saved.rows.first?.videoURLs, ["https://example.invalid/clip.mp4"])
     }
 }

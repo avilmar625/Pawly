@@ -826,3 +826,8 @@
 "auth.reset.send" = "Bidali esteka";
 "auth.reset.requested" = "Pawlyren bertsio honetan helbide hori duen kontu bat badago, esteka bat jasoko duzu. Begiratu zabor-postaren karpetan ere.";
 "auth.testing.register" = "Proba-kontua. Zure ohiko helbide elektronikoa erabil dezakezu. Aukeratu beste pasahitz bat.";
+"diary.media.prepare" = "Bideoa prestatzen…";
+"diary.media.photo" = "Argazkia igotzen…";
+"diary.media.video" = "Bideoa igotzen…";
+"diary.media.timeout" = "Fitxategia gehiegi luzatzen ari da. Egiaztatu konexioa eta saiatu berriro. Zure hautapena mantendu dugu.";
+"diary.save.unconfirmed" = "Ezin izan dugu baieztatu oroitzapena gorde denik. Zirriborro honekin berriro saia zaitezke oroitzapena bikoiztu gabe.";

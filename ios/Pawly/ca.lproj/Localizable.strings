@@ -826,3 +826,8 @@
 "auth.reset.send" = "Envia l’enllaç";
 "auth.reset.requested" = "Si hi ha un compte amb aquest correu en aquesta versió de Pawly, rebràs un enllaç. Revisa també el correu brossa.";
 "auth.testing.register" = "Compte de proves. Pots fer servir el correu habitual. Tria una contrasenya diferent.";
+"diary.media.prepare" = "Preparant el vídeo…";
+"diary.media.photo" = "Pujant la foto…";
+"diary.media.video" = "Pujant el vídeo…";
+"diary.media.timeout" = "El fitxer triga massa. Comprova la connexió i torna-ho a provar. Conservem la teva selecció.";
+"diary.save.unconfirmed" = "No hem pogut confirmar que s’hagi desat. Pots tornar-ho a provar amb aquest esborrany sense duplicar el record.";

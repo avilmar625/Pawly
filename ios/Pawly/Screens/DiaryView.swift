@@ -54,7 +54,11 @@ struct DiaryView: View {
     @State private var searchOpen = false
     @State private var search = ""
     @State private var newestFirst = true
-    @State private var busy = false
+    @State private var draftID = UUID()
+    @State private var saveTask: Task<Void, Never>?
+    @State private var deadline: Task<Void, Never>?
+    @State private var saveStage = "Guardando…"
+    private var busy: Bool { saveTask != nil }
     @State private var error: String?
 
     private var preferenceScope: String {
@@ -177,7 +181,8 @@ struct DiaryView: View {
                                             selection: $pickedClips,
                                             maxSelectionCount: max(1, 8 - recordedClips.count),
                                             selectionBehavior: .ordered,
-                                            matching: .videos
+                                            matching: .videos,
+                                            preferredItemEncoding: .current
                                         ) {
                                             Label("Elegir vídeo", systemImage: "film")
                                         }.disabled(recordedClips.count >= 8)
@@ -217,7 +222,7 @@ struct DiaryView: View {
                                     }
 
                                 }
-                            }
+                            }.disabled(busy)
                             Section {
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack {
@@ -307,7 +312,11 @@ struct DiaryView: View {
                 }
             }
             .toolbar {
-                if homeSheet != nil {
+                if busy && saveStage != "Guardando…" {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancelar") { stopSave() }
+                    }
+                } else if homeSheet != nil {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cerrar") { dismiss() }
                             .accessibilityIdentifier("diary.close")
@@ -315,6 +324,7 @@ struct DiaryView: View {
                     }
                 } else if editorExpanded && !pets.pets.isEmpty {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancelar") {
+                        draftID = UUID()
                         title = ""
                         note = ""
                         selectedPhotos = []
@@ -327,12 +337,10 @@ struct DiaryView: View {
                 }
                 if editorExpanded && !pets.pets.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(busy ? "Guardando…" : "Guardar") { Task {
-                            await add()
-                        } }
-                        .disabled(busy ||
-                            (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos
-                                .isEmpty && pickedClips.isEmpty && recordedClips.isEmpty))
+                        Button(LocalizedStringKey(busy ? saveStage : "Guardar")) { startSave() }
+                            .disabled(busy ||
+                                (title.isEmpty && note.isEmpty && selectedPhotos.isEmpty && cameraPhotos
+                                    .isEmpty && pickedClips.isEmpty && recordedClips.isEmpty))
                     }
                 }
             }
@@ -414,16 +422,53 @@ struct DiaryView: View {
         }
     }
 
-    @MainActor private func add() async {
+    @MainActor private func startSave() {
         guard !busy, let pet = pets.selectedPet, let uid = Auth.auth().currentUser?.uid else { return }
-        busy = true
-        defer { busy = false }
+        guard !PawlyConnectivity.shared.offline else {
+            saveFailure = "Comprueba la conexión y vuelve a intentarlo."
+            return
+        }
+        let id = draftID
+        saveTask = Task {
+            await add(pet: pet, uid: uid, id: id)
+        }
+    }
+
+    // Some SDK operations do not resume immediately on cancellation. Release the editor
+    // independently and check cancellation before every write and UI update.
+    @MainActor private func stage(_ label: String, seconds: UInt64) throws {
+        try Task.checkCancellation()
+        deadline?.cancel()
+        saveStage = label
+        deadline = Task {
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            stopSave()
+            saveFailure = label == "Guardando…" ? "diary.save.unconfirmed" : "diary.media.timeout"
+        }
+    }
+
+    @MainActor private func stopSave() {
+        saveTask?.cancel()
+        finishSave()
+    }
+
+    @MainActor private func finishSave() {
+        deadline?.cancel()
+        deadline = nil
+        saveTask = nil
+        saveStage = "Guardando…"
+    }
+
+    @MainActor private func add(pet: PawlyPet, uid: String, id: UUID) async {
         do {
             let uploader = PawlyAttachmentDraft.photoUploader(owner: uid, folder: "diary-photos")
             var urls: [String] = []
             for item in selectedPhotos {
+                try stage("diary.media.photo", seconds: 90)
                 guard let data = try await item.loadTransferable(type: Data.self)
                 else { throw PawlyMediaError.invalidImage }
+                try Task.checkCancellation()
                 urls.append(try await uploader.uploadImage(
                     data,
                     folder: "diary-photos",
@@ -431,6 +476,7 @@ struct DiaryView: View {
                 ))
             }
             for data in cameraPhotos {
+                try stage("diary.media.photo", seconds: 90)
                 urls.append(try await uploader.uploadImage(
                     data,
                     folder: "diary-photos",
@@ -439,16 +485,19 @@ struct DiaryView: View {
             }
             var clips: [String] = []
             for item in pickedClips {
-                guard let movie = try await item.loadTransferable(type: PickedMovie.self)
+                try stage("diary.media.prepare", seconds: 60)
+                guard let clip = try await item.loadTransferable(type: PawlyRecordedClip.self)
                 else { throw PawlyMediaError.unsupportedVideo }
-                clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(movie.data, owner: uid))
+                try stage("diary.media.video", seconds: 120)
+                clips.append(try await clip.upload(owner: uid))
             }
             for recorded in recordedClips {
-                clips.append(try await PawlyAttachmentDraft.uploadDiaryClip(
-                    Data(contentsOf: recorded.url, options: .mappedIfSafe),
-                    owner: uid
-                ))
+                try stage("diary.media.video", seconds: 120)
+                clips.append(try await recorded.upload(owner: uid))
             }
+            try stage("Guardando…", seconds: 30)
+            guard Auth.auth().currentUser?.uid == uid, pets.selectedPet?.id == pet.id,
+                  pets.selectedPet?.ownerUID == pet.ownerUID else { throw PawlyStoreError.noSharedAccess }
             let uploaded = urls + clips
             let draft = attachments
             let order = attachmentOrder.compactMap { draft.firstIndex(of: $0) }
@@ -467,7 +516,10 @@ struct DiaryView: View {
             ]
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
             guard let raw = String(data: data, encoding: .utf8) else { throw PawlyMediaError.invalidImage }
-            try await pets.addDiaryEntry(raw, pet: pet)
+            try await pets.addDiaryEntry(raw, pet: pet, draftID: id)
+            try Task.checkCancellation()
+            finishSave()
+            draftID = UUID()
             if homeSheet == .photo {
                 dismiss()
                 return
@@ -479,9 +531,15 @@ struct DiaryView: View {
             cameraPhotos = []
             pickedClips = []
             recordedClips = []
+            attachmentOrder = []
+            editorExpanded = false
+            if homeSheet == nil { UserDefaults.standard.set(false, forKey: editorStorageKey) }
+            highlightedID = "entry_\(id.uuidString)"
             await load()
         } catch let saveError {
-            saveFailure = saveError.localizedDescription
+            guard !Task.isCancelled else { return }
+            finishSave()
+            saveFailure = PawlyServiceMessage.key(for: saveError)
         }
     }
     private func remove(_ entry: PawlyDiaryEntry) {

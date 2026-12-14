@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 import FirebaseAuth
 import FirebaseCore
@@ -18,6 +19,67 @@ final class PawlyMediaIntegrationTests: XCTestCase {
             {
                 XCTAssertFalse(PawlyAppCheck.allowsMonitoring(URL(string: other), project: staging))
             }
+        }
+
+        private static func makeDiaryMovie() async throws -> Data {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64
+            ])
+            let frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 64
+            ])
+            writer.add(input)
+            XCTAssertTrue(writer.startWriting())
+            writer.startSession(atSourceTime: .zero)
+            let pool = try XCTUnwrap(frames.pixelBufferPool)
+            var pixel: CVPixelBuffer?
+            XCTAssertEqual(CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixel), kCVReturnSuccess)
+            let frame = try XCTUnwrap(pixel)
+            CVPixelBufferLockBaseAddress(frame, [])
+            memset(try XCTUnwrap(CVPixelBufferGetBaseAddress(frame)), 0, CVPixelBufferGetDataSize(frame))
+            CVPixelBufferUnlockBaseAddress(frame, [])
+            XCTAssertTrue(frames.append(frame, withPresentationTime: .zero))
+            writer.endSession(atSourceTime: CMTime(value: 1, timescale: 1))
+            input.markAsFinished()
+            await writer.finishWriting()
+            XCTAssertEqual(writer.status, .completed)
+            return try Data(contentsOf: url)
+        }
+
+        @MainActor func testDiaryVideoReadsMovieAndIndexesStagingUpload() async throws {
+            guard PawlyApp.usesLocalEmulators, FirebaseApp.app()?.options.projectID == "demo-pawly" else {
+                throw XCTSkip("Local Firebase emulators required")
+            }
+            let uid = try await Auth.auth().signInAnonymously().user.uid
+            defer { try? Auth.auth().signOut() }
+            let data = try await Self.makeDiaryMovie()
+            let origin = PawlyUploadContract.stagingOrigin
+            let key = "pawly/diary-videos/" + uid + "/" + UUID().uuidString.lowercased()
+            let link = origin + "/v1/staging-media/" + key + ".mp4"
+            let uploader = PawlyCloudinaryUploader(setting: {
+                $0 == "PAWLY_BACKEND_URL" ? origin : "pawly-staging-avilmar625"
+            }) { request in
+                let url = try XCTUnwrap(request.url)
+                XCTAssertEqual(url.absoluteString, origin + "/v1/media/upload/diary-videos")
+                XCTAssertEqual(request.httpBody, data)
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "video/mp4")
+                let response = try JSONSerialization.data(withJSONObject: [
+                    "resource_type": "video", "public_id": key, "secure_url": link
+                ])
+                return (response, try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                                                headerFields: nil)))
+            }
+            let clip = try PawlyRecordedClip(data: data)
+            let saved = try await clip.upload(owner: uid, uploader: uploader)
+            XCTAssertEqual(saved, link)
+            let doc = try await Firestore.firestore().collection("cloudinaryAssets")
+                .document(PawlyCloudinaryUploader.indexID(for: saved)).getDocument(source: .server)
+            XCTAssertEqual(doc.get("uid") as? String, uid)
+            XCTAssertEqual(doc.get("resourceType") as? String, "video")
         }
 
         @MainActor func testStagingPhotoRetainsTheOwnerIndexWithoutACloudinaryName() async throws {

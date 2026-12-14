@@ -55,16 +55,23 @@ extension FirestorePetRepository: PawlyDiaryRepository {
             .map { PawlyDiaryCursor(document: $0, sortField: field) } : nil
         return (rows, next)
     }
-    func addDiaryEntry(_ text: String, pet: PawlyPet) async throws {
+    func addDiaryEntry(_ text: String, pet: PawlyPet, draftID: UUID) async throws {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 12000 else { throw PawlyStoreError.invalidDiary }
         try await ensureSharedPet(pet)
         let root = try sharedRoot(pet)
         let collection = root.collection("diary")
-        let last = try await collection.order(by: "position", descending: true).limit(to: 1).getDocuments()
-        let next = (last.documents.first?.get("position") as? Int ?? -1) + 1
-        guard next < 500 else { throw PawlyStoreError.diaryLimit }
-        let ref = collection.document("entry_\(UUID().uuidString)")
+        try Task.checkCancellation()
+        let last = try await collection.order(by: "position", descending: true).limit(to: 1)
+            .getDocuments(source: .server)
+        try Task.checkCancellation()
+        // A previous attempt can commit after the UI timeout. Never allocate a second entry for it.
+        let ref = collection.document("entry_\(draftID.uuidString)")
+        let latest = last.documents.first
+        let retry = latest?.documentID == ref.documentID
+        if retry, latest?.metadata.hasPendingWrites == false, latest?.get("text") as? String == clean { return }
+        let next = (latest?.get("position") as? Int ?? -1) + (retry ? 0 : 1)
+        guard (0 ..< 500).contains(next) else { throw PawlyStoreError.diaryLimit }
         try await ref.setData([
             "id": ref.documentID,
             "text": clean,

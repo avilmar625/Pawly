@@ -826,3 +826,8 @@
 "auth.reset.send" = "Envoyer le lien";
 "auth.reset.requested" = "Si un compte utilise cette adresse dans cette version de Pawly, vous recevrez un lien. Vérifiez aussi vos courriers indésirables.";
 "auth.testing.register" = "Compte de test. Vous pouvez utiliser votre adresse habituelle. Choisissez un autre mot de passe.";
+"diary.media.prepare" = "Préparation de la vidéo…";
+"diary.media.photo" = "Envoi de la photo…";
+"diary.media.video" = "Envoi de la vidéo…";
+"diary.media.timeout" = "Le traitement du fichier prend trop de temps. Vérifiez votre connexion et réessayez. Votre sélection est conservée.";
+"diary.save.unconfirmed" = "Impossible de confirmer l’enregistrement. Vous pouvez réessayer avec ce brouillon sans créer de doublon.";
