@@ -43,11 +43,31 @@ extension FirestorePetRepository: PawlyInvitationRepository {
             guard member.exists else { throw PawlyStoreError.noSharedAccess }
             return
         }
+        // A second screen must not read the owner membership before the first batch commits.
+        let id = root.documentID
+        if let pending = Self.preparingPets[id] {
+            try await pending.value
+        } else {
+            let pending = Task { @MainActor in
+                try await self.prepareOwnedPet(pet, root: root, uid: uid)
+            }
+            Self.preparingPets[id] = pending
+            defer { Self.preparingPets[id] = nil }
+            try await pending.value
+        }
+        guard self.uid == uid else { throw PawlyStoreError.notSignedIn }
+    }
+
+    private static var preparingPets: [String: Task<Void, Error>] = [:]
+
+    private func prepareOwnedPet(_ pet: PawlyPet, root: DocumentReference, uid: String) async throws {
+        guard self.uid == uid else { throw PawlyStoreError.notSignedIn }
         let existing = try await root.getDocument()
         if !existing.exists {
             let profile = try await db.collection("users").document(uid).getDocument()
             let name = profile.get("displayName") as? String ?? profile.get("username") as? String ?? "Propietario"
             let username = profile.get("username") as? String ?? ""
+            guard self.uid == uid else { throw PawlyStoreError.notSignedIn }
             let batch = db.batch()
             batch.setData(["id": root.documentID, "petId": pet.id, "name": pet.name, "ownerUid": uid,
                            "createdAt": FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp()],
@@ -60,7 +80,21 @@ extension FirestorePetRepository: PawlyInvitationRepository {
                  "updatedAt": FieldValue.serverTimestamp()],
                 forDocument: root.collection("profile").document("current")
             )
-            try await batch.commit()
+            do {
+                try await batch.commit()
+            } catch let failure as NSError
+                where failure.domain == FirestoreErrorDomain && failure.code == FirestoreErrorCode.permissionDenied
+                .rawValue
+            {
+                // A concurrent first use from care or diary may have created the same owner membership.
+                // Rules reject replacing it. Only accept that outcome after checking the server.
+                guard let current = try? await root.getDocument(source: .server),
+                      current.get("ownerUid") as? String == uid, current.get("petId") as? String == pet.id,
+                      let owner = try? await root.collection("members").document(uid).getDocument(source: .server),
+                      owner.get("uid") as? String == uid, owner.get("role") as? String == "owner",
+                      Auth.auth().currentUser?.uid == uid
+                else { throw failure }
+            }
         } else {
             let member = try await root.collection("members").document(uid).getDocument()
             if !member.exists { throw PawlyStoreError.noSharedAccess }

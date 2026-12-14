@@ -56,9 +56,7 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
         _ = try await user.getIDToken(forcingRefresh: true)
     }
 
-    @MainActor func testEventInterestAndCounterCommitTogether() async throws {
-        let uid = try await register()
-        defer { try? Auth.auth().signOut() }
+    @MainActor private func verifyInEmulator(_ uid: String) async throws {
         let endpoint = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=local"
         var request = URLRequest(url: try XCTUnwrap(URL(string: endpoint)))
         request.httpMethod = "POST"
@@ -67,6 +65,57 @@ final class PawlyTransactionIntegrationTests: XCTestCase {
         request.httpBody = try JSONSerialization.data(withJSONObject: ["localId": uid, "emailVerified": true])
         let (_, response) = try await URLSession.shared.data(for: request)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+    }
+
+    @MainActor func testPetInvitationCanBeAcceptedByVerifiedRecipient() async throws {
+        guard FirebaseApp.app()?.options.projectID == "demo-pawly", PawlyApp.usesLocalEmulators else {
+            throw XCTSkip("Local Firebase emulators required")
+        }
+        let suffix = UUID().uuidString.prefix(8).lowercased()
+        let username = "guest" + suffix
+        let visitor = username + "@example.test"
+        let password = UUID().uuidString
+        let session = PawlySession()
+        defer { try? session.signOut() }
+        try await session.register(email: visitor, password: password, displayName: "Guest", username: username)
+        let guest = try XCTUnwrap(Auth.auth().currentUser?.uid)
+        try session.signOut()
+        try await verifyInEmulator(guest)
+        let owner = "owner" + suffix
+        let address = owner + "@example.test"
+        try await session.register(email: address, password: password, displayName: "Owner", username: owner)
+        let sender = try XCTUnwrap(Auth.auth().currentUser?.uid)
+        try session.signOut()
+        try await verifyInEmulator(sender)
+        try await session.signIn(email: address, password: password)
+        let pet = PawlyPet(id: suffix, name: "Uma", breed: "", age: "", description: "", photoURL: "", species: "Perro")
+        let repository = FirestorePetRepository()
+        XCTAssertEqual(Auth.auth().currentUser?.uid, sender)
+        try await repository.insert(pet)
+        async let care: Void = repository.ensureSharedPet(pet)
+        async let diary: Void = repository.ensureSharedPet(pet)
+        _ = try await (care, diary)
+        XCTAssertEqual(Auth.auth().currentUser?.uid, sender)
+        try await PawlyPetStore().invite("@" + username, role: "reader", pet: pet)
+        try session.signOut()
+        try await session.signIn(email: visitor, password: password)
+        XCTAssertEqual(Auth.auth().currentUser?.uid, guest)
+        let receiver = FirestorePetRepository()
+        let pending = try await receiver.pendingInvitations()
+        let invite = try XCTUnwrap(pending.first)
+        XCTAssertEqual(invite.ownerUID, sender)
+        try await receiver.respondToInvitation(invite, accept: true)
+        let remaining = try await receiver.pendingInvitations()
+        XCTAssertTrue(remaining.isEmpty)
+        let member = try await Firestore.firestore().collection("sharedPets").document(invite.sharedPetID)
+            .collection("members").document(guest).getDocument(source: .server)
+        XCTAssertEqual(member.get("role") as? String, "reader")
+    }
+
+    @MainActor func testEventInterestAndCounterCommitTogether() async throws {
+        let uid = try await register()
+        defer { try? Auth.auth().signOut() }
+        try await verifyInEmulator(uid)
         try await Self.refreshVerifiedSession()
         let events = PawlyEventsStore()
         let item = PawlyEventItem(id: UUID().uuidString, title: "Paseo", description: "Paseo por el parque",
