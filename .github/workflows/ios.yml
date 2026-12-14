@@ -69,13 +69,15 @@ jobs:
         run: npm test
 
   static-checks:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+      - name: Check Swift 6 toolchain
+        run: |
+          xcodebuild -version
+          xcrun swiftc --version
 
       - name: Check Swift style
         run: |
@@ -103,13 +105,15 @@ jobs:
         suite: ${{ fromJSON(needs.scope.outputs.suites) }}
     env:
       SUITE: ${{ matrix.suite }}
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+      - name: Check Swift 6 toolchain
+        run: |
+          xcodebuild -version
+          xcrun swiftc --version
 
       - name: Start test iPhone
         run: |
@@ -260,15 +264,17 @@ jobs:
   build-ios:
     needs: [scope, static-checks, validate-worker, tests]
     if: always() && !cancelled()
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Require all checks
         env:
           RESULTS: ${{ join(needs.*.result, ',') }}
         run: test "$RESULTS" = success,success,success,success
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+      - name: Check Swift 6 toolchain
+        run: |
+          xcodebuild -version
+          xcrun swiftc --version
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-*

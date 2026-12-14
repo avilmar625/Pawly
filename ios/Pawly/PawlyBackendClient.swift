@@ -2,7 +2,10 @@ import Foundation
 import FirebaseAuth
 
 enum PawlyBackendClient {
-    static func postJSON(path: String, body: [String: Any]) async throws -> [String: Any] {
+    // Keep untyped JSON on the caller's actor. URLSession still performs the network request asynchronously.
+    static func postJSON(path: String, body: [String: Any],
+                         isolation: isolated (any Actor)? = #isolation) async throws -> [String: Any]
+    {
         guard let user = Auth.auth().currentUser else { throw PawlyBackendError.missingToken }
         guard
             let rawBaseURL = Bundle.main.object(forInfoDictionaryKey: "PAWLY_BACKEND_URL") as? String,
