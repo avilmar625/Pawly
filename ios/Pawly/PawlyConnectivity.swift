@@ -8,7 +8,7 @@ final class PawlyConnectivity: ObservableObject {
     private let monitor = NWPathMonitor()
 
     private init() {
-        monitor.pathUpdateHandler = { [weak self] path in
+        monitor.pathUpdateHandler = { @Sendable [weak self] path in
             let offline = path.status != .satisfied
             Task { @MainActor in
                 self?.offline = offline

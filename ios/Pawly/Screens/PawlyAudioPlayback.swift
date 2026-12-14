@@ -73,7 +73,8 @@ struct PawlyAudioPlayback: View {
         .onReceive(NotificationCenter.default.publisher(for: .pawlyVoiceWillPlay)) { notification in
             if notification.object as? URL != url { pause() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in pause() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)) { _ in pause() }
         .task(id: playing) {
             guard playing, let player else { return }
             while !Task.isCancelled && player.isPlaying {

@@ -219,7 +219,7 @@ struct PawlyProfileEditorView: View {
             let change = user.createProfileChangeRequest()
             change.displayName = name
             try await withCheckedThrowingContinuation { (pending: CheckedContinuation<Void, Error>) in
-                change.commitChanges { error in
+                change.commitChanges { @Sendable error in
                     if let error { pending.resume(throwing: error) }
                     else { pending.resume() }
                 }

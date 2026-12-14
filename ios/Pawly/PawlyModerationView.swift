@@ -159,7 +159,7 @@ final class PawlyModerationStore: ObservableObject {
             Bool,
             Error
         >) in
-            user.getIDTokenResult(forcingRefresh: true) { result, error in
+            user.getIDTokenResult(forcingRefresh: true) { @Sendable result, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else if let result {

@@ -68,7 +68,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         }
 
         guard let uid = user?.uid, Self.pushNotificationsEnabled else { return }
-        Messaging.messaging().token { token, error in
+        Messaging.messaging().token { @Sendable token, error in
             Task { @MainActor in
                 if let error {
                     print("Pawly FCM token refresh failed: \(error.localizedDescription)")
@@ -170,7 +170,7 @@ final class PawlyAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
         UIApplication.shared.registerForRemoteNotifications()
 
         guard let uid = Auth.auth().currentUser?.uid else { return }
-        Messaging.messaging().token { token, error in
+        Messaging.messaging().token { @Sendable token, error in
             Task { @MainActor in
                 guard let token,
                       error == nil,

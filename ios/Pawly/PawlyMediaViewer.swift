@@ -143,7 +143,8 @@ private struct PawlyFullVideo: View {
             if failed { Button("Reintentar") { start() } }
             else if let player, let item = player.currentItem {
                 VideoPlayer(player: player)
-                    .onReceive(item.publisher(for: \.status)) { status in
+                    .onReceive(item.publisher(for: \.status).receive(on: DispatchQueue.main)) { status in
+                        guard self.player === player, player.currentItem === item else { return }
                         failed = status == .failed
                         if status == .readyToPlay { player.play() }
                     }

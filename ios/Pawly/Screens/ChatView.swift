@@ -67,7 +67,7 @@ struct ChatView: View {
                     }
                     .onChange(of: typing) { focused in if focused { followKeyboard = nearBottom } }
                     .onReceive(NotificationCenter.default
-                        .publisher(for: UIResponder.keyboardDidShowNotification))
+                        .publisher(for: UIResponder.keyboardDidShowNotification).receive(on: DispatchQueue.main))
                     { _ in
                         if followKeyboard, !voiceOver,
                            let id = messages.last?.id { proxy.scrollTo(id, anchor: .bottom) }
@@ -260,7 +260,7 @@ struct ChatView: View {
         NotificationCenter.default.post(name: .pawlyVoiceWillPlay, object: nil)
         let session = AVAudioSession.sharedInstance()
         let allowed = await withCheckedContinuation { continuation in
-            session.requestRecordPermission { continuation.resume(returning: $0) }
+            session.requestRecordPermission { @Sendable granted in continuation.resume(returning: granted) }
         }
         guard generation == token else { return }
         guard allowed else { error = "Permite el micrófono en Ajustes."

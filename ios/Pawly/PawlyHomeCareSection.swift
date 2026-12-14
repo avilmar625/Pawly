@@ -433,7 +433,8 @@ struct PawlyHomeCareSection: View {
                 await verifyEmail(resend: false)
             } }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in activeDay = Date() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .receive(on: DispatchQueue.main)) { _ in activeDay = Date() }
         .task(id: scope + String(Calendar.current.startOfDay(for: activeDay).timeIntervalSince1970) +
             String(loadRetry))
         {

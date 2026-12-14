@@ -196,7 +196,7 @@ final class PawlySession: ObservableObject {
             try await PawlyAppleSignIn.shared.authenticate(deleting: user)
         }
         let authenticated: Date = try await withCheckedThrowingContinuation { pending in
-            user.getIDTokenResult(forcingRefresh: true) { token, error in
+            user.getIDTokenResult(forcingRefresh: true) { @Sendable token, error in
                 if let error { pending.resume(throwing: error) }
                 else if let token { pending.resume(returning: token.authDate) }
                 else { pending.resume(throwing: PawlySessionError.recentSignIn) }
