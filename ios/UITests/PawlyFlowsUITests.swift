@@ -16,6 +16,23 @@ extension PawlyPetNavigationUITests {
         link.tap()
     }
 
+    @MainActor func testHealthLogSaveReturnsToHealth() async throws {
+        let (app, _) = try await launchSignedIn(verified: true)
+        app.buttons["pet.section.1"].tap()
+        let add = app.buttons.matching(NSPredicate(format: "identifier ENDSWITH %@", "careLogs.add")).firstMatch
+        reveal(add, in: app)
+        add.tap()
+        let save = app.buttons["Guardar"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        let share = app.buttons["pet.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 15))
+        share.tap()
+        XCTAssertTrue(app.buttons["Cerrar"].waitForExistence(timeout: 6))
+        app.buttons["Cerrar"].tap()
+        XCTAssertTrue(share.waitForExistence(timeout: 6))
+    }
+
     @MainActor func testAddPet() async throws {
         let (app, header) = try await launchSignedIn(empty: true)
         let add = app.buttons["onboarding.addPet"]

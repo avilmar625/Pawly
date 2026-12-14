@@ -324,3 +324,7 @@ Configuraciones independientes de desarrollo y producción para los clientes y e
 **Acceso y recuperación.** La compilación física Debug usa el proyecto de pruebas. Allí están habilitados correo con contraseña y protección contra enumeración. Se ha aclarado la separación de cuentas en Debug, unificado el tratamiento del correo y añadido un diálogo para confirmar o corregir la dirección, con una respuesta privada que no promete la entrega. Actualizados los siete idiomas y la guía de iPhone.
 
 En demo-pawly pasaron registro, acceso con espacios y mayúsculas, solicitud de enlace, cambio de contraseña y nuevo acceso conservando el identificador de cuenta. Pasaron las dos pruebas de interfaz de autenticación y la de copia/restauración. Estilo y catálogo validados. Sin envío de correo real ni operaciones en producción. Falta validar la entrega real de correo y el CI del nuevo commit.
+
+## 14 de diciembre · Salud y multimedia en pruebas
+
+**Salud.** El botón para añadir cuidados abre el formulario directamente. La lista se sigue abriendo desde su enlace de navegación. La prueba en el simulador compacto con demo-pawly guardó un paseo, volvió a Salud y abrió y cerró Compartir. Se eliminó la presentación anidada del historial sin barra de navegación.

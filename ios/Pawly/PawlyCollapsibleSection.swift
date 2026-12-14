@@ -55,6 +55,7 @@ struct PawlyPersistentDisclosureGroup<Content: View>: View {
                         Image(systemName: "plus.circle.fill").font(.title3).frame(width: 44, height: 44)
                     }.buttonStyle(.borderless).accessibilityLabel("Añadir registro")
                         .accessibilityHint(Text(LocalizedStringKey(title)))
+                        .accessibilityIdentifier(headerIdentifier + ".add")
                 }
             }
             .padding(.top, indent > 0 ? 5 : 0)

@@ -3,7 +3,6 @@ import PhotosUI
 import FirebaseAuth
 
 struct PawlyCareLogsView: View {
-    init(startWithForm: Bool = false) { _showAdd = State(initialValue: startWithForm) }
     @EnvironmentObject private var pets: PawlyPetStore
     @State private var cursor: PawlyPetStore.CareCursor?
     @State private var request = UUID()

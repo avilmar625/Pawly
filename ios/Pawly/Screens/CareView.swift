@@ -26,7 +26,7 @@ struct CareView: View {
     @State private var selectedType: String?
     @State private var dueDetail: PawlyPassportEntry?
     @State private var sharePDF = false
-    @State private var showCareForm = false
+    @State private var careFormPet: PawlyPet?
     @State private var showTask = false
     @State private var showShare = false
     @State private var exportURL: URL?
@@ -392,7 +392,7 @@ struct CareView: View {
                                     title: "Historial de cuidados",
                                     subtitle: "Paseos, alimentación, medicación y otras acciones",
                                     icon: "list.bullet.clipboard", storageKey: sectionKey("careLogs"),
-                                    defaultExpanded: false, onAdd: { showCareForm = true }
+                                    defaultExpanded: false, onAdd: { careFormPet = pets.selectedPet }
                                 ) {
                                     NavigationLink { PawlyCareLogsView() } label: {
                                         Label("Ver historial de cuidados", systemImage: "clock.arrow.circlepath")
@@ -488,7 +488,9 @@ struct CareView: View {
                 latestWeight: weightEntries.first?.1
             ) { entry in try await savePassportEntry(entry) }}
             .sheet(isPresented: $sharePDF) { if let exportURL { PawlyFileShareSheet(file: exportURL) } }
-            .sheet(isPresented: $showCareForm) { PawlyCareLogsView(startWithForm: true) }
+            .sheet(item: $careFormPet) { pet in
+                PawlyCareLogForm(pet: pet) { _, _ in }
+            }
             .sheet(item: $dueDetail) { entry in
                 NavigationStack { List {
                     healthDetail(entry)
